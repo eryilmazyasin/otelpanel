@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
+import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { RoomFormDrawerProps, RoomFormValues } from "./Rooms.types.js";
@@ -59,13 +60,13 @@ export function RoomFormDrawer({ room, roomTypes, open, onOpenChange }: RoomForm
           <input {...form.register("name")} autoFocus className="focus-ring h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="Örn. 101 veya Bahçe Suite" />
           {form.formState.errors.name && <span className="block text-xs text-red-600">{form.formState.errors.name.message}</span>}
         </label>
-        <label className="flex flex-col gap-2 text-xs font-medium text-slate-600">
-          Oda tipi
-          <select {...form.register("roomTypeId")} className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
-            {roomTypes.map((roomType) => <option key={roomType.id} value={roomType.id}>{roomType.name}</option>)}
-          </select>
+        <div className="flex flex-col gap-2 text-xs font-medium text-slate-600">
+          <label htmlFor="room-type">Oda tipi</label>
+          <Controller control={form.control} name="roomTypeId" render={({ field }) => (
+            <Select id="room-type" name={field.name} value={field.value} onValueChange={field.onChange} options={roomTypes.map((roomType) => ({ value: roomType.id, label: roomType.name }))} ariaLabel="Oda tipi" invalid={Boolean(form.formState.errors.roomTypeId)} />
+          )} />
           {form.formState.errors.roomTypeId && <span className="block text-xs text-red-600">{form.formState.errors.roomTypeId.message}</span>}
-        </label>
+        </div>
         <label className="flex flex-col gap-2 text-xs font-medium text-slate-600">
           <span>Kat <span className="font-normal text-slate-400">(isteğe bağlı)</span></span>
           <input {...form.register("floor")} className="focus-ring h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="Örn. 1, Zemin veya Bahçe" />

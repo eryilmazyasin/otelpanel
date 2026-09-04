@@ -1,0 +1,10 @@
+export type DatePickerProps = {
+  id?: string;
+  value?: string;
+  placeholder?: string;
+  ariaLabel: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  className?: string;
+  onValueChange: (value: string) => void;
+};

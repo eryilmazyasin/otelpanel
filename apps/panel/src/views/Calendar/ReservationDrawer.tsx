@@ -4,12 +4,14 @@ import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 
 import { getBusinessDate } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { DatePicker } from "../../components/ui/DatePicker.js";
 import { Drawer } from "../../components/ui/Drawer.js";
+import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { ReservationDrawerProps } from "../../types.js";
@@ -205,10 +207,10 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           <div className="space-y-3">
             {fields.fields.map((field, index) => (
               <div key={field.id} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-                <label className="text-xs font-medium text-slate-600">Oda<select {...form.register(`rooms.${index}.roomId`)} aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400">{rooms.map((room) => <option key={room.id} value={room.id}>{room.name} · {room.roomTypeName}</option>)}</select>{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}</label>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-room-${index}`}>Oda</label><Controller control={form.control} name={`rooms.${index}.roomId`} render={({ field: roomField }) => <Select id={`booking-room-${index}`} name={roomField.name} value={roomField.value} onValueChange={roomField.onChange} options={rooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName}` }))} ariaLabel={`${index + 1}. oda`} invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}</div>
                 <label className="text-xs font-medium text-slate-600">Gecelik fiyat<input {...form.register(`rooms.${index}.nightlyRate`, { valueAsNumber: true })} type="number" min="0" step="0.01" aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.nightlyRate)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.rooms?.[index]?.nightlyRate && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.nightlyRate?.message}</span>}</label>
-                <label className="text-xs font-medium text-slate-600">Giriş<input {...form.register(`rooms.${index}.checkIn`)} type="date" aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.checkIn)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.rooms?.[index]?.checkIn && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkIn?.message}</span>}</label>
-                <label className="text-xs font-medium text-slate-600">Çıkış<input {...form.register(`rooms.${index}.checkOut`)} type="date" aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.checkOut)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.rooms?.[index]?.checkOut && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkOut?.message}</span>}</label>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-in-${index}`}>Giriş</label><Controller control={form.control} name={`rooms.${index}.checkIn`} render={({ field: dateField }) => <DatePicker id={`booking-check-in-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda giriş tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkIn)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkIn && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkIn?.message}</span>}</div>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-out-${index}`}>Çıkış</label><Controller control={form.control} name={`rooms.${index}.checkOut`} render={({ field: dateField }) => <DatePicker id={`booking-check-out-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda çıkış tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkOut)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkOut && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkOut?.message}</span>}</div>
                 {fields.fields.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start text-red-600" onClick={() => fields.remove(index)}><Trash2 size={14} /> Odayı çıkar</Button>}
               </div>
             ))}

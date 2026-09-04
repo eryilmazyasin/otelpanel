@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, LoaderCircle, Sparkles } from "lucide-react";
+import { BedDouble, Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
 import type { HousekeepingStatus } from "@otelpanel/contracts";
@@ -7,6 +7,7 @@ import type { HousekeepingStatus } from "@otelpanel/contracts";
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -37,7 +38,18 @@ export function HousekeepingPage() {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
+    onMutate: async ({ roomId, status }) => {
+      await queryClient.cancelQueries({ queryKey: ["rooms", propertyId] });
+      const previousRooms = queryClient.getQueryData<Room[]>(["rooms", propertyId]);
+      queryClient.setQueryData<Room[]>(["rooms", propertyId], (current = []) => current.map((room) => (
+        room.id === roomId ? { ...room, housekeepingStatus: status } : room
+      )));
+      return { previousRooms };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previousRooms) queryClient.setQueryData(["rooms", propertyId], context.previousRooms);
+    },
+    onSettled: async () => queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
   });
   const rooms = roomsQuery.data ?? [];
   const counts = rooms.reduce<Record<HousekeepingFilter, number>>((result, room) => {
@@ -58,12 +70,12 @@ export function HousekeepingPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-6">
+      <div className="mb-4">
         <p className="mb-1 text-sm font-medium text-teal-700">Günlük operasyon</p>
         <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Kat hizmetleri</h1>
         <p className="mb-0 mt-2 text-sm text-slate-500">Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin.</p>
       </div>
-      <div className="mb-5">
+      <div className="mb-4">
         <FilterToolbar
           options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : statusInfo[item].label, count: counts[item] }))}
           value={filter}
@@ -75,23 +87,30 @@ export function HousekeepingPage() {
         />
       </div>
       {roomsQuery.isLoading && <p className="text-sm text-slate-500">Odalar yükleniyor…</p>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
         {visibleRooms.map((room) => {
           const status = room.housekeepingStatus ?? "clean";
+          const isUpdating = mutation.isPending && mutation.variables?.roomId === room.id;
+          const hasError = mutation.isError && mutation.variables?.roomId === room.id;
+          const updateStatus = (nextStatus: HousekeepingStatus) => {
+            if (nextStatus !== status && !isUpdating) mutation.mutate({ roomId: room.id, status: nextStatus });
+          };
           return (
-            <article key={room.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-4">
-                <div><p className="m-0 text-xl font-semibold text-slate-900">{room.name}</p><p className="mb-0 mt-1 text-xs text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
-                <span className={cn("rounded-full border px-2.5 py-1 text-[11px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
+            <article key={room.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="m-0 flex items-center gap-1.5 text-base font-semibold text-slate-900"><BedDouble size={15} className="text-teal-700" /> {room.name}</p><p className="mb-0 mt-0.5 text-[11px] text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
+                <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
               </div>
-              <div className="mt-6 grid grid-cols-2 gap-2">
-                {status === "dirty" && <Button className="col-span-2 h-12" onClick={() => mutation.mutate({ roomId: room.id, status: "in_progress" })}><Sparkles size={17} /> Temizliğe başla</Button>}
-                {status === "in_progress" && <Button className="col-span-2 h-12" onClick={() => mutation.mutate({ roomId: room.id, status: "clean" })}><Check size={17} /> Temiz tamamla</Button>}
-                {status === "clean" && <Button variant="secondary" className="col-span-2 h-12" onClick={() => mutation.mutate({ roomId: room.id, status: "inspected" })}><Check size={17} /> Kontrol edildi</Button>}
-                {(status === "inspected" || status === "out_of_service") && <Button variant="secondary" className="col-span-2" onClick={() => mutation.mutate({ roomId: room.id, status: "clean" })}>Temiz olarak işaretle</Button>}
+              <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+                <div className="min-w-0 flex-1">
+                  <Select value={status} disabled={isUpdating} onValueChange={(value) => updateStatus(value as HousekeepingStatus)} options={(Object.keys(statusInfo) as HousekeepingStatus[]).map((item) => ({ value: item, label: statusInfo[item].label }))} ariaLabel={`${room.name} oda durumunu değiştir`} size="sm" className="rounded-full border-slate-200 bg-slate-50/50 hover:border-slate-300" />
+                </div>
+                <Button size="sm" variant={status === "clean" ? "secondary" : "primary"} className={cn("rounded-full", status === "clean" && "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-100/70")} disabled={isUpdating} onClick={() => updateStatus(status === "clean" ? "inspected" : "clean")}>
+                  {isUpdating ? <LoaderCircle className="animate-spin" size={14} /> : <Check size={14} />}
+                  {status === "clean" ? "Kontrol et" : "Temiz"}
+                </Button>
               </div>
-              {mutation.isPending && <p className="mb-0 mt-3 flex items-center gap-2 text-xs text-slate-400"><LoaderCircle className="animate-spin" size={13} /> Güncelleniyor</p>}
-              {mutation.error && <p className="mb-0 mt-3 flex items-center gap-2 text-xs text-red-600"><CircleAlert size={13} /> {mutation.error.message}</p>}
+              {hasError && <p className="mb-0 mt-2 flex items-center gap-1.5 text-xs text-red-600"><CircleAlert size={13} /> {mutation.error.message}</p>}
             </article>
           );
         })}
