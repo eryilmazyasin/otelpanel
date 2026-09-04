@@ -5,10 +5,14 @@ import {
   availabilityQuerySchema,
   createRoomSchema,
   createRoomTypeSchema,
+  inventoryRoomListQuerySchema,
   roomListQuerySchema,
   updateHousekeepingSchema,
+  updateRoomSchema,
+  updateRoomTypeSchema,
 } from "@otelpanel/contracts";
 import {
+  auditLogs,
   bookingRooms,
   housekeepingHistory,
   roomHousekeeping,
@@ -47,8 +51,36 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(201).send(sendData(request, created));
   });
 
+  app.patch("/room-types/:roomTypeId", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = updateRoomTypeSchema.parse(request.body);
+    const roomTypeId = (request.params as { roomTypeId: string }).roomTypeId;
+    const updated = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select({ id: roomTypes.id }).from(roomTypes).where(and(
+        eq(roomTypes.id, roomTypeId),
+        eq(roomTypes.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Oda tipi bulunamadı.");
+
+      const [row] = await tx.update(roomTypes).set({ ...input, updatedAt: new Date() }).where(and(
+        eq(roomTypes.id, roomTypeId),
+        eq(roomTypes.propertyId, request.auth.propertyId),
+      )).returning();
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: "room_type.updated",
+        entityType: "room_type",
+        entityId: roomTypeId,
+      });
+      return row;
+    });
+    return sendData(request, updated);
+  });
+
   app.get("/rooms", async (request) => {
-    const query = roomListQuerySchema.parse(request.query);
+    const query = inventoryRoomListQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
     const data = await withTenant(app.db, request.auth, (tx) => tx
       .select({
@@ -57,13 +89,14 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         floor: rooms.floor,
         roomTypeId: roomTypes.id,
         roomTypeName: roomTypes.name,
+        isActive: rooms.isActive,
         housekeepingStatus: roomHousekeeping.status,
         housekeepingNote: roomHousekeeping.note,
       })
       .from(rooms)
       .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
       .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
-      .where(and(eq(rooms.propertyId, query.propertyId), eq(rooms.isActive, true)))
+      .where(and(eq(rooms.propertyId, query.propertyId), query.includeInactive ? undefined : eq(rooms.isActive, true)))
       .orderBy(rooms.name));
     return sendData(request, data);
   });
@@ -91,6 +124,50 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       return room;
     });
     return reply.status(201).send(sendData(request, created));
+  });
+
+  app.patch("/rooms/:roomId", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = updateRoomSchema.parse(request.body);
+    const roomId = (request.params as { roomId: string }).roomId;
+    const updated = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select().from(rooms).where(and(
+        eq(rooms.id, roomId),
+        eq(rooms.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
+
+      if (input.roomTypeId) {
+        const [type] = await tx.select({ id: roomTypes.id }).from(roomTypes).where(and(
+          eq(roomTypes.id, input.roomTypeId),
+          eq(roomTypes.propertyId, request.auth.propertyId),
+        )).limit(1);
+        if (!type) throw new AppError(400, "VALIDATION_ERROR", "Seçilen oda tipi bu tesise ait değil.");
+      }
+
+      if (input.isActive === false && current.isActive) {
+        const [activeBooking] = await tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.roomId, roomId),
+          inArray(bookingRooms.occupancyStatus, ["tentative", "confirmed", "checked_in"]),
+        )).limit(1);
+        if (activeBooking) throw new AppError(409, "CONFLICT", "Aktif rezervasyonu bulunan oda pasife alınamaz.");
+      }
+
+      const [row] = await tx.update(rooms).set({ ...input, updatedAt: new Date() }).where(and(
+        eq(rooms.id, roomId),
+        eq(rooms.propertyId, request.auth.propertyId),
+      )).returning();
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: input.isActive === false ? "room.deactivated" : input.isActive === true ? "room.activated" : "room.updated",
+        entityType: "room",
+        entityId: roomId,
+      });
+      return row;
+    });
+    return sendData(request, updated);
   });
 
   app.get("/rooms/availability", async (request) => {

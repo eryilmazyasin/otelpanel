@@ -20,6 +20,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "generate": "drizzle-kit generate",
+    "studio": "node --env-file=../../.env ./node_modules/drizzle-kit/bin.cjs studio --config=drizzle.config.ts",
     "migrate": "tsx --env-file=../../.env src/migrate.ts",
     "seed": "tsx --env-file=../../.env src/seed.ts"
   },

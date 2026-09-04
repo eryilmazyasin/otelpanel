@@ -13,6 +13,7 @@
     "test": "pnpm -r --filter=!otelpanel test",
     "typecheck": "pnpm -r --filter=!otelpanel typecheck",
     "db:generate": "pnpm --filter @otelpanel/db generate",
+    "db:studio": "pnpm --filter @otelpanel/db studio",
     "db:migrate": "pnpm --filter @otelpanel/db migrate",
     "db:seed": "pnpm --filter @otelpanel/db seed"
   },

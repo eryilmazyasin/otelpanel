@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, ChevronDown, LogOut, Sparkles } from "lucide-react";
+import { BedDouble, Building2, CalendarDays, DoorOpen, LogOut, Sparkles } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
@@ -18,11 +18,25 @@ const navItems = [
   { to: "/housekeeping", label: "Kat hizmetleri", icon: Sparkles },
 ];
 
+const ownerNavItems = [
+  { to: "/settings/properties", label: "Tesisler", icon: Building2 },
+];
+
+const managementNavItems = [
+  { to: "/settings/rooms", label: "Odalar", icon: DoorOpen },
+];
+
 export function AppLayout() {
   const session = useAuthStore((state) => state.session);
   const setSession = useAuthStore((state) => state.setSession);
   const navigate = useNavigate();
   if (!session) return null;
+
+  const visibleNavItems = [
+    ...navItems,
+    ...(["owner", "manager"].includes(session.role) ? managementNavItems : []),
+    ...(session.role === "owner" ? ownerNavItems : []),
+  ];
 
   const handleLogout = async () => {
     await logout().catch(() => undefined);
@@ -38,7 +52,7 @@ export function AppLayout() {
           <span className="font-semibold tracking-tight">OtelPanel</span>
         </div>
         <nav className="flex-1 space-y-1 p-3 pt-5">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
               "focus-ring flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition",
               isActive ? "bg-white text-teal-950" : "text-teal-50/80 hover:bg-white/10 hover:text-white",
@@ -57,13 +71,10 @@ export function AppLayout() {
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-7">
           <div className="flex items-center gap-3 lg:hidden"><BedDouble className="text-teal-700" size={22} /><strong>OtelPanel</strong></div>
-          <button className="focus-ring hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left lg:flex">
-            <span>
-              <span className="block text-sm font-medium text-slate-800">{session.property.name}</span>
-              <span className="block text-[11px] text-slate-500">{session.tenant.name}</span>
-            </span>
-            <ChevronDown size={15} className="text-slate-400" />
-          </button>
+          <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 lg:flex">
+            <Building2 size={16} className="text-teal-700" />
+            <span className="text-sm font-medium text-slate-800">{session.property.name}</span>
+          </div>
           <div className="ml-auto flex items-center gap-3">
             <div className="text-right">
               <p className="m-0 text-sm font-medium text-slate-800">{session.user.name}</p>
@@ -76,7 +87,7 @@ export function AppLayout() {
         </header>
         <main className="p-4 md:p-7"><Outlet /></main>
         <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white p-2 lg:hidden">
-          {navItems.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
               "focus-ring flex flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs",
               isActive ? "bg-teal-50 text-teal-800" : "text-slate-500",

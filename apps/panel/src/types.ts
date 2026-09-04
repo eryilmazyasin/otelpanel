@@ -8,6 +8,7 @@ export type Room = {
   floor: string | null;
   roomTypeId: string;
   roomTypeName: string;
+  isActive: boolean;
   housekeepingStatus: HousekeepingStatus | null;
   housekeepingNote: string | null;
 };
