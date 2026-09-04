@@ -17,6 +17,24 @@ export const assertBookingTransition = (from: BookingStatus, to: BookingStatus) 
   }
 };
 
+export const assertBookingActionDate = (
+  targetStatus: BookingStatus,
+  rooms: ReadonlyArray<{ checkIn: string }>,
+  businessDate: string,
+) => {
+  // checked_in durumu gerçek konaklamayı kanıtlar; erken ayrılış planlanan tarihten bağımsız olarak mümkün olmalıdır.
+  if (targetStatus !== "checked_in") return;
+
+  const futureRoom = rooms.find((room) => room.checkIn > businessDate);
+  if (!futureRoom) return;
+
+  throw new AppError(
+    409,
+    "CONFLICT",
+    `Check-in, planlanan giriş tarihi olan ${futureRoom.checkIn} öncesinde yapılamaz.`,
+  );
+};
+
 export const calculateNights = (checkIn: string, checkOut: string) => {
   const start = Date.parse(`${checkIn}T00:00:00Z`);
   const end = Date.parse(`${checkOut}T00:00:00Z`);

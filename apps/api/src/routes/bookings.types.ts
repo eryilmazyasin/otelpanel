@@ -17,7 +17,15 @@ export type BookingView = {
   source: string;
   notes: string | null;
   version: number;
-  primaryGuest: { id: string; firstName: string; lastName: string } | null;
+  primaryGuest: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    phone: string | null;
+    identityType: "national_id" | "passport" | "other" | null;
+    hasIdentityNumber: boolean;
+  } | null;
   rooms: BookingRoomView[];
   folioId: string | null;
 };

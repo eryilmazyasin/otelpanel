@@ -9,6 +9,38 @@
 }
 
 * { box-sizing: border-box; }
+
+:where(*:not(html):not(body)) {
+  scrollbar-color: rgb(100 116 139 / 38%) transparent;
+  scrollbar-width: thin;
+}
+
+:where(*:not(html):not(body))::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:where(*:not(html):not(body))::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:where(*:not(html):not(body))::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-color: rgb(100 116 139 / 32%);
+  background-clip: content-box;
+}
+
+:where(*:not(html):not(body))::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(71 85 105 / 52%);
+}
+
+:where(*:not(html):not(body))::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
@@ -17,6 +49,3 @@ button { cursor: pointer; }
   outline: 2px solid #0f766e;
   outline-offset: 2px;
 }
-
-.calendar-scrollbar::-webkit-scrollbar { height: 10px; }
-.calendar-scrollbar::-webkit-scrollbar-thumb { background: #cbd5d1; border-radius: 999px; }

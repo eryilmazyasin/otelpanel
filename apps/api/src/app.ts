@@ -47,7 +47,11 @@ export const buildApp = async () => {
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler(errorHandler);
 
-  await app.register(cors, { origin: config.PANEL_ORIGIN, credentials: true });
+  await app.register(cors, {
+    origin: config.PANEL_ORIGIN,
+    credentials: true,
+    methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+  });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(swagger, {
     openapi: {

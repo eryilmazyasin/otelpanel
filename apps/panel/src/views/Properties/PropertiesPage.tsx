@@ -1,5 +1,6 @@
 import { Building2, CheckCircle2, LockKeyhole } from "lucide-react";
 
+import { PageContainer } from "../../components/layout/PageContainer.js";
 import { useAuthStore } from "../../store/auth.js";
 
 export function PropertiesPage() {
@@ -7,7 +8,7 @@ export function PropertiesPage() {
   if (!session) return null;
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <PageContainer className="flex flex-col gap-6">
       <div>
         <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
         <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Tesisler</h1>
@@ -58,6 +59,6 @@ export function PropertiesPage() {
           </div>
         </div>
       </section>
-    </div>
+    </PageContainer>
   );
 }

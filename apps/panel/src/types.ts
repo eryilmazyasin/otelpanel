@@ -30,7 +30,15 @@ export type Booking = {
   source: string;
   notes: string | null;
   version: number;
-  primaryGuest: { id: string; firstName: string; lastName: string } | null;
+  primaryGuest: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    phone: string | null;
+    identityType: "national_id" | "passport" | "other" | null;
+    hasIdentityNumber: boolean;
+  } | null;
   rooms: BookingRoom[];
   folioId: string | null;
 };
@@ -59,7 +67,18 @@ export type AuthState = {
 };
 
 export type CalendarSelection = { roomId: string; checkIn: string } | null;
-export type CalendarView = "tape" | "grid";
+export type CalendarView = "tape" | "rooms";
+
+export type CalendarUiState = {
+  fromIso: string;
+  view: CalendarView;
+  roomStatusFilter: "all" | "occupied" | "arriving" | "available" | "attention";
+  roomSearch: string;
+  setFromIso: (fromIso: string) => void;
+  setView: (view: CalendarView) => void;
+  setRoomStatusFilter: (roomStatusFilter: CalendarUiState["roomStatusFilter"]) => void;
+  setRoomSearch: (roomSearch: string) => void;
+};
 
 export type ReservationDrawerProps = {
   booking: Booking | null;

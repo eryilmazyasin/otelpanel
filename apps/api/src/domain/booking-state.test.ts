@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertBookingTransition, calculateNights } from "./booking-state.js";
+import { assertBookingActionDate, assertBookingTransition, calculateNights } from "./booking-state.js";
 
 describe("booking domain", () => {
   it("treats checkout as an exclusive date", () => {
@@ -14,5 +14,13 @@ describe("booking domain", () => {
 
   it("blocks invalid lifecycle jumps", () => {
     expect(() => assertBookingTransition("confirmed", "checked_out")).toThrow();
+  });
+
+  it("blocks check-in before the planned arrival date but allows an active stay to check out early", () => {
+    const rooms = [{ checkIn: "2026-09-10" }];
+
+    expect(() => assertBookingActionDate("checked_in", rooms, "2026-09-05")).toThrow();
+    expect(() => assertBookingActionDate("checked_out", rooms, "2026-09-05")).not.toThrow();
+    expect(() => assertBookingActionDate("checked_in", rooms, "2026-09-10")).not.toThrow();
   });
 });

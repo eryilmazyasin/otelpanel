@@ -4,7 +4,9 @@ import { useState } from "react";
 
 import type { HousekeepingStatus } from "@otelpanel/contracts";
 
+import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
+import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -22,6 +24,7 @@ const statusInfo: Record<HousekeepingStatus, { label: string; className: string 
 export function HousekeepingPage() {
   const propertyId = useAuthStore((state) => state.session?.property.id);
   const [filter, setFilter] = useState<HousekeepingFilter>("all");
+  const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId],
@@ -36,21 +39,40 @@ export function HousekeepingPage() {
     }),
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
   });
-  const visibleRooms = (roomsQuery.data ?? []).filter((room) => filter === "all" || room.housekeepingStatus === filter);
+  const rooms = roomsQuery.data ?? [];
+  const counts = rooms.reduce<Record<HousekeepingFilter, number>>((result, room) => {
+    const status = room.housekeepingStatus ?? "clean";
+    result.all += 1;
+    result[status] += 1;
+    return result;
+  }, { all: 0, clean: 0, dirty: 0, in_progress: 0, inspected: 0, out_of_service: 0 });
+  const filterItems: HousekeepingFilter[] = ["all", "dirty", "in_progress", "clean", "inspected", "out_of_service"];
+  const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
+  const visibleRooms = rooms.filter((room) => {
+    const status = room.housekeepingStatus ?? "clean";
+    if (filter !== "all" && status !== filter) return false;
+    if (!normalizedSearch) return true;
+    return [room.name, room.roomTypeName, room.floor ?? ""]
+      .some((value) => value.toLocaleLowerCase("tr-TR").includes(normalizedSearch));
+  });
 
   return (
-    <div className="pb-24 lg:pb-0">
+    <PageContainer className="pb-24 lg:pb-0">
       <div className="mb-6">
         <p className="mb-1 text-sm font-medium text-teal-700">Günlük operasyon</p>
         <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Kat hizmetleri</h1>
         <p className="mb-0 mt-2 text-sm text-slate-500">Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin.</p>
       </div>
-      <div className="calendar-scrollbar mb-5 flex gap-2 overflow-x-auto pb-2">
-        {(["all", "dirty", "in_progress", "clean", "inspected"] as const).map((item) => (
-          <button key={item} onClick={() => setFilter(item)} className={cn("focus-ring shrink-0 rounded-full border px-4 py-2 text-xs font-medium", filter === item ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600")}>
-            {item === "all" ? "Tüm odalar" : statusInfo[item].label}
-          </button>
-        ))}
+      <div className="mb-5">
+        <FilterToolbar
+          options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : statusInfo[item].label, count: counts[item] }))}
+          value={filter}
+          onValueChange={setFilter}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchLabel="Oda ara"
+          searchPlaceholder="Oda ara"
+        />
       </div>
       {roomsQuery.isLoading && <p className="text-sm text-slate-500">Odalar yükleniyor…</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -75,6 +97,6 @@ export function HousekeepingPage() {
         })}
       </div>
       {!roomsQuery.isLoading && visibleRooms.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Bu durumda oda bulunmuyor.</div>}
-    </div>
+    </PageContainer>
   );
 }

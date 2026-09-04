@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import type { Booking, CalendarSelection, CalendarView, Room } from "../../types.js";
-import type { reservationFormSchema } from "./reservationForm.js";
+import type { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
 
 export type CalendarHeaderProps = {
   from: Date;
@@ -21,4 +21,32 @@ export type CalendarBoardProps = {
   onSelectCell: (selection: Exclude<CalendarSelection, null>) => void;
 };
 
+export type RoomStatusFilter = "all" | "occupied" | "arriving" | "available" | "attention";
+
+export type RoomCardState = Exclude<RoomStatusFilter, "all">;
+
+export type RoomStatusSnapshot = {
+  room: Room;
+  booking: Booking | null;
+  bookingRoom: Booking["rooms"][number] | null;
+  state: RoomCardState;
+};
+
+export type RoomStatusBoardProps = {
+  today: Date;
+  rooms: Room[];
+  bookings: Booking[];
+  onSelectBooking: (booking: Booking) => void;
+  onSelectCell: (selection: Exclude<CalendarSelection, null>) => void;
+};
+
 export type ReservationFormValues = z.input<typeof reservationFormSchema>;
+
+export type BookingStayFormValues = z.input<typeof bookingStayFormSchema>;
+
+export type BookingStayEditorProps = {
+  booking: Booking;
+  rooms: Room[];
+  onCancel: () => void;
+  onSaved: () => void;
+};

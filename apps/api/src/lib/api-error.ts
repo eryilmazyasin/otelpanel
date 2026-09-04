@@ -1,5 +1,6 @@
 import type { ApiError } from "@otelpanel/contracts";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { ZodError } from "zod";
 
 type ErrorCode = ApiError["error"]["code"];
 
@@ -32,9 +33,15 @@ export const errorHandler = (error: Error, request: FastifyRequest, reply: Fasti
     });
   }
 
-  if (error.name === "ZodError") {
+  if (error instanceof ZodError) {
+    const issues = error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
     return reply.status(400).send({
-      error: { code: "VALIDATION_ERROR", message: "İstek verileri geçersiz.", requestId: request.id },
+      error: {
+        code: "VALIDATION_ERROR",
+        message: issues[0]?.message ?? "Gönderilen bilgileri kontrol edin.",
+        requestId: request.id,
+        details: { issues },
+      },
     });
   }
 

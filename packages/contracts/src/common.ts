@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-export const uuidSchema = z.uuid();
-export const dateSchema = z.iso.date();
-export const currencySchema = z.string().regex(/^[A-Z]{3}$/);
-export const minorAmountSchema = z.coerce.bigint().nonnegative();
+export const uuidSchema = z.uuid({ error: "Geçerli bir kayıt kimliği gönderilmelidir." });
+export const dateSchema = z.iso.date({ error: "Geçerli bir tarih girilmelidir." });
+export const currencySchema = z.string().regex(/^[A-Z]{3}$/, "Para birimi üç harfli ISO kodu olmalıdır.");
+export const minorAmountSchema = z.coerce.bigint({ error: "Geçerli bir tutar girilmelidir." }).nonnegative("Tutar negatif olamaz.");
 
 export const apiErrorCodeSchema = z.enum([
   "AUTHENTICATION_REQUIRED",

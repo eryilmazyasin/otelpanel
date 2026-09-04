@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BedDouble, CircleAlert, DoorOpen, Pencil, Plus, Users } from "lucide-react";
 import { useState } from "react";
 
+import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -68,7 +69,7 @@ export function RoomsPage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 pb-24 lg:pb-0">
+    <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
@@ -144,6 +145,6 @@ export function RoomsPage() {
 
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />
       <RoomTypeFormDrawer roomType={selectedRoomType} open={roomTypeDrawerOpen} onOpenChange={setRoomTypeDrawerOpen} />
-    </div>
+    </PageContainer>
   );
 }

@@ -7,6 +7,7 @@ import {
   bookingActionSchema,
   bookingListQuerySchema,
   createBookingSchema,
+  getBusinessDate,
   updateBookingSchema,
   type BookingStatus,
 } from "@otelpanel/contracts";
@@ -18,14 +19,16 @@ import {
   folioEntries,
   folios,
   guests,
+  housekeepingHistory,
   idempotencyKeys,
   outboxEvents,
+  properties,
   roomHousekeeping,
   rooms,
   withTenant,
 } from "@otelpanel/db";
 
-import { assertBookingTransition, calculateNights } from "../domain/booking-state.js";
+import { assertBookingActionDate, assertBookingTransition, calculateNights } from "../domain/booking-state.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 import { encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
@@ -46,7 +49,16 @@ const requireIdempotencyKey = (request: FastifyRequest) => {
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
   roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint }>,
-  guestRows: Array<{ bookingId: string; guestId: string; firstName: string; lastName: string }>,
+  guestRows: Array<{
+    bookingId: string;
+    guestId: string;
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    phone: string | null;
+    identityType: "national_id" | "passport" | "other" | null;
+    identityCiphertext: string | null;
+  }>,
   folioRows: Array<{ bookingId: string; folioId: string }>,
 ): BookingView[] => bookingRows.map((booking) => ({
   id: booking.id,
@@ -58,7 +70,15 @@ const buildBookingViews = (
   version: booking.version,
   primaryGuest: (() => {
     const guest = guestRows.find((item) => item.bookingId === booking.id);
-    return guest ? { id: guest.guestId, firstName: guest.firstName, lastName: guest.lastName } : null;
+    return guest ? {
+      id: guest.guestId,
+      firstName: guest.firstName,
+      lastName: guest.lastName,
+      email: guest.email,
+      phone: guest.phone,
+      identityType: guest.identityType,
+      hasIdentityNumber: Boolean(guest.identityCiphertext),
+    } : null;
   })(),
   rooms: roomRows.filter((room) => room.bookingId === booking.id).map((room) => ({
     id: room.id,
@@ -113,6 +133,10 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         guestId: guests.id,
         firstName: guests.firstName,
         lastName: guests.lastName,
+        email: guests.email,
+        phone: guests.phone,
+        identityType: guests.identityType,
+        identityCiphertext: guests.identityCiphertext,
       }).from(bookingGuests).innerJoin(guests, eq(guests.id, bookingGuests.guestId)).where(and(
         inArray(bookingGuests.bookingId, ids),
         eq(bookingGuests.isPrimary, true),
@@ -260,19 +284,34 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       if (!current) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
       if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
-      if (!activeStatuses.includes(current.status) || current.status === "checked_in") {
-        throw new AppError(409, "CONFLICT", "Bu durumdaki rezervasyonun tarih veya oda bilgileri değiştirilemez.");
+      if (!activeStatuses.includes(current.status)) {
+        throw new AppError(409, "CONFLICT", "Bu durumdaki rezervasyonun bilgileri değiştirilemez.");
+      }
+      if (input.rooms && current.status === "checked_in") {
+        throw new AppError(409, "CONFLICT", "Konaklama başladıktan sonra oda ve tarihler bu ekrandan değiştirilemez.");
       }
 
+      let roomChangeMetadata: Record<string, unknown> | undefined;
       if (input.rooms) {
+        const previousRooms = await tx.select({
+          roomId: bookingRooms.roomId,
+          checkIn: bookingRooms.checkIn,
+          checkOut: bookingRooms.checkOut,
+          nightlyRateMinor: bookingRooms.nightlyRateMinor,
+        }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
         const requestedRoomIds = input.rooms.map((room) => room.roomId);
         const ownedRooms = await tx.select({ id: rooms.id }).from(rooms).where(and(
           eq(rooms.propertyId, current.propertyId),
           inArray(rooms.id, requestedRoomIds),
+          eq(rooms.isActive, true),
         ));
         if (new Set(ownedRooms.map((room) => room.id)).size !== new Set(requestedRoomIds).size) {
-          throw new AppError(400, "VALIDATION_ERROR", "Oda seçimi geçersiz.");
+          throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
         }
+        roomChangeMetadata = {
+          previousRooms: previousRooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
+          updatedRooms: input.rooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
+        };
         const [folio] = await tx.select().from(folios).where(eq(folios.bookingId, bookingId)).limit(1);
         if (!folio || folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı veya bulunamayan folyonun konaklama bilgileri değiştirilemez.");
         const existingEntries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folio.id));
@@ -315,6 +354,31 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (revisedCharges.length > 0) await tx.insert(folioEntries).values(revisedCharges);
       }
 
+      if (input.primaryGuest) {
+        const [primaryGuest] = await tx.select({ guestId: bookingGuests.guestId }).from(bookingGuests).where(and(
+          eq(bookingGuests.bookingId, bookingId),
+          eq(bookingGuests.isPrimary, true),
+        )).limit(1);
+        if (!primaryGuest) throw new AppError(404, "NOT_FOUND", "Rezervasyonun birincil misafiri bulunamadı.");
+
+        await tx.update(guests).set({
+          firstName: input.primaryGuest.firstName,
+          lastName: input.primaryGuest.lastName,
+          email: input.primaryGuest.email,
+          phone: input.primaryGuest.phone,
+          identityType: input.primaryGuest.identityNumber
+            ? input.primaryGuest.identityType ?? "national_id"
+            : undefined,
+          identityCiphertext: input.primaryGuest.identityNumber
+            ? encryptSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+            : undefined,
+          identityHash: input.primaryGuest.identityNumber
+            ? hashSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+            : undefined,
+          updatedAt: new Date(),
+        }).where(eq(guests.id, primaryGuest.guestId));
+      }
+
       const [row] = await tx.update(bookings).set({
         notes: input.notes === undefined ? current.notes : input.notes,
         version: current.version + 1,
@@ -328,6 +392,10 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         action: "booking.updated",
         entityType: "booking",
         entityId: bookingId,
+        // Audit metadata deliberately records changed sections without copying PII values.
+        metadata: input.primaryGuest
+          ? { ...roomChangeMetadata, guestDetailsChanged: true }
+          : roomChangeMetadata,
       });
       return row;
     });
@@ -367,6 +435,12 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         assertBookingTransition(current.status, targetStatus);
 
+        const bookingRoomDates = await tx.select({ checkIn: bookingRooms.checkIn }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
+        const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
+          .from(properties).where(eq(properties.id, current.propertyId)).limit(1);
+        if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+        assertBookingActionDate(targetStatus, bookingRoomDates, getBusinessDate(new Date(), property.timezone, property.businessDayCutoff));
+
         const [row] = await tx.update(bookings).set({ status: targetStatus, version: current.version + 1, updatedAt: new Date() })
           .where(and(eq(bookings.id, bookingId), eq(bookings.version, input.version))).returning();
         if (!row) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
@@ -375,8 +449,19 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (targetStatus === "checked_out") {
           const occupiedRooms = await tx.select({ roomId: bookingRooms.roomId }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
           for (const occupiedRoom of occupiedRooms) {
+            const [housekeeping] = await tx.select({ status: roomHousekeeping.status }).from(roomHousekeeping)
+              .where(eq(roomHousekeeping.roomId, occupiedRoom.roomId)).limit(1);
             await tx.update(roomHousekeeping).set({ status: "dirty", note: "Check-out sonrası", changedBy: request.auth.userId, updatedAt: new Date() })
               .where(eq(roomHousekeeping.roomId, occupiedRoom.roomId));
+            await tx.insert(housekeepingHistory).values({
+              tenantId: request.auth.tenantId,
+              propertyId: current.propertyId,
+              roomId: occupiedRoom.roomId,
+              fromStatus: housekeeping?.status,
+              toStatus: "dirty",
+              note: "Check-out sonrası",
+              changedBy: request.auth.userId,
+            });
           }
           await tx.update(folios).set({ isClosed: true, updatedAt: new Date() }).where(eq(folios.bookingId, bookingId));
         }
