@@ -1,0 +1,154 @@
+import { and, eq, gt, inArray, isNull, lt, notExists } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
+
+import {
+  availabilityQuerySchema,
+  createRoomSchema,
+  createRoomTypeSchema,
+  roomListQuerySchema,
+  updateHousekeepingSchema,
+} from "@otelpanel/contracts";
+import {
+  bookingRooms,
+  housekeepingHistory,
+  roomHousekeeping,
+  roomOutOfService,
+  rooms,
+  roomTypes,
+  withTenant,
+} from "@otelpanel/db";
+
+import { AppError, sendData } from "../lib/api-error.js";
+import { requireProperty, requireRoles } from "../lib/permissions.js";
+
+const roomRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook("onRequest", app.authenticate);
+
+  app.get("/room-types", async (request) => {
+    const query = roomListQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, (tx) => tx.select().from(roomTypes)
+      .where(and(eq(roomTypes.propertyId, query.propertyId), eq(roomTypes.tenantId, request.auth.tenantId)))
+      .orderBy(roomTypes.name));
+    return sendData(request, data);
+  });
+
+  app.post("/room-types", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = createRoomTypeSchema.parse(request.body);
+    requireProperty(request, input.propertyId);
+    const [created] = await withTenant(app.db, request.auth, (tx) => tx.insert(roomTypes).values({
+      tenantId: request.auth.tenantId,
+      propertyId: input.propertyId,
+      name: input.name,
+      capacityAdults: input.capacityAdults,
+      capacityChildren: input.capacityChildren,
+    }).returning());
+    return reply.status(201).send(sendData(request, created));
+  });
+
+  app.get("/rooms", async (request) => {
+    const query = roomListQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, (tx) => tx
+      .select({
+        id: rooms.id,
+        name: rooms.name,
+        floor: rooms.floor,
+        roomTypeId: roomTypes.id,
+        roomTypeName: roomTypes.name,
+        housekeepingStatus: roomHousekeeping.status,
+        housekeepingNote: roomHousekeeping.note,
+      })
+      .from(rooms)
+      .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
+      .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
+      .where(and(eq(rooms.propertyId, query.propertyId), eq(rooms.isActive, true)))
+      .orderBy(rooms.name));
+    return sendData(request, data);
+  });
+
+  app.post("/rooms", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = createRoomSchema.parse(request.body);
+    requireProperty(request, input.propertyId);
+    const created = await withTenant(app.db, request.auth, async (tx) => {
+      const [room] = await tx.insert(rooms).values({
+        tenantId: request.auth.tenantId,
+        propertyId: input.propertyId,
+        roomTypeId: input.roomTypeId,
+        name: input.name,
+        floor: input.floor,
+      }).returning();
+      if (!room) throw new AppError(500, "INTERNAL_ERROR", "Oda oluşturulamadı.");
+      await tx.insert(roomHousekeeping).values({
+        tenantId: request.auth.tenantId,
+        propertyId: input.propertyId,
+        roomId: room.id,
+        status: "clean",
+        changedBy: request.auth.userId,
+      });
+      return room;
+    });
+    return reply.status(201).send(sendData(request, created));
+  });
+
+  app.get("/rooms/availability", async (request) => {
+    const query = availabilityQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, (tx) => tx
+      .select({ id: rooms.id, name: rooms.name, roomTypeId: rooms.roomTypeId, roomTypeName: roomTypes.name })
+      .from(rooms)
+      .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
+      .where(and(
+        eq(rooms.propertyId, query.propertyId),
+        eq(rooms.isActive, true),
+        notExists(tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.roomId, rooms.id),
+          inArray(bookingRooms.occupancyStatus, ["tentative", "confirmed", "checked_in"]),
+          lt(bookingRooms.checkIn, query.to),
+          gt(bookingRooms.checkOut, query.from),
+        ))),
+        notExists(tx.select({ id: roomOutOfService.id }).from(roomOutOfService).where(and(
+          eq(roomOutOfService.roomId, rooms.id),
+          lt(roomOutOfService.startsOn, query.to),
+          gt(roomOutOfService.endsOn, query.from),
+        ))),
+      ))
+      .orderBy(rooms.name));
+    return sendData(request, data);
+  });
+
+  app.patch("/rooms/:roomId/housekeeping-status", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception", "housekeeping"]);
+    const input = updateHousekeepingSchema.parse(request.body);
+    const roomId = (request.params as { roomId: string }).roomId;
+    const updated = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select().from(roomHousekeeping).where(and(
+        eq(roomHousekeeping.roomId, roomId),
+        eq(roomHousekeeping.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
+
+      const [row] = await tx.update(roomHousekeeping).set({
+        status: input.status,
+        note: input.note,
+        changedBy: request.auth.userId,
+        updatedAt: new Date(),
+      }).where(eq(roomHousekeeping.roomId, roomId)).returning();
+      await tx.insert(housekeepingHistory).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        roomId,
+        fromStatus: current.status,
+        toStatus: input.status,
+        note: input.note,
+        changedBy: request.auth.userId,
+      });
+      return row;
+    });
+    return sendData(request, updated);
+  });
+};
+
+export default roomRoutes;

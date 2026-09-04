@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.env
+.env.*
+postgres-data
+coverage
+*.log

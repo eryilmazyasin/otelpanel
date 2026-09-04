@@ -1,0 +1,78 @@
+import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import Fastify from "fastify";
+import { serializerCompiler, validatorCompiler, jsonSchemaTransform } from "fastify-type-provider-zod";
+import { sql } from "drizzle-orm";
+
+import { createDatabase } from "@otelpanel/db";
+
+import { loadConfig } from "./config.js";
+import { errorHandler, sendData } from "./lib/api-error.js";
+import authPlugin from "./plugins/auth.js";
+import authRoutes from "./routes/auth.js";
+import bookingRoutes from "./routes/bookings.js";
+import folioRoutes from "./routes/folios.js";
+import roomRoutes from "./routes/rooms.js";
+
+export const buildApp = async () => {
+  const config = loadConfig();
+  const appDatabase = createDatabase(config.DATABASE_URL);
+  const authDatabase = createDatabase(config.DATABASE_ADMIN_URL);
+  const app = Fastify({
+    logger: {
+      level: config.NODE_ENV === "production" ? "info" : "debug",
+      redact: {
+        paths: [
+          "req.headers.authorization",
+          "req.headers.cookie",
+          "res.headers.set-cookie",
+          "password",
+          "identityNumber",
+          "phone",
+          "email",
+        ],
+        censor: "[REDACTED]",
+      },
+    },
+    trustProxy: true,
+    requestIdHeader: "x-request-id",
+  });
+
+  app.decorate("config", config);
+  app.decorate("db", appDatabase.db);
+  app.decorate("authDb", authDatabase.db);
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.setErrorHandler(errorHandler);
+
+  await app.register(cors, { origin: config.PANEL_ORIGIN, credentials: true });
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+  await app.register(swagger, {
+    openapi: {
+      info: { title: "OtelPanel API", version: "0.1.0" },
+      servers: [{ url: "/v1" }],
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: "/docs" });
+  await app.register(authPlugin);
+
+  app.get("/health/live", async (request) => sendData(request, { status: "ok" }));
+  app.get("/health/ready", async (request) => {
+    await authDatabase.db.execute(sql`select 1`);
+    return sendData(request, { status: "ready" });
+  });
+
+  await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(roomRoutes, { prefix: "/v1" });
+  await app.register(bookingRoutes, { prefix: "/v1" });
+  await app.register(folioRoutes, { prefix: "/v1" });
+
+  app.addHook("onClose", async () => {
+    await Promise.all([appDatabase.client.end(), authDatabase.client.end()]);
+  });
+
+  return app;
+};

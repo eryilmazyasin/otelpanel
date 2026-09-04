@@ -1,0 +1,118 @@
+import { verify } from "@node-rs/argon2";
+import { and, eq, isNull } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
+
+import { loginSchema } from "@otelpanel/contracts";
+import { properties, propertyMemberships, refreshSessions, tenants, users } from "@otelpanel/db";
+
+import { AppError, sendData } from "../lib/api-error.js";
+import {
+  clearRefreshCookie,
+  createAccessToken,
+  findRefreshSession,
+  issueRefreshSession,
+  refreshCookieName,
+  setRefreshCookie,
+} from "../plugins/auth.js";
+import type { AuthContext } from "../types.js";
+
+const authRoutes: FastifyPluginAsync = async (app) => {
+  app.post("/login", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const input = loginSchema.parse(request.body);
+    const [account] = await app.authDb
+      .select({
+        userId: users.id,
+        userName: users.name,
+        userEmail: users.email,
+        passwordHash: users.passwordHash,
+        tenantId: tenants.id,
+        tenantName: tenants.name,
+        propertyId: properties.id,
+        propertyName: properties.name,
+        timezone: properties.timezone,
+        businessDayCutoff: properties.businessDayCutoff,
+        currency: properties.currency,
+        role: propertyMemberships.role,
+      })
+      .from(users)
+      .innerJoin(propertyMemberships, eq(propertyMemberships.userId, users.id))
+      .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
+      .innerJoin(properties, eq(properties.id, propertyMemberships.propertyId))
+      .where(and(eq(users.email, input.email), eq(users.isActive, true), eq(tenants.isActive, true), eq(properties.isActive, true)))
+      .limit(1);
+
+    if (!account || !(await verify(account.passwordHash, input.password))) {
+      throw new AppError(401, "AUTHENTICATION_REQUIRED", "E-posta veya parola hatalı.");
+    }
+
+    const auth: AuthContext = {
+      userId: account.userId,
+      tenantId: account.tenantId,
+      propertyId: account.propertyId,
+      role: account.role,
+    };
+    const refresh = await issueRefreshSession(app, auth);
+    setRefreshCookie(reply, refresh.token, refresh.expiresAt, app.config.NODE_ENV === "production");
+
+    return sendData(request, {
+      user: { id: account.userId, name: account.userName, email: account.userEmail },
+      tenant: { id: account.tenantId, name: account.tenantName },
+      property: {
+        id: account.propertyId,
+        name: account.propertyName,
+        timezone: account.timezone,
+        businessDayCutoff: account.businessDayCutoff,
+        currency: account.currency,
+      },
+      role: account.role,
+      accessToken: createAccessToken(app, auth),
+    });
+  });
+
+  app.post("/refresh", async (request, reply) => {
+    const token = request.cookies[refreshCookieName];
+    if (!token) throw new AppError(401, "AUTHENTICATION_REQUIRED", "Yenileme oturumu bulunamadı.");
+
+    const session = await findRefreshSession(app, token);
+    if (!session) {
+      clearRefreshCookie(reply);
+      throw new AppError(401, "AUTHENTICATION_REQUIRED", "Yenileme oturumu geçersiz.");
+    }
+
+    await app.authDb.update(refreshSessions).set({ revokedAt: new Date() }).where(and(eq(refreshSessions.id, session.sessionId), isNull(refreshSessions.revokedAt)));
+    const auth: AuthContext = {
+      userId: session.userId,
+      tenantId: session.tenantId,
+      propertyId: session.propertyId,
+      role: session.role,
+    };
+    const refresh = await issueRefreshSession(app, auth);
+    setRefreshCookie(reply, refresh.token, refresh.expiresAt, app.config.NODE_ENV === "production");
+
+    return sendData(request, {
+      user: { id: session.userId, name: session.userName, email: session.userEmail },
+      tenant: { id: session.tenantId, name: session.tenantName },
+      property: {
+        id: session.propertyId,
+        name: session.propertyName,
+        timezone: session.timezone,
+        businessDayCutoff: session.businessDayCutoff,
+        currency: session.currency,
+      },
+      role: session.role,
+      accessToken: createAccessToken(app, auth),
+    });
+  });
+
+  app.post("/logout", async (request, reply) => {
+    const token = request.cookies[refreshCookieName];
+    if (token) {
+      const session = await findRefreshSession(app, token);
+      if (session) await app.authDb.update(refreshSessions).set({ revokedAt: new Date() }).where(eq(refreshSessions.id, session.sessionId));
+    }
+    clearRefreshCookie(reply);
+    return reply.status(204).send();
+  });
+};
+
+export default authRoutes;

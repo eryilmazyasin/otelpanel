@@ -1,0 +1,287 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  time,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+};
+
+export const roleEnum = pgEnum("membership_role", ["owner", "manager", "reception", "housekeeping"]);
+export const bookingStatusEnum = pgEnum("booking_status", ["tentative", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"]);
+export const housekeepingStatusEnum = pgEnum("housekeeping_status", ["clean", "dirty", "in_progress", "inspected", "out_of_service"]);
+export const identityTypeEnum = pgEnum("identity_type", ["national_id", "passport", "other"]);
+export const folioEntryTypeEnum = pgEnum("folio_entry_type", ["room_charge", "extra", "discount", "payment", "refund", "reversal"]);
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: varchar("email", { length: 320 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  passwordHash: text("password_hash").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  ...timestamps,
+}, (table) => [uniqueIndex("users_email_lower_uidx").on(sql`lower(${table.email})`)]);
+
+export const tenants = pgTable("tenants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 200 }).notNull(),
+  slug: varchar("slug", { length: 80 }).notNull().unique(),
+  isActive: boolean("is_active").default(true).notNull(),
+  ...timestamps,
+});
+
+export const tenantMemberships = pgTable("tenant_memberships", {
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: roleEnum("role").notNull(),
+  ...timestamps,
+}, (table) => [unique("tenant_memberships_pk").on(table.tenantId, table.userId), index("tenant_memberships_user_idx").on(table.userId)]);
+
+export const properties = pgTable("properties", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  name: varchar("name", { length: 200 }).notNull(),
+  timezone: varchar("timezone", { length: 100 }).default("Europe/Istanbul").notNull(),
+  businessDayCutoff: time("business_day_cutoff").default("04:00:00").notNull(),
+  currency: varchar("currency", { length: 3 }).default("TRY").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  ...timestamps,
+}, (table) => [unique("properties_tenant_id_id_unique").on(table.tenantId, table.id)]);
+
+export const propertyMemberships = pgTable("property_memberships", {
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: roleEnum("role").notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("property_memberships_pk").on(table.tenantId, table.propertyId, table.userId),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+]);
+
+export const roomTypes = pgTable("room_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  capacityAdults: integer("capacity_adults").default(2).notNull(),
+  capacityChildren: integer("capacity_children").default(0).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("room_types_tenant_id_id_unique").on(table.tenantId, table.id),
+  unique("room_types_property_name_unique").on(table.propertyId, table.name),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+]);
+
+export const rooms = pgTable("rooms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  roomTypeId: uuid("room_type_id").notNull(),
+  name: varchar("name", { length: 80 }).notNull(),
+  floor: varchar("floor", { length: 30 }),
+  isActive: boolean("is_active").default(true).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("rooms_tenant_id_id_unique").on(table.tenantId, table.id),
+  unique("rooms_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
+  unique("rooms_property_name_unique").on(table.propertyId, table.name),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+  foreignKey({ columns: [table.tenantId, table.roomTypeId], foreignColumns: [roomTypes.tenantId, roomTypes.id] }),
+]);
+
+export const roomOutOfService = pgTable("room_out_of_service", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  reason: varchar("reason", { length: 250 }).notNull(),
+  ...timestamps,
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.roomId], foreignColumns: [rooms.tenantId, rooms.id] }),
+  index("room_out_of_service_range_idx").on(table.roomId, table.startsOn, table.endsOn),
+]);
+
+export const guests = pgTable("guests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  firstName: varchar("first_name", { length: 100 }).notNull(),
+  lastName: varchar("last_name", { length: 100 }).notNull(),
+  email: varchar("email", { length: 320 }),
+  phone: varchar("phone", { length: 30 }),
+  nationalityCode: varchar("nationality_code", { length: 3 }),
+  identityType: identityTypeEnum("identity_type"),
+  identityCiphertext: text("identity_ciphertext"),
+  identityHash: varchar("identity_hash", { length: 64 }),
+  ...timestamps,
+}, (table) => [unique("guests_tenant_id_id_unique").on(table.tenantId, table.id), index("guests_identity_hash_idx").on(table.tenantId, table.identityHash)]);
+
+export const bookings = pgTable("bookings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  confirmationCode: varchar("confirmation_code", { length: 20 }).notNull(),
+  status: bookingStatusEnum("status").default("confirmed").notNull(),
+  currency: varchar("currency", { length: 3 }).default("TRY").notNull(),
+  source: varchar("source", { length: 50 }).default("direct").notNull(),
+  notes: text("notes"),
+  version: integer("version").default(1).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("bookings_tenant_id_id_unique").on(table.tenantId, table.id),
+  unique("bookings_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
+  unique("bookings_property_code_unique").on(table.propertyId, table.confirmationCode),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+  index("bookings_property_status_idx").on(table.propertyId, table.status),
+]);
+
+export const bookingRooms = pgTable("booking_rooms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  bookingId: uuid("booking_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  checkIn: date("check_in").notNull(),
+  checkOut: date("check_out").notNull(),
+  nightlyRateMinor: bigint("nightly_rate_minor", { mode: "bigint" }).notNull(),
+  occupancyStatus: bookingStatusEnum("occupancy_status").notNull(),
+  ...timestamps,
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "booking_rooms_booking_fk" }).onDelete("cascade"),
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "booking_rooms_room_fk" }),
+  index("booking_rooms_calendar_idx").on(table.propertyId, table.checkIn, table.checkOut),
+]);
+
+export const bookingGuests = pgTable("booking_guests", {
+  tenantId: uuid("tenant_id").notNull(),
+  bookingId: uuid("booking_id").notNull(),
+  guestId: uuid("guest_id").notNull(),
+  isPrimary: boolean("is_primary").default(false).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("booking_guests_pk").on(table.bookingId, table.guestId),
+  foreignKey({ columns: [table.tenantId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.tenantId, table.guestId], foreignColumns: [guests.tenantId, guests.id] }),
+]);
+
+export const folios = pgTable("folios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  bookingId: uuid("booking_id").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  isClosed: boolean("is_closed").default(false).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("folios_tenant_id_id_unique").on(table.tenantId, table.id),
+  unique("folios_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
+  unique("folios_booking_unique").on(table.bookingId),
+  foreignKey({ columns: [table.tenantId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.id] }),
+]);
+
+export const folioEntries = pgTable("folio_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  folioId: uuid("folio_id").notNull(),
+  type: folioEntryTypeEnum("type").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  description: varchar("description", { length: 250 }).notNull(),
+  category: varchar("category", { length: 50 }),
+  paymentMethod: varchar("payment_method", { length: 50 }),
+  reference: varchar("reference", { length: 100 }),
+  reversesEntryId: uuid("reverses_entry_id"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.folioId], foreignColumns: [folios.tenantId, folios.propertyId, folios.id] }),
+  index("folio_entries_folio_idx").on(table.folioId, table.createdAt),
+]);
+
+export const roomHousekeeping = pgTable("room_housekeeping", {
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  status: housekeepingStatusEnum("status").default("clean").notNull(),
+  note: varchar("note", { length: 500 }),
+  changedBy: uuid("changed_by").references(() => users.id),
+  ...timestamps,
+}, (table) => [
+  unique("room_housekeeping_room_unique").on(table.roomId),
+  foreignKey({ columns: [table.tenantId, table.roomId], foreignColumns: [rooms.tenantId, rooms.id] }),
+]);
+
+export const housekeepingHistory = pgTable("housekeeping_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  fromStatus: housekeepingStatusEnum("from_status"),
+  toStatus: housekeepingStatusEnum("to_status").notNull(),
+  note: varchar("note", { length: 500 }),
+  changedBy: uuid("changed_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("housekeeping_history_room_idx").on(table.roomId, table.createdAt)]);
+
+export const refreshSessions = pgTable("refresh_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  propertyId: uuid("property_id").notNull().references(() => properties.id),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id"),
+  actorUserId: uuid("actor_user_id").notNull().references(() => users.id),
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entity_type", { length: 80 }).notNull(),
+  entityId: uuid("entity_id"),
+  metadata: jsonb("metadata").default({}).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("audit_logs_tenant_created_idx").on(table.tenantId, table.createdAt)]);
+
+export const idempotencyKeys = pgTable("idempotency_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  key: varchar("key", { length: 120 }).notNull(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  responseStatus: integer("response_status"),
+  responseBody: jsonb("response_body"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [unique("idempotency_tenant_key_unique").on(table.tenantId, table.key)]);
+
+export const outboxEvents = pgTable("outbox_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id"),
+  topic: varchar("topic", { length: 120 }).notNull(),
+  aggregateId: uuid("aggregate_id"),
+  payload: jsonb("payload").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+}, (table) => [index("outbox_unprocessed_idx").on(table.processedAt, table.occurredAt)]);

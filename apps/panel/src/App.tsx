@@ -1,0 +1,51 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+
+import { AuthBootstrap } from "./components/AuthBootstrap.js";
+import { AppLayout } from "./components/layout/AppLayout.js";
+import { useAuthStore } from "./store/auth.js";
+import { LoginPage } from "./views/Login/LoginPage.js";
+
+const CalendarPage = lazy(() => import("./views/Calendar/CalendarPage.js").then((module) => ({ default: module.CalendarPage })));
+const HousekeepingPage = lazy(() => import("./views/Housekeeping/HousekeepingPage.js").then((module) => ({ default: module.HousekeepingPage })));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: 1 },
+    mutations: { retry: false },
+  },
+});
+
+function AppRoutes() {
+  const session = useAuthStore((state) => state.session);
+  const isBootstrapping = useAuthStore((state) => state.isBootstrapping);
+
+  if (isBootstrapping) {
+    return <div className="grid min-h-screen place-items-center text-sm text-slate-500">OtelPanel hazırlanıyor…</div>;
+  }
+  if (!session) return <Routes><Route path="*" element={<LoginPage />} /></Routes>;
+
+  return (
+    <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-sm text-slate-500">Ekran yükleniyor…</div>}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/housekeeping" element={<HousekeepingPage />} />
+          <Route path="*" element={<Navigate to="/calendar" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthBootstrap />
+        <AppRoutes />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}

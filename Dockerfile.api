@@ -1,0 +1,22 @@
+FROM node:24-alpine AS builder
+WORKDIR /workspace
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/config/package.json packages/config/package.json
+COPY packages/db/package.json packages/db/package.json
+RUN pnpm install --frozen-lockfile
+COPY apps/api apps/api
+COPY packages packages
+RUN pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build && pnpm --filter @otelpanel/api build
+
+FROM node:24-alpine AS runner
+ENV NODE_ENV=production
+WORKDIR /workspace
+COPY --from=builder /workspace/node_modules ./node_modules
+COPY --from=builder /workspace/apps/api ./apps/api
+COPY --from=builder /workspace/packages ./packages
+EXPOSE 3000
+USER node
+CMD ["node", "apps/api/dist/server.js"]

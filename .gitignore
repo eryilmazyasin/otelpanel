@@ -1,0 +1,13 @@
+node_modules
+.pnpm-store
+dist
+coverage
+.vite
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.log
+.DS_Store
+postgres-data
+redis-data

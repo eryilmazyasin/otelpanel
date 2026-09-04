@@ -1,0 +1,89 @@
+import { BedDouble, CalendarDays, ChevronDown, LogOut, Sparkles } from "lucide-react";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+
+import { logout } from "../../lib/api.js";
+import { cn } from "../../lib/cn.js";
+import { useAuthStore } from "../../store/auth.js";
+import type { RoleLabelMap } from "../../types.js";
+
+const roleLabels: RoleLabelMap = {
+  owner: "İşletme sahibi",
+  manager: "Yönetici",
+  reception: "Resepsiyon",
+  housekeeping: "Kat hizmetleri",
+};
+
+const navItems = [
+  { to: "/calendar", label: "Rezervasyon", icon: CalendarDays },
+  { to: "/housekeeping", label: "Kat hizmetleri", icon: Sparkles },
+];
+
+export function AppLayout() {
+  const session = useAuthStore((state) => state.session);
+  const setSession = useAuthStore((state) => state.setSession);
+  const navigate = useNavigate();
+  if (!session) return null;
+
+  const handleLogout = async () => {
+    await logout().catch(() => undefined);
+    setSession(null);
+    navigate("/login");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f7f7f5] lg:grid lg:grid-cols-[232px_1fr]">
+      <aside className="hidden border-r border-slate-200 bg-[#173f3b] text-white lg:flex lg:flex-col">
+        <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
+          <div className="grid size-8 place-items-center rounded-lg bg-white text-teal-800"><BedDouble size={18} /></div>
+          <span className="font-semibold tracking-tight">OtelPanel</span>
+        </div>
+        <nav className="flex-1 space-y-1 p-3 pt-5">
+          {navItems.map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
+              "focus-ring flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition",
+              isActive ? "bg-white text-teal-950" : "text-teal-50/80 hover:bg-white/10 hover:text-white",
+            )}>
+              <item.icon size={17} /> {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="border-t border-white/10 p-3">
+          <button onClick={handleLogout} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-teal-50/80 hover:bg-white/10">
+            <LogOut size={17} /> Çıkış yap
+          </button>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-7">
+          <div className="flex items-center gap-3 lg:hidden"><BedDouble className="text-teal-700" size={22} /><strong>OtelPanel</strong></div>
+          <button className="focus-ring hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left lg:flex">
+            <span>
+              <span className="block text-sm font-medium text-slate-800">{session.property.name}</span>
+              <span className="block text-[11px] text-slate-500">{session.tenant.name}</span>
+            </span>
+            <ChevronDown size={15} className="text-slate-400" />
+          </button>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="text-right">
+              <p className="m-0 text-sm font-medium text-slate-800">{session.user.name}</p>
+              <p className="m-0 text-xs text-slate-500">{roleLabels[session.role]}</p>
+            </div>
+            <div className="grid size-9 place-items-center rounded-full bg-teal-100 text-sm font-semibold text-teal-800">
+              {session.user.name.slice(0, 2).toUpperCase()}
+            </div>
+          </div>
+        </header>
+        <main className="p-4 md:p-7"><Outlet /></main>
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white p-2 lg:hidden">
+          {navItems.map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
+              "focus-ring flex flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs",
+              isActive ? "bg-teal-50 text-teal-800" : "text-slate-500",
+            )}><item.icon size={18} />{item.label}</NavLink>
+          ))}
+        </nav>
+      </div>
+    </div>
+  );
+}

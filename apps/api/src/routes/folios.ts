@@ -1,0 +1,141 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+
+import { addChargeSchema, addPaymentSchema, addRefundSchema } from "@otelpanel/contracts";
+import { auditLogs, folioEntries, folios, idempotencyKeys, withTenant } from "@otelpanel/db";
+
+import { AppError, sendData } from "../lib/api-error.js";
+import { requireRoles } from "../lib/permissions.js";
+
+type EntryInput = {
+  amountMinor: bigint;
+  description: string;
+  category?: string | undefined;
+  method?: string | undefined;
+  reference?: string | undefined;
+};
+
+const signedAmount = (type: typeof folioEntries.$inferSelect.type, amount: bigint) => {
+  if (type === "payment" || type === "discount" || type === "reversal") return -amount;
+  return amount;
+};
+
+const getIdempotencyKey = (request: FastifyRequest) => {
+  const key = request.headers["idempotency-key"];
+  if (typeof key !== "string" || key.length < 8 || key.length > 120) {
+    throw new AppError(400, "VALIDATION_ERROR", "Finansal işlemlerde 8-120 karakterlik Idempotency-Key zorunludur.");
+  }
+  return key;
+};
+
+const folioRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook("onRequest", app.authenticate);
+
+  app.get("/folios/:folioId", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const folioId = (request.params as { folioId: string }).folioId;
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [folio] = await tx.select().from(folios).where(and(
+        eq(folios.id, folioId),
+        eq(folios.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
+      const entries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
+      const balanceMinor = entries.reduce((balance, entry) => balance + signedAmount(entry.type, entry.amountMinor), 0n);
+      return {
+        ...folio,
+        balanceMinor: balanceMinor.toString(),
+        entries: entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString() })),
+      };
+    });
+    return sendData(request, result);
+  });
+
+  const addEntry = async (
+    request: FastifyRequest,
+    type: "extra" | "payment" | "refund",
+    input: EntryInput,
+  ) => {
+    const folioId = (request.params as { folioId: string }).folioId;
+    const key = getIdempotencyKey(request);
+    const hash = createHash("sha256").update(JSON.stringify({ folioId, type, ...input, amountMinor: input.amountMinor.toString() })).digest("hex");
+    const idempotencyId = randomUUID();
+
+    return withTenant(app.db, request.auth, async (tx) => {
+      const [existing] = await tx.select().from(idempotencyKeys).where(and(
+        eq(idempotencyKeys.tenantId, request.auth.tenantId),
+        eq(idempotencyKeys.key, key),
+      )).limit(1);
+      if (existing) {
+        if (existing.requestHash !== hash) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Bu anahtar farklı bir finansal işlem için kullanılmış.");
+        if (existing.responseBody) return existing.responseBody;
+        throw new AppError(409, "CONFLICT", "Aynı finansal işlem halen devam ediyor.");
+      }
+
+      const [folio] = await tx.select().from(folios).where(and(
+        eq(folios.id, folioId),
+        eq(folios.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
+      if (folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı folyoya yeni hareket eklenemez.");
+
+      await tx.insert(idempotencyKeys).values({
+        id: idempotencyId,
+        tenantId: request.auth.tenantId,
+        key,
+        requestHash: hash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      const [entry] = await tx.insert(folioEntries).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        folioId,
+        type,
+        amountMinor: input.amountMinor,
+        description: input.description,
+        category: input.category,
+        paymentMethod: input.method,
+        reference: input.reference,
+        createdBy: request.auth.userId,
+      }).returning();
+      if (!entry) throw new AppError(500, "INTERNAL_ERROR", "Folyo hareketi oluşturulamadı.");
+      const response = { ...entry, amountMinor: entry.amountMinor.toString() };
+      await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: response }).where(eq(idempotencyKeys.id, idempotencyId));
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: `folio.${type}_added`,
+        entityType: "folio",
+        entityId: folioId,
+        metadata: { entryId: entry.id, amountMinor: entry.amountMinor.toString() },
+      });
+      return response;
+    });
+  };
+
+  app.post("/folios/:folioId/charges", async (request, reply) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const input = addChargeSchema.parse(request.body);
+    const result = await addEntry(request, "extra", input);
+    return reply.status(201).send(sendData(request, result));
+  });
+
+  app.post("/folios/:folioId/payments", async (request, reply) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const input = addPaymentSchema.parse(request.body);
+    const result = await addEntry(request, "payment", input);
+    return reply.status(201).send(sendData(request, result));
+  });
+
+  app.post("/folios/:folioId/refunds", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = addRefundSchema.parse(request.body);
+    const result = await addEntry(request, "refund", input);
+    return reply.status(201).send(sendData(request, result));
+  });
+};
+
+export default folioRoutes;

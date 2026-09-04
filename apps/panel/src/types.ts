@@ -1,0 +1,72 @@
+import type { BookingStatus, HousekeepingStatus, Role, SessionContext } from "@otelpanel/contracts";
+
+export type ApiEnvelope<T> = { data: T; meta: { requestId: string } };
+
+export type Room = {
+  id: string;
+  name: string;
+  floor: string | null;
+  roomTypeId: string;
+  roomTypeName: string;
+  housekeepingStatus: HousekeepingStatus | null;
+  housekeepingNote: string | null;
+};
+
+export type BookingRoom = {
+  id: string;
+  roomId: string;
+  roomName: string;
+  checkIn: string;
+  checkOut: string;
+  nightlyRateMinor: string;
+};
+
+export type Booking = {
+  id: string;
+  confirmationCode: string;
+  status: BookingStatus;
+  currency: string;
+  source: string;
+  notes: string | null;
+  version: number;
+  primaryGuest: { id: string; firstName: string; lastName: string } | null;
+  rooms: BookingRoom[];
+  folioId: string | null;
+};
+
+export type FolioEntry = {
+  id: string;
+  type: "room_charge" | "extra" | "discount" | "payment" | "refund" | "reversal";
+  amountMinor: string;
+  description: string;
+  createdAt: string;
+};
+
+export type Folio = {
+  id: string;
+  currency: string;
+  isClosed: boolean;
+  balanceMinor: string;
+  entries: FolioEntry[];
+};
+
+export type AuthState = {
+  session: SessionContext | null;
+  isBootstrapping: boolean;
+  setSession: (session: SessionContext | null) => void;
+  setBootstrapping: (value: boolean) => void;
+};
+
+export type CalendarSelection = { roomId: string; checkIn: string } | null;
+export type CalendarView = "tape" | "grid";
+
+export type ReservationDrawerProps = {
+  booking: Booking | null;
+  selection: CalendarSelection;
+  rooms: Room[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export type FolioPanelProps = { folioId: string; bookingStatus: BookingStatus };
+export type RoleLabelMap = Record<Role, string>;

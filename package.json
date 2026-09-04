@@ -1,0 +1,23 @@
+{
+  "name": "otelpanel",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.13.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "predev": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",
+    "dev": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel dev",
+    "build": "pnpm -r --filter=!otelpanel build",
+    "test": "pnpm -r --filter=!otelpanel test",
+    "typecheck": "pnpm -r --filter=!otelpanel typecheck",
+    "db:generate": "pnpm --filter @otelpanel/db generate",
+    "db:migrate": "pnpm --filter @otelpanel/db migrate",
+    "db:seed": "pnpm --filter @otelpanel/db seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}
