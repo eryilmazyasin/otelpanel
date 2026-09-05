@@ -1,4 +1,4 @@
-import { createCipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 
 const keyFromSecret = (secret: string) => {
   try {
@@ -16,6 +16,17 @@ export const encryptSensitiveValue = (value: string, secret: string) => {
   const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return Buffer.concat([nonce, tag, encrypted]).toString("base64url");
+};
+
+export const decryptSensitiveValue = (value: string, secret: string) => {
+  const payload = Buffer.from(value, "base64url");
+  if (payload.length < 29) throw new Error("Encrypted value is malformed");
+  const nonce = payload.subarray(0, 12);
+  const tag = payload.subarray(12, 28);
+  const encrypted = payload.subarray(28);
+  const decipher = createDecipheriv("aes-256-gcm", keyFromSecret(secret), nonce);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
 };
 
 export const hashSensitiveValue = (value: string, secret: string) =>

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { currencySchema, dateSchema, uuidSchema } from "./common.js";
 
 export const bookingStatusSchema = z.enum([
-  "tentative",
   "confirmed",
   "checked_in",
   "checked_out",
@@ -12,6 +11,9 @@ export const bookingStatusSchema = z.enum([
 ]);
 
 export const guestInputSchema = z.object({
+  customerId: uuidSchema.optional(),
+  roomId: uuidSchema,
+  occupancyType: z.enum(["adult", "child"]).default("adult"),
   firstName: z.string().trim().min(1, "Misafir adı zorunludur.").max(100, "Misafir adı en fazla 100 karakter olabilir."),
   lastName: z.string().trim().min(1, "Misafir soyadı zorunludur.").max(100, "Misafir soyadı en fazla 100 karakter olabilir."),
   email: z.email("Geçerli bir e-posta adresi girin.").optional(),
@@ -30,6 +32,8 @@ export const updatePrimaryGuestSchema = z.object({
   identityNumber: z.string().trim().min(1, "Yeni kimlik veya pasaport numarasını eksiksiz girin.").max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir.").optional(),
 });
 
+export const updateBookingGuestSchema = updatePrimaryGuestSchema.extend({ id: uuidSchema });
+
 export const bookingRoomInputSchema = z.object({
   roomId: uuidSchema,
   checkIn: dateSchema,
@@ -42,12 +46,27 @@ export const bookingRoomInputSchema = z.object({
 
 export const createBookingSchema = z.object({
   propertyId: uuidSchema,
-  status: z.enum(["tentative", "confirmed"]).default("confirmed"),
   currency: currencySchema.default("TRY"),
   source: z.string().trim().max(50, "Rezervasyon kaynağı en fazla 50 karakter olabilir.").default("direct"),
   notes: z.string().trim().max(2000, "Resepsiyon notu en fazla 2000 karakter olabilir.").optional(),
   rooms: z.array(bookingRoomInputSchema).min(1, "Rezervasyona en az bir oda eklenmelidir."),
   primaryGuest: guestInputSchema,
+  additionalGuests: z.array(guestInputSchema).max(30, "Bir rezervasyona en fazla 30 ek konaklayan girilebilir.").default([]),
+}).superRefine((value, context) => {
+  const selectedRooms = new Set(value.rooms.map((room) => room.roomId));
+  const guests = [value.primaryGuest, ...value.additionalGuests];
+  guests.forEach((guest, index) => {
+    if (!selectedRooms.has(guest.roomId)) {
+      context.addIssue({
+        code: "custom",
+        message: "Konaklayan yalnızca rezervasyona eklenmiş bir odaya atanabilir.",
+        path: index === 0 ? ["primaryGuest", "roomId"] : ["additionalGuests", index - 1, "roomId"],
+      });
+    }
+  });
+  if (value.primaryGuest.occupancyType !== "adult") {
+    context.addIssue({ code: "custom", message: "Ana misafir yetişkin olmalıdır.", path: ["primaryGuest", "occupancyType"] });
+  }
 });
 
 export const updateBookingSchema = z.object({
@@ -55,6 +74,7 @@ export const updateBookingSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
   rooms: z.array(bookingRoomInputSchema).min(1).optional(),
   primaryGuest: updatePrimaryGuestSchema.optional(),
+  guests: z.array(updateBookingGuestSchema).max(30).optional(),
 });
 
 export const bookingActionSchema = z.object({

@@ -8,6 +8,8 @@ export type Room = {
   floor: string | null;
   roomTypeId: string;
   roomTypeName: string;
+  capacityAdults: number;
+  capacityChildren: number;
   isActive: boolean;
   housekeepingStatus: HousekeepingStatus | null;
   housekeepingNote: string | null;
@@ -20,6 +22,20 @@ export type BookingRoom = {
   checkIn: string;
   checkOut: string;
   nightlyRateMinor: string;
+};
+
+export type BookingGuest = {
+  id: string;
+  customerId: string;
+  roomId: string;
+  isPrimary: boolean;
+  occupancyType: "adult" | "child";
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+  identityType: "national_id" | "passport" | "other" | null;
+  hasIdentityNumber: boolean;
 };
 
 export type Booking = {
@@ -39,6 +55,7 @@ export type Booking = {
     identityType: "national_id" | "passport" | "other" | null;
     hasIdentityNumber: boolean;
   } | null;
+  guests: BookingGuest[];
   rooms: BookingRoom[];
   folioId: string | null;
 };

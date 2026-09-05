@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
 
 const validForm = {
-  status: "confirmed",
+  customerId: "",
+  primaryRoomId: "room-1",
   firstName: "Ayşe",
   lastName: "Yılmaz",
   phone: "",
   email: "",
+  identityType: "national_id",
   identityNumber: "",
+  additionalGuests: [],
   notes: "",
   rooms: [{
     roomId: "room-1",
@@ -25,6 +28,7 @@ const validEditForm = {
   email: "ayse@example.com",
   identityType: "national_id",
   identityNumber: "",
+  additionalGuests: [],
   notes: "",
   rooms: validForm.rooms,
 } as const;
@@ -45,6 +49,30 @@ describe("reservation form validation", () => {
       expect(result.error.issues).toContainEqual(expect.objectContaining({
         path: ["rooms", 0, "checkOut"],
         message: "Çıkış tarihi giriş tarihinden sonra olmalıdır.",
+      }));
+    }
+  });
+
+  it("requires every additional guest to be assigned to a selected room", () => {
+    const result = reservationFormSchema.safeParse({
+      ...validForm,
+      additionalGuests: [{
+        roomId: "room-2",
+        occupancyType: "adult",
+        firstName: "Mehmet",
+        lastName: "Yılmaz",
+        phone: "",
+        email: "",
+        identityType: "national_id",
+        identityNumber: "",
+      }],
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(expect.objectContaining({
+        path: ["additionalGuests", 0, "roomId"],
+        message: "Konaklayan rezervasyondaki odalardan birine atanmalıdır.",
       }));
     }
   });

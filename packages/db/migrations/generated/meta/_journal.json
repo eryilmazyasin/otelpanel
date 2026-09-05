@@ -8,6 +8,27 @@
       "when": 1788538928158,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788588439370,
+      "tag": "0001_nice_sally_floyd",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788590290153,
+      "tag": "0002_silent_gauntlet",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788608678589,
+      "tag": "0003_clean_vulcan",
+      "breakpoints": true
     }
   ]
 }

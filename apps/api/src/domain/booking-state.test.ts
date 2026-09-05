@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertBookingActionDate, assertBookingTransition, calculateNights } from "./booking-state.js";
+import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights } from "./booking-state.js";
 
 describe("booking domain", () => {
   it("treats checkout as an exclusive date", () => {
@@ -22,5 +22,15 @@ describe("booking domain", () => {
     expect(() => assertBookingActionDate("checked_in", rooms, "2026-09-05")).toThrow();
     expect(() => assertBookingActionDate("checked_out", rooms, "2026-09-05")).not.toThrow();
     expect(() => assertBookingActionDate("checked_in", rooms, "2026-09-10")).not.toThrow();
+  });
+
+  it("requires identity information from every staying guest before check-in", () => {
+    expect(() => assertGuestIdentitiesComplete([
+      { firstName: "Ayşe", lastName: "Yılmaz", identityCiphertext: "encrypted" },
+      { firstName: "Mehmet", lastName: "Yılmaz", identityCiphertext: null },
+    ])).toThrow("Eksik: Mehmet Yılmaz");
+    expect(() => assertGuestIdentitiesComplete([
+      { firstName: "Ayşe", lastName: "Yılmaz", identityCiphertext: "encrypted" },
+    ])).not.toThrow();
   });
 });

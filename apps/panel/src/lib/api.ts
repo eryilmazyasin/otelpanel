@@ -33,7 +33,7 @@ export const apiRequest = async <T>(path: string, init: RequestInit = {}, retry 
     ...init,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(init.body === undefined || init.body === null ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },

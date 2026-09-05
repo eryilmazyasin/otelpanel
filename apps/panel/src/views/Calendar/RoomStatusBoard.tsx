@@ -10,7 +10,7 @@ import type { Booking } from "../../types.js";
 import type { RoomCardState, RoomStatusBoardProps, RoomStatusFilter, RoomStatusSnapshot } from "./Calendar.types.js";
 import { bookingStatusStyles } from "./bookingStatusStyles.js";
 
-const activeBookingStatuses: Booking["status"][] = ["tentative", "confirmed", "checked_in"];
+const activeBookingStatuses: Booking["status"][] = ["confirmed", "checked_in"];
 
 const stateInfo: Record<RoomCardState, { label: string; badge: string; accent: string }> = {
   occupied: { label: "Konaklıyor", badge: bookingStatusStyles.checked_in.roomBadge, accent: bookingStatusStyles.checked_in.roomCard },

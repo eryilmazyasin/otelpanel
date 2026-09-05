@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customerFormSchema } from "./customerForm.js";
+import { createCustomerFormSchema, customerFormSchema } from "./customerForm.js";
 
 const validForm = {
   firstName: "Ayşe",
@@ -25,6 +25,18 @@ describe("customer form validation", () => {
         expect.objectContaining({ path: ["firstName"], message: "Ad zorunludur." }),
         expect.objectContaining({ path: ["email"], message: "Geçerli bir e-posta adresi girin." }),
       ]));
+    }
+  });
+
+  it("requires at least one reliable matching field for a manually created customer", () => {
+    const result = createCustomerFormSchema.safeParse({ ...validForm, phone: "", email: "", identityNumber: "" });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(expect.objectContaining({
+        path: ["phone"],
+        message: "Telefon, e-posta veya kimlik bilgilerinden en az birini girin.",
+      }));
     }
   });
 });

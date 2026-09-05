@@ -9,11 +9,13 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import type { BookingStayEditorProps, BookingStayFormValues } from "./Calendar.types.js";
+import { IdentityReveal } from "./IdentityReveal.js";
 import { bookingStayFormSchema } from "./reservationForm.js";
 
 export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onSaved }: BookingStayEditorProps) {
   const queryClient = useQueryClient();
-  const canEditStay = booking.status === "tentative" || booking.status === "confirmed";
+  const canEditStay = booking.status === "confirmed";
+  const primaryBookingGuest = booking.guests.find((guest) => guest.isPrimary);
   const form = useForm<BookingStayFormValues>({
     resolver: zodResolver(bookingStayFormSchema),
     defaultValues: {
@@ -23,6 +25,15 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
       email: booking.primaryGuest?.email ?? "",
       identityType: booking.primaryGuest?.identityType ?? "national_id",
       identityNumber: "",
+      additionalGuests: booking.guests.filter((guest) => !guest.isPrimary).map((guest) => ({
+        id: guest.id,
+        firstName: guest.firstName,
+        lastName: guest.lastName,
+        phone: guest.phone ?? "",
+        email: guest.email ?? "",
+        identityType: guest.identityType ?? "national_id",
+        identityNumber: "",
+      })),
       notes: booking.notes ?? "",
       rooms: booking.rooms.map((room) => ({
         roomId: room.roomId,
@@ -33,6 +44,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
     },
   });
   const fields = useFieldArray({ control: form.control, name: "rooms" });
+  const guestFields = useFieldArray({ control: form.control, name: "additionalGuests", keyName: "fieldKey" });
   const firstStay = form.getValues("rooms.0");
   const isDirty = form.formState.isDirty;
 
@@ -57,6 +69,14 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
             identityNumber: values.identityNumber,
           } : {}),
         },
+        guests: values.additionalGuests.map((guest) => ({
+          id: guest.id,
+          firstName: guest.firstName,
+          lastName: guest.lastName,
+          email: guest.email || null,
+          phone: guest.phone || null,
+          ...(guest.identityNumber ? { identityType: guest.identityType, identityNumber: guest.identityNumber } : {}),
+        })),
         ...(canEditStay ? {
           rooms: values.rooms.map((room) => ({
             roomId: room.roomId,
@@ -95,7 +115,25 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
         <label className="text-xs font-medium text-slate-600">E-posta<input {...form.register("email")} type="email" aria-invalid={Boolean(form.formState.errors.email)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.email && <span className="mt-1 block text-red-600">{form.formState.errors.email.message}</span>}</label>
         <div className="text-xs font-medium text-slate-600"><label htmlFor="edit-identity-type">Belge türü</label><Controller control={form.control} name="identityType" render={({ field }) => <Select id="edit-identity-type" name={field.name} value={field.value} onValueChange={field.onChange} options={[{ value: "national_id", label: "T.C. kimlik" }, { value: "passport", label: "Pasaport" }, { value: "other", label: "Diğer" }]} ariaLabel="Belge türü" className="mt-1.5" />} /></div>
         <label className="text-xs font-medium text-slate-600">Yeni kimlik / pasaport numarası<input {...form.register("identityNumber")} aria-invalid={Boolean(form.formState.errors.identityNumber)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm aria-invalid:border-red-400" placeholder={booking.primaryGuest?.hasIdentityNumber ? "Kayıtlı · değiştirmek için yeni değer girin" : "Numara girin"} />{form.formState.errors.identityNumber && <span className="mt-1 block text-red-600">{form.formState.errors.identityNumber.message}</span>}<span className="mt-1 block font-normal text-slate-400">Boş bırakırsanız mevcut şifreli değer korunur.</span></label>
+        {primaryBookingGuest && <div className="sm:col-span-2"><span className="mb-1.5 block text-xs font-medium text-slate-600">Kayıtlı kimlik / pasaport numarası</span><IdentityReveal bookingId={booking.id} guestId={primaryBookingGuest.id} hasIdentityNumber={primaryBookingGuest.hasIdentityNumber} /></div>}
       </fieldset>
+
+      {guestFields.fields.length > 0 && <fieldset className="space-y-3">
+        <legend className="mb-3 text-sm font-semibold text-slate-900">Diğer konaklayanlar</legend>
+        {guestFields.fields.map((guestField, index) => {
+          const bookingGuest = booking.guests.find((guest) => guest.id === guestField.id);
+          return <div key={guestField.fieldKey} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+            <div className="sm:col-span-2"><strong className="text-xs text-slate-700">{index + 2}. konaklayan</strong>{!bookingGuest?.hasIdentityNumber && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Kimlik bilgisi eksik</span>}</div>
+            <label className="text-xs font-medium text-slate-600">Ad<input {...form.register(`additionalGuests.${index}.firstName`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+            <label className="text-xs font-medium text-slate-600">Soyad<input {...form.register(`additionalGuests.${index}.lastName`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+            <label className="text-xs font-medium text-slate-600">Telefon<input {...form.register(`additionalGuests.${index}.phone`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+            <label className="text-xs font-medium text-slate-600">E-posta<input {...form.register(`additionalGuests.${index}.email`)} type="email" className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+            <div className="text-xs font-medium text-slate-600"><label htmlFor={`edit-guest-identity-type-${index}`}>Belge türü</label><Controller control={form.control} name={`additionalGuests.${index}.identityType`} render={({ field }) => <Select id={`edit-guest-identity-type-${index}`} name={field.name} value={field.value} onValueChange={field.onChange} options={[{ value: "national_id", label: "T.C. kimlik" }, { value: "passport", label: "Pasaport" }, { value: "other", label: "Diğer" }]} ariaLabel={`${index + 2}. konaklayan belge türü`} className="mt-1.5" />} /></div>
+            <label className="text-xs font-medium text-slate-600">Yeni kimlik / pasaport numarası<input {...form.register(`additionalGuests.${index}.identityNumber`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" placeholder={bookingGuest?.hasIdentityNumber ? "Kayıtlı · değiştirmek için yeni değer girin" : "Check-in öncesi zorunlu"} /><span className="mt-1 block font-normal text-slate-400">Boş bırakırsanız mevcut şifreli değer korunur.</span></label>
+            {bookingGuest && <div className="sm:col-span-2"><span className="mb-1.5 block text-xs font-medium text-slate-600">Kayıtlı kimlik / pasaport numarası</span><IdentityReveal bookingId={booking.id} guestId={bookingGuest.id} hasIdentityNumber={bookingGuest.hasIdentityNumber} /></div>}
+          </div>;
+        })}
+      </fieldset>}
 
       {canEditStay && <section>
         <div className="mb-3">

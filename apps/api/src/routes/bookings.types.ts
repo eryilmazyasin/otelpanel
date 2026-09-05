@@ -9,6 +9,20 @@ export type BookingRoomView = {
   nightlyRateMinor: string;
 };
 
+export type BookingGuestView = {
+  id: string;
+  customerId: string;
+  roomId: string;
+  isPrimary: boolean;
+  occupancyType: "adult" | "child";
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+  identityType: "national_id" | "passport" | "other" | null;
+  hasIdentityNumber: boolean;
+};
+
 export type BookingView = {
   id: string;
   confirmationCode: string;
@@ -26,6 +40,7 @@ export type BookingView = {
     identityType: "national_id" | "passport" | "other" | null;
     hasIdentityNumber: boolean;
   } | null;
+  guests: BookingGuestView[];
   rooms: BookingRoomView[];
   folioId: string | null;
 };

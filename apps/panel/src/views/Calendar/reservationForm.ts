@@ -15,14 +15,49 @@ const stayFields = {
   rooms: z.array(reservationRoomFormSchema).min(1, "En az bir oda ekleyin."),
 };
 
-export const reservationFormSchema = z.object({
-  status: z.enum(["confirmed", "tentative"]),
+const additionalGuestFormSchema = z.object({
+  customerId: z.string().optional(),
+  roomId: z.string().min(1, "Konaklayanın kalacağı odayı seçin."),
+  occupancyType: z.enum(["adult", "child"]),
   firstName: z.string().trim().min(1, "Ad zorunludur.").max(100, "Ad en fazla 100 karakter olabilir."),
   lastName: z.string().trim().min(1, "Soyad zorunludur.").max(100, "Soyad en fazla 100 karakter olabilir."),
   phone: z.string().trim().max(30, "Telefon numarası en fazla 30 karakter olabilir.").optional(),
   email: z.union([z.literal(""), z.email("E-posta geçersiz.")]),
+  identityType: z.enum(["national_id", "passport", "other"]),
   identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir.").optional(),
+});
+
+const bookingGuestEditFormSchema = z.object({
+  id: z.string().min(1),
+  firstName: z.string().trim().min(1, "Ad zorunludur.").max(100, "Ad en fazla 100 karakter olabilir."),
+  lastName: z.string().trim().min(1, "Soyad zorunludur.").max(100, "Soyad en fazla 100 karakter olabilir."),
+  phone: z.string().trim().max(30, "Telefon numarası en fazla 30 karakter olabilir."),
+  email: z.union([z.literal(""), z.email("E-posta geçersiz.")]),
+  identityType: z.enum(["national_id", "passport", "other"]),
+  identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir."),
+});
+
+export const reservationFormSchema = z.object({
+  customerId: z.string().optional(),
+  primaryRoomId: z.string().min(1, "Ana misafirin kalacağı odayı seçin."),
+  firstName: z.string().trim().min(1, "Ad zorunludur.").max(100, "Ad en fazla 100 karakter olabilir."),
+  lastName: z.string().trim().min(1, "Soyad zorunludur.").max(100, "Soyad en fazla 100 karakter olabilir."),
+  phone: z.string().trim().max(30, "Telefon numarası en fazla 30 karakter olabilir.").optional(),
+  email: z.union([z.literal(""), z.email("E-posta geçersiz.")]),
+  identityType: z.enum(["national_id", "passport", "other"]),
+  identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir.").optional(),
+  additionalGuests: z.array(additionalGuestFormSchema).max(30, "En fazla 30 ek konaklayan eklenebilir."),
   ...stayFields,
+}).superRefine((value, context) => {
+  const roomIds = new Set(value.rooms.map((room) => room.roomId));
+  if (!roomIds.has(value.primaryRoomId)) {
+    context.addIssue({ code: "custom", message: "Ana misafir rezervasyondaki odalardan birine atanmalıdır.", path: ["primaryRoomId"] });
+  }
+  value.additionalGuests.forEach((guest, index) => {
+    if (!roomIds.has(guest.roomId)) {
+      context.addIssue({ code: "custom", message: "Konaklayan rezervasyondaki odalardan birine atanmalıdır.", path: ["additionalGuests", index, "roomId"] });
+    }
+  });
 });
 
 export const bookingStayFormSchema = z.object({
@@ -32,5 +67,6 @@ export const bookingStayFormSchema = z.object({
   email: z.union([z.literal(""), z.email("E-posta geçersiz.")]),
   identityType: z.enum(["national_id", "passport", "other"]),
   identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir."),
+  additionalGuests: z.array(bookingGuestEditFormSchema),
   ...stayFields,
 });

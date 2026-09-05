@@ -1,5 +1,5 @@
 import type { BookingStatus, CustomerStayStatus } from "@otelpanel/contracts";
-import type { z } from "zod";
+import type { ZodType, z } from "zod";
 
 import type { customerFormSchema } from "./customerForm.js";
 
@@ -20,6 +20,8 @@ export type CustomerListItem = {
   phone: string | null;
   identityType: "national_id" | "passport" | "other" | null;
   hasIdentityNumber: boolean;
+  isArchived: boolean;
+  version: number;
   status: Exclude<CustomerStayStatus, "all">;
   bookingCount: number;
   completedStayCount: number;
@@ -52,3 +54,41 @@ export type CustomerEditFormProps = {
 };
 
 export type CustomerFormValues = z.input<typeof customerFormSchema>;
+
+export type CustomerProfileFormProps = {
+  defaultValues: CustomerFormValues;
+  hasStoredIdentity: boolean;
+  schema: ZodType<CustomerFormValues, CustomerFormValues>;
+  submitLabel: string;
+  isPending: boolean;
+  errorMessage?: string | undefined;
+  onCancel: () => void;
+  onDirtyChange: (isDirty: boolean) => void;
+  onSubmit: (values: CustomerFormValues) => void;
+};
+
+export type CustomerCreateDrawerProps = {
+  propertyId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export type CustomerSuggestion = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+  identityType: "national_id" | "passport" | "other" | null;
+  hasIdentityNumber: boolean;
+  completedStayCount: number;
+  lastStayOn: string | null;
+};
+
+export type CustomerComboboxProps = {
+  id?: string;
+  label?: string;
+  propertyId: string;
+  selectedCustomer: CustomerSuggestion | null;
+  onSelect: (customer: CustomerSuggestion | null) => void;
+};

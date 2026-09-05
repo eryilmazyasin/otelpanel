@@ -52,7 +52,6 @@ export function CalendarPage() {
       {view === "tape" && <div className="mb-4 flex flex-wrap gap-4 text-xs text-slate-500">
         <span><i className={`mr-1.5 inline-block size-2 rounded-full ${bookingStatusStyles.confirmed.dot}`} />Onaylandı</span>
         <span><i className={`mr-1.5 inline-block size-2 rounded-full ${bookingStatusStyles.checked_in.dot}`} />Konaklıyor</span>
-        <span><i className={`mr-1.5 inline-block size-2 rounded-full ${bookingStatusStyles.tentative.dot}`} />Opsiyon</span>
         <span><i className={`mr-1.5 inline-block size-2 rounded-full ${bookingStatusStyles.checked_out.dot}`} />Çıkış yaptı</span>
         <span><i className={`mr-1.5 inline-block size-2 rounded-full ${bookingStatusStyles.cancelled.dot}`} />İptal</span>
       </div>}

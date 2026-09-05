@@ -24,19 +24,21 @@ describe("customer stay status", () => {
     expect(getRelevantBooking(bookings, "occupied")?.id).toBe("active");
   });
 
-  it("selects the nearest upcoming confirmed or tentative reservation", () => {
+  it("selects the nearest upcoming confirmed reservation", () => {
     const bookings = [
       createBooking({ id: "later", checkIn: "2026-10-01", checkOut: "2026-10-03" }),
-      createBooking({ id: "nearest", status: "tentative", checkIn: "2026-09-10", checkOut: "2026-09-12" }),
+      createBooking({ id: "nearest", status: "confirmed", checkIn: "2026-09-10", checkOut: "2026-09-12" }),
     ];
 
     expect(getCustomerStatus(bookings, "2026-09-05")).toBe("upcoming");
     expect(getRelevantBooking(bookings, "upcoming")?.id).toBe("nearest");
   });
 
-  it("classifies completed and cancelled-only records as historical", () => {
+  it("keeps cancelled-only and reservation-free profiles out of the historical stay group", () => {
     const bookings = [createBooking({ status: "cancelled" })];
 
-    expect(getCustomerStatus(bookings, "2026-09-05")).toBe("past");
+    expect(getCustomerStatus(bookings, "2026-09-05")).toBe("new");
+    expect(getCustomerStatus([], "2026-09-05")).toBe("new");
+    expect(getRelevantBooking(bookings, "new")).toBeNull();
   });
 });

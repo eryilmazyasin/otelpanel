@@ -89,6 +89,8 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         floor: rooms.floor,
         roomTypeId: roomTypes.id,
         roomTypeName: roomTypes.name,
+        capacityAdults: roomTypes.capacityAdults,
+        capacityChildren: roomTypes.capacityChildren,
         isActive: rooms.isActive,
         housekeepingStatus: roomHousekeeping.status,
         housekeepingNote: roomHousekeeping.note,
@@ -148,7 +150,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       if (input.isActive === false && current.isActive) {
         const [activeBooking] = await tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
           eq(bookingRooms.roomId, roomId),
-          inArray(bookingRooms.occupancyStatus, ["tentative", "confirmed", "checked_in"]),
+          inArray(bookingRooms.occupancyStatus, ["confirmed", "checked_in"]),
         )).limit(1);
         if (activeBooking) throw new AppError(409, "CONFLICT", "Aktif rezervasyonu bulunan oda pasife alınamaz.");
       }
@@ -182,7 +184,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         eq(rooms.isActive, true),
         notExists(tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
           eq(bookingRooms.roomId, rooms.id),
-          inArray(bookingRooms.occupancyStatus, ["tentative", "confirmed", "checked_in"]),
+          inArray(bookingRooms.occupancyStatus, ["confirmed", "checked_in"]),
           lt(bookingRooms.checkIn, query.to),
           gt(bookingRooms.checkOut, query.from),
         ))),

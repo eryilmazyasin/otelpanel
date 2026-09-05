@@ -1,29 +1,40 @@
-import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
+  createCustomerSchema,
+  customerActionSchema,
   customerDetailQuerySchema,
   customerListQuerySchema,
+  customerSuggestionQuerySchema,
   getBusinessDate,
   updateCustomerSchema,
+  type CustomerStayStatus,
 } from "@otelpanel/contracts";
-import type { CustomerStayStatus } from "@otelpanel/contracts";
 import {
   auditLogs,
   bookingGuests,
   bookingRooms,
   bookings,
-  guests,
+  customerProperties,
+  customers,
+  idempotencyKeys,
   properties,
   rooms,
   withTenant,
 } from "@otelpanel/db";
 
-import { AppError, sendData } from "../lib/api-error.js";
+import { getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone, normalizeCustomerSearch } from "../domain/customer-profile.js";
 import { getCustomerStatus, getRelevantBooking } from "../domain/customer-status.js";
+import { AppError, sendData } from "../lib/api-error.js";
+import { createRequestHash, requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 import { encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
-import type { CustomerBookingSummary, CustomerDetailResponse, CustomerListItem, CustomerListResponse } from "./customers.types.js";
+import type { CustomerBookingSummary, CustomerDetailResponse, CustomerListItem, CustomerListResponse, CustomerSuggestion } from "./customers.types.js";
+
+const activeBookingStatuses = ["confirmed", "checked_in"] as const;
 
 const groupBookings = (rows: Array<{
   id: string;
@@ -57,6 +68,66 @@ const groupBookings = (rows: Array<{
 const customerRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
 
+  app.get("/customers/suggestions", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = customerSuggestionQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+
+    const result = await withTenant(app.db, request.auth, async (tx): Promise<CustomerSuggestion[]> => {
+      const search = normalizeCustomerSearch(query.q);
+      const phone = normalizeCustomerPhone(query.q);
+      const email = normalizeCustomerEmail(query.q);
+      const matchedCustomers = await tx.select({
+        id: customers.id,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
+        email: customers.email,
+        phone: customers.phone,
+        identityType: customers.identityType,
+        identityCiphertext: customers.identityCiphertext,
+      }).from(customerProperties)
+        .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+        .where(and(
+          eq(customerProperties.propertyId, query.propertyId),
+          isNull(customers.archivedAt),
+          or(
+            ilike(customers.searchName, `%${search}%`),
+            email ? ilike(customers.normalizedEmail, `%${email}%`) : undefined,
+            phone ? ilike(customers.normalizedPhone, `%${phone}%`) : undefined,
+          ),
+        ))
+        .orderBy(customers.lastName, customers.firstName)
+        .limit(query.limit);
+      const customerIds = matchedCustomers.map((customer) => customer.id);
+      const stayRows = customerIds.length === 0 ? [] : await tx.select({
+        customerId: bookingGuests.customerId,
+        bookingId: bookings.id,
+        status: bookings.status,
+        checkOut: bookingRooms.checkOut,
+      }).from(bookingGuests)
+        .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
+        .innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id))
+        .where(and(eq(bookings.propertyId, query.propertyId), inArray(bookingGuests.customerId, customerIds)));
+
+      return matchedCustomers.map((customer) => {
+        const stays = stayRows.filter((stay) => stay.customerId === customer.id);
+        const completed = stays.filter((stay) => stay.status === "checked_out");
+        return {
+          id: customer.id,
+          firstName: customer.firstName,
+          lastName: customer.lastName,
+          email: customer.email,
+          phone: customer.phone,
+          identityType: customer.identityType,
+          hasIdentityNumber: Boolean(customer.identityCiphertext),
+          completedStayCount: new Set(completed.map((stay) => stay.bookingId)).size,
+          lastStayOn: completed.sort((left, right) => right.checkOut.localeCompare(left.checkOut))[0]?.checkOut ?? null,
+        };
+      });
+    });
+    return sendData(request, result);
+  });
+
   app.get("/customers", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerListQuerySchema.parse(request.query);
@@ -67,32 +138,32 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
       const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
-      const searchPattern = `%${query.search}%`;
-      const searchCondition = query.search
-        ? or(
-          ilike(guests.firstName, searchPattern),
-          ilike(guests.lastName, searchPattern),
-          ilike(guests.email, searchPattern),
-          ilike(guests.phone, searchPattern),
-        )
-        : undefined;
-      const customerRows = await tx.selectDistinct({
-        id: guests.id,
-        firstName: guests.firstName,
-        lastName: guests.lastName,
-        email: guests.email,
-        phone: guests.phone,
-        identityType: guests.identityType,
-        identityCiphertext: guests.identityCiphertext,
-      }).from(guests)
-        .innerJoin(bookingGuests, eq(bookingGuests.guestId, guests.id))
-        .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
-        .where(and(eq(bookings.propertyId, query.propertyId), searchCondition))
-        .orderBy(guests.lastName, guests.firstName);
+      const search = normalizeCustomerSearch(query.search);
+      const phone = normalizeCustomerPhone(query.search);
+      const email = normalizeCustomerEmail(query.search);
+      const searchCondition = query.search ? or(
+        ilike(customers.searchName, `%${search}%`),
+        email ? ilike(customers.normalizedEmail, `%${email}%`) : undefined,
+        phone ? ilike(customers.normalizedPhone, `%${phone}%`) : undefined,
+      ) : undefined;
+      const customerRows = await tx.select({
+        id: customers.id,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
+        email: customers.email,
+        phone: customers.phone,
+        identityType: customers.identityType,
+        identityCiphertext: customers.identityCiphertext,
+        archivedAt: customers.archivedAt,
+        version: customers.version,
+      }).from(customerProperties)
+        .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+        .where(and(eq(customerProperties.propertyId, query.propertyId), searchCondition))
+        .orderBy(customers.lastName, customers.firstName);
 
       const customerIds = customerRows.map((customer) => customer.id);
       const bookingRows = customerIds.length === 0 ? [] : await tx.select({
-        customerId: bookingGuests.guestId,
+        customerId: bookingGuests.customerId,
         id: bookings.id,
         confirmationCode: bookings.confirmationCode,
         status: bookings.status,
@@ -103,11 +174,22 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
         .innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id))
         .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
-        .where(and(eq(bookings.propertyId, query.propertyId), inArray(bookingGuests.guestId, customerIds)));
+        .where(and(eq(bookings.propertyId, query.propertyId), inArray(bookingGuests.customerId, customerIds)));
 
+      const rawBookingsByCustomer = new Map<string, typeof bookingRows>();
+      for (const booking of bookingRows) {
+        const current = rawBookingsByCustomer.get(booking.customerId) ?? [];
+        current.push(booking);
+        rawBookingsByCustomer.set(booking.customerId, current);
+      }
+      const bookingsByCustomer = new Map<string, CustomerBookingSummary[]>();
+      for (const [customerId, customerBookingRows] of rawBookingsByCustomer) {
+        bookingsByCustomer.set(customerId, groupBookings(customerBookingRows));
+      }
       const items: CustomerListItem[] = customerRows.map((customer) => {
-        const customerBookings = groupBookings(bookingRows.filter((booking) => booking.customerId === customer.id));
-        const status = getCustomerStatus(customerBookings, businessDate);
+        const customerBookings = bookingsByCustomer.get(customer.id) ?? [];
+        const operationalStatus = getCustomerStatus(customerBookings, businessDate);
+        const status = customer.archivedAt ? "archived" : operationalStatus;
         return {
           id: customer.id,
           firstName: customer.firstName,
@@ -116,21 +198,93 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           phone: customer.phone,
           identityType: customer.identityType,
           hasIdentityNumber: Boolean(customer.identityCiphertext),
+          isArchived: Boolean(customer.archivedAt),
+          version: customer.version,
           status,
           bookingCount: customerBookings.length,
           completedStayCount: customerBookings.filter((booking) => booking.status === "checked_out").length,
-          relevantBooking: getRelevantBooking(customerBookings, status),
+          relevantBooking: getRelevantBooking(customerBookings, operationalStatus),
         };
       });
       const counts = items.reduce<Record<CustomerStayStatus, number>>((current, customer) => {
-        current.all += 1;
+        if (!customer.isArchived) current.all += 1;
         current[customer.status] += 1;
         return current;
-      }, { all: 0, occupied: 0, upcoming: 0, past: 0 });
-      const filtered = query.status === "all" ? items : items.filter((customer) => customer.status === query.status);
+      }, { all: 0, occupied: 0, upcoming: 0, past: 0, new: 0, archived: 0 });
+      const filtered = query.status === "all" ? items.filter((customer) => !customer.isArchived) : items.filter((customer) => customer.status === query.status);
       return { items: filtered.slice(query.offset, query.offset + query.limit), total: filtered.length, counts };
     });
     return sendData(request, result);
+  });
+
+  app.post("/customers", async (request, reply) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const input = createCustomerSchema.parse(request.body);
+    requireProperty(request, input.propertyId);
+    const idempotencyKey = requireIdempotencyKey(request);
+    const requestBodyHash = createRequestHash(input);
+    const idempotencyId = randomUUID();
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [existing] = await tx.select().from(idempotencyKeys).where(and(
+        eq(idempotencyKeys.tenantId, request.auth.tenantId),
+        eq(idempotencyKeys.key, idempotencyKey),
+      )).limit(1);
+      if (existing) {
+        if (existing.requestHash !== requestBodyHash) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Bu Idempotency-Key farklı bir istek için kullanılmış.");
+        if (existing.responseBody) return existing.responseBody;
+        throw new AppError(409, "CONFLICT", "Aynı işlem halen devam ediyor.");
+      }
+      await tx.insert(idempotencyKeys).values({
+        id: idempotencyId,
+        tenantId: request.auth.tenantId,
+        key: idempotencyKey,
+        requestHash: requestBodyHash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
+      if (identityHash) {
+        const identityType = input.identityType ?? "national_id";
+        // The transaction-level lock prevents concurrent requests from creating the same identity twice.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, identityHash)}, 0))`);
+        const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
+          .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+          .where(and(
+            eq(customerProperties.propertyId, input.propertyId),
+            eq(customers.identityType, identityType),
+            eq(customers.identityHash, identityHash),
+          )).limit(1);
+        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı bir müşteri zaten bulunuyor.");
+      }
+      const [customer] = await tx.insert(customers).values({
+        tenantId: request.auth.tenantId,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        email: input.email,
+        phone: input.phone,
+        normalizedEmail: normalizeCustomerEmail(input.email),
+        normalizedPhone: normalizeCustomerPhone(input.phone),
+        searchName: normalizeCustomerName(input.firstName, input.lastName),
+        nationalityCode: input.nationalityCode,
+        identityType: input.identityNumber ? input.identityType ?? "national_id" : input.identityType,
+        identityCiphertext: input.identityNumber ? encryptSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null,
+        identityHash,
+      }).returning({ id: customers.id, version: customers.version });
+      if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Müşteri oluşturulamadı.");
+      await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: customer.id });
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: input.propertyId,
+        actorUserId: request.auth.userId,
+        action: "customer.created",
+        entityType: "customer",
+        entityId: customer.id,
+        metadata: { source: "manual" },
+      });
+      await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: customer }).where(eq(idempotencyKeys.id, idempotencyId));
+      return customer;
+    });
+    return reply.status(201).send(sendData(request, result));
   });
 
   app.get("/customers/:customerId", async (request) => {
@@ -143,18 +297,19 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
       const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
         .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
-      const [customer] = await tx.selectDistinct({
-        id: guests.id,
-        firstName: guests.firstName,
-        lastName: guests.lastName,
-        email: guests.email,
-        phone: guests.phone,
-        identityType: guests.identityType,
-        identityCiphertext: guests.identityCiphertext,
-      }).from(guests)
-        .innerJoin(bookingGuests, eq(bookingGuests.guestId, guests.id))
-        .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
-        .where(and(eq(guests.id, customerId), eq(bookings.propertyId, query.propertyId))).limit(1);
+      const [customer] = await tx.select({
+        id: customers.id,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
+        email: customers.email,
+        phone: customers.phone,
+        identityType: customers.identityType,
+        identityCiphertext: customers.identityCiphertext,
+        archivedAt: customers.archivedAt,
+        version: customers.version,
+      }).from(customerProperties)
+        .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+        .where(and(eq(customers.id, customerId), eq(customerProperties.propertyId, query.propertyId))).limit(1);
       if (!customer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
 
       const bookingRows = await tx.select({
@@ -168,10 +323,10 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
         .innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id))
         .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
-        .where(and(eq(bookingGuests.guestId, customerId), eq(bookings.propertyId, query.propertyId)))
+        .where(and(eq(bookingGuests.customerId, customerId), eq(bookings.propertyId, query.propertyId)))
         .orderBy(desc(bookingRooms.checkIn));
       const customerBookings = groupBookings(bookingRows);
-      const status = getCustomerStatus(customerBookings, getBusinessDate(new Date(), property.timezone, property.businessDayCutoff));
+      const operationalStatus = getCustomerStatus(customerBookings, getBusinessDate(new Date(), property.timezone, property.businessDayCutoff));
       return {
         id: customer.id,
         firstName: customer.firstName,
@@ -180,7 +335,9 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         phone: customer.phone,
         identityType: customer.identityType,
         hasIdentityNumber: Boolean(customer.identityCiphertext),
-        status,
+        isArchived: Boolean(customer.archivedAt),
+        version: customer.version,
+        status: customer.archivedAt ? "archived" : operationalStatus,
         bookingCount: customerBookings.length,
         completedStayCount: customerBookings.filter((booking) => booking.status === "checked_out").length,
         bookings: customerBookings,
@@ -197,36 +354,110 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     const customerId = (request.params as { customerId: string }).customerId;
 
     const updated = await withTenant(app.db, request.auth, async (tx) => {
-      const [accessibleCustomer] = await tx.selectDistinct({ id: guests.id }).from(guests)
-        .innerJoin(bookingGuests, eq(bookingGuests.guestId, guests.id))
-        .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
-        .where(and(eq(guests.id, customerId), eq(bookings.propertyId, query.propertyId))).limit(1);
+      const [accessibleCustomer] = await tx.select({ id: customers.id, archivedAt: customers.archivedAt }).from(customerProperties)
+        .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+        .where(and(eq(customers.id, customerId), eq(customerProperties.propertyId, query.propertyId))).limit(1);
       if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
-
-      const [row] = await tx.update(guests).set({
+      if (accessibleCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteri düzenlenemez. Önce kaydı geri yükleyin.");
+      const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
+      if (identityHash) {
+        const identityType = input.identityType ?? "national_id";
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, identityHash)}, 0))`);
+        const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
+          .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+          .where(and(
+            eq(customerProperties.propertyId, query.propertyId),
+            ne(customers.id, customerId),
+            eq(customers.identityType, identityType),
+            eq(customers.identityHash, identityHash),
+          )).limit(1);
+        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisi başka bir müşteri kaydında kullanılıyor.");
+      }
+      const [row] = await tx.update(customers).set({
         firstName: input.firstName,
         lastName: input.lastName,
         email: input.email,
         phone: input.phone,
+        normalizedEmail: normalizeCustomerEmail(input.email),
+        normalizedPhone: normalizeCustomerPhone(input.phone),
+        searchName: normalizeCustomerName(input.firstName, input.lastName),
         identityType: input.identityNumber ? input.identityType ?? "national_id" : undefined,
         identityCiphertext: input.identityNumber ? encryptSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : undefined,
-        identityHash: input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : undefined,
+        identityHash: input.identityNumber ? identityHash : undefined,
+        version: sql`${customers.version} + 1`,
         updatedAt: new Date(),
-      }).where(eq(guests.id, customerId)).returning({ id: guests.id });
-      if (!row) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      }).where(and(eq(customers.id, customerId), eq(customers.version, input.version))).returning({ id: customers.id, version: customers.version });
+      if (!row) throw new AppError(409, "VERSION_CONFLICT", "Müşteri başka bir kullanıcı tarafından güncellendi. Sayfayı yenileyip tekrar deneyin.");
       await tx.insert(auditLogs).values({
         tenantId: request.auth.tenantId,
         propertyId: query.propertyId,
         actorUserId: request.auth.userId,
-        action: "guest.updated",
-        entityType: "guest",
+        action: "customer.updated",
+        entityType: "customer",
         entityId: customerId,
         // PII values are intentionally excluded from audit metadata.
-        metadata: { profileFieldsChanged: true, identityReplaced: Boolean(input.identityNumber) },
+        metadata: { profileFieldsChanged: true, identityReplaced: Boolean(input.identityNumber), previousVersion: input.version },
       });
       return row;
     });
     return sendData(request, updated);
+  });
+
+  app.post("/customers/:customerId/archive", async (request) => {
+    requireRoles(request, ["owner"]);
+    const query = customerDetailQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const input = customerActionSchema.parse(request.body);
+    const customerId = (request.params as { customerId: string }).customerId;
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [accessibleCustomer] = await tx.select({ customerId: customerProperties.customerId }).from(customerProperties).where(and(
+        eq(customerProperties.propertyId, query.propertyId),
+        eq(customerProperties.customerId, customerId),
+      )).limit(1);
+      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      const activeBookings = await tx.select({ id: bookings.id }).from(bookingGuests)
+        .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
+        .where(and(eq(bookingGuests.customerId, customerId), inArray(bookings.status, [...activeBookingStatuses])))
+        .limit(1);
+      if (activeBookings.length > 0) throw new AppError(409, "CUSTOMER_HAS_ACTIVE_BOOKING", "Aktif veya yaklaşan rezervasyonu bulunan müşteri arşivlenemez.");
+      const [customer] = await tx.update(customers).set({
+        archivedAt: new Date(),
+        version: sql`${customers.version} + 1`,
+        updatedAt: new Date(),
+      }).where(and(eq(customers.id, customerId), eq(customers.version, input.version), isNull(customers.archivedAt)))
+        .returning({ id: customers.id, version: customers.version });
+      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Müşteri kaydı değişti veya zaten arşivlendi.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: query.propertyId, actorUserId: request.auth.userId, action: "customer.archived", entityType: "customer", entityId: customerId, metadata: { previousVersion: input.version } });
+      return customer;
+    });
+    return sendData(request, result);
+  });
+
+  app.post("/customers/:customerId/restore", async (request) => {
+    requireRoles(request, ["owner"]);
+    const query = customerDetailQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const input = customerActionSchema.parse(request.body);
+    const customerId = (request.params as { customerId: string }).customerId;
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [accessibleCustomer] = await tx.select({ customerId: customerProperties.customerId }).from(customerProperties).where(and(
+        eq(customerProperties.propertyId, query.propertyId),
+        eq(customerProperties.customerId, customerId),
+      )).limit(1);
+      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      const [customer] = await tx.update(customers).set({
+        archivedAt: null,
+        version: sql`${customers.version} + 1`,
+        updatedAt: new Date(),
+      }).where(and(eq(customers.id, customerId), eq(customers.version, input.version), isNotNull(customers.archivedAt)))
+        .returning({ id: customers.id, version: customers.version });
+      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Müşteri kaydı değişti veya zaten aktif durumda.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: query.propertyId, actorUserId: request.auth.userId, action: "customer.restored", entityType: "customer", entityId: customerId, metadata: { previousVersion: input.version } });
+      return customer;
+    });
+    return sendData(request, result);
   });
 };
 

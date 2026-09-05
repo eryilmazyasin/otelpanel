@@ -8,3 +8,8 @@ export const customerFormSchema = z.object({
   identityType: z.enum(["national_id", "passport", "other"]),
   identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir."),
 });
+
+export const createCustomerFormSchema = customerFormSchema.refine(
+  (value) => Boolean(value.phone || value.email || value.identityNumber),
+  { message: "Telefon, e-posta veya kimlik bilgilerinden en az birini girin.", path: ["phone"] },
+);

@@ -2,26 +2,29 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 
 import { getBusinessDate } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { CollapsibleSection } from "../../components/ui/CollapsibleSection.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { Drawer } from "../../components/ui/Drawer.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { ReservationDrawerProps } from "../../types.js";
+import { CustomerCombobox } from "../Customers/CustomerCombobox.js";
+import type { CustomerSuggestion } from "../Customers/Customers.types.js";
 import type { ReservationFormValues } from "./Calendar.types.js";
 import { BookingStayEditor } from "./BookingStayEditor.js";
 import { FolioPanel } from "./FolioPanel.js";
+import { IdentityReveal } from "./IdentityReveal.js";
 import { reservationFormSchema } from "./reservationForm.js";
 
 const statusLabels = {
-  tentative: "Opsiyon",
   confirmed: "Onaylandı",
   checked_in: "Konaklıyor",
   checked_out: "Çıkış yaptı",
@@ -36,6 +39,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const queryClient = useQueryClient();
   const [isEditingStay, setIsEditingStay] = useState(false);
   const [isStayEditorDirty, setIsStayEditorDirty] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
+  const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
   const businessDate = session
     ? getBusinessDate(new Date(), session.property.timezone, session.property.businessDayCutoff)
@@ -43,38 +48,48 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const form = useForm<ReservationFormValues>({
     resolver: zodResolver(reservationFormSchema),
     defaultValues: {
-      status: "confirmed",
+      customerId: "",
+      primaryRoomId: "",
       firstName: "",
       lastName: "",
       email: "",
       phone: "",
+      identityType: "national_id",
       identityNumber: "",
+      additionalGuests: [],
       notes: "",
       rooms: [{ roomId: "", checkIn: today, checkOut: format(addDays(new Date(), 1), "yyyy-MM-dd"), nightlyRate: 0 }],
     },
   });
   const fields = useFieldArray({ control: form.control, name: "rooms" });
+  const guestFields = useFieldArray({ control: form.control, name: "additionalGuests" });
   const isCreateDirty = form.formState.isDirty;
+  const defaultRoomId = selection?.roomId ?? "";
 
   useEffect(() => {
     if (!open || booking) return;
     const checkIn = selection?.checkIn ?? today;
     form.reset({
-      status: "confirmed",
+      customerId: "",
+      primaryRoomId: defaultRoomId,
       firstName: "",
       lastName: "",
       email: "",
       phone: "",
+      identityType: "national_id",
       identityNumber: "",
+      additionalGuests: [],
       notes: "",
       rooms: [{
-        roomId: selection?.roomId ?? rooms[0]?.id ?? "",
+        roomId: defaultRoomId,
         checkIn,
         checkOut: format(addDays(new Date(`${checkIn}T12:00:00`), 1), "yyyy-MM-dd"),
         nightlyRate: 0,
       }],
     });
-  }, [booking, form, open, rooms, selection, today]);
+    setSelectedCustomer(null);
+    setSelectedAdditionalCustomers({});
+  }, [booking, defaultRoomId, form, open, selection, today]);
 
   const closeSafely = (nextOpen: boolean) => {
     if (!nextOpen && isCreateDirty && !booking && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
@@ -95,18 +110,31 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({
         propertyId: session?.property.id,
-        status: values.status,
         currency: session?.property.currency,
         source: "direct",
         notes: values.notes || undefined,
         primaryGuest: {
+          customerId: values.customerId || undefined,
+          roomId: values.primaryRoomId,
+          occupancyType: "adult",
           firstName: values.firstName,
           lastName: values.lastName,
           email: values.email || undefined,
           phone: values.phone || undefined,
-          identityType: values.identityNumber ? "national_id" : undefined,
+          identityType: values.identityNumber ? values.identityType : undefined,
           identityNumber: values.identityNumber || undefined,
         },
+        additionalGuests: values.additionalGuests.map((guest) => ({
+          customerId: guest.customerId || undefined,
+          roomId: guest.roomId,
+          occupancyType: guest.occupancyType,
+          firstName: guest.firstName,
+          lastName: guest.lastName,
+          email: guest.email || undefined,
+          phone: guest.phone || undefined,
+          identityType: guest.identityNumber ? guest.identityType : undefined,
+          identityNumber: guest.identityNumber || undefined,
+        })),
         rooms: values.rooms.map((room) => ({
           roomId: room.roomId,
           checkIn: room.checkIn,
@@ -118,12 +146,14 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["bookings"] });
       form.reset();
+      setSelectedCustomer(null);
+      setSelectedAdditionalCustomers({});
       onOpenChange(false);
     },
   });
 
   const actionMutation = useMutation({
-    mutationFn: (action: "confirm" | "check-in" | "check-out" | "cancel") => apiRequest(`/bookings/${booking?.id}/${action}`, {
+    mutationFn: (action: "check-in" | "check-out" | "cancel") => apiRequest(`/bookings/${booking?.id}/${action}`, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({ version: booking?.version }),
@@ -137,8 +167,43 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     },
   });
 
+  const selectedRoomIds = form.watch("rooms").map((room) => room.roomId);
+  const selectedRooms = rooms.filter((room) => selectedRoomIds.includes(room.id));
+  const additionalGuests = form.watch("additionalGuests");
+  const primaryRoomId = form.watch("primaryRoomId");
+  const nextAvailableGuestSlot = selectedRooms.flatMap((room) => {
+    const adultCount = (primaryRoomId === room.id ? 1 : 0)
+      + additionalGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "adult").length;
+    const childCount = additionalGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "child").length;
+    return [
+      ...(adultCount < room.capacityAdults ? [{ roomId: room.id, occupancyType: "adult" as const }] : []),
+      ...(childCount < room.capacityChildren ? [{ roomId: room.id, occupancyType: "child" as const }] : []),
+    ];
+  })[0];
+
+  useEffect(() => {
+    if (booking) return;
+    if (selectedRooms.length === 0) {
+      if (primaryRoomId) form.setValue("primaryRoomId", "");
+      additionalGuests.forEach((guest, index) => {
+        if (guest.roomId) form.setValue(`additionalGuests.${index}.roomId`, "");
+      });
+      return;
+    }
+    if (!selectedRoomIds.includes(primaryRoomId)) {
+      form.setValue("primaryRoomId", selectedRooms[0]?.id ?? "");
+    }
+    additionalGuests.forEach((guest, index) => {
+      if (!selectedRoomIds.includes(guest.roomId)) {
+        form.setValue(`additionalGuests.${index}.roomId`, selectedRooms[0]?.id ?? "");
+      }
+    });
+  }, [additionalGuests, booking, form, primaryRoomId, selectedRoomIds, selectedRooms]);
+
   if (booking) {
     const hasFutureArrival = booking.rooms.some((room) => room.checkIn > businessDate);
+    const guestsWithoutIdentity = booking.guests.filter((guest) => !guest.hasIdentityNumber);
+    const checkInBlocked = hasFutureArrival || guestsWithoutIdentity.length > 0;
     const isEarlyCheckout = booking.rooms.some((room) => room.checkOut > businessDate);
     const checkout = () => {
       if (isEarlyCheckout && !window.confirm("Planlanan çıkış tarihi henüz gelmedi. Erken check-out yapılsın mı? Oda kirli durumuna geçirilecek ve folyo kapatılacaktır.")) return;
@@ -148,29 +213,39 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     return (
       <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]}`} open={open} onOpenChange={closeExistingSafely}>
         {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onDirtyChange={setIsStayEditorDirty} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
           {booking.rooms.map((room) => (
-            <div key={room.id} className="rounded-lg border border-slate-200 p-3">
-              <p className="m-0 text-xs text-slate-400">Oda</p><p className="mb-0 mt-1 text-sm font-semibold">{room.roomName}</p>
-              <dl className="mb-0 mt-3 grid gap-2 text-xs">
-                <div><dt className="text-slate-400">Giriş</dt><dd className="m-0 mt-0.5 font-medium text-slate-700">{formatStayDate(room.checkIn)}</dd></div>
-                <div><dt className="text-slate-400">Çıkış</dt><dd className="m-0 mt-0.5 font-medium text-slate-700">{formatStayDate(room.checkOut)}</dd></div>
+            <div key={room.id} className="grid grid-cols-2 items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 px-3 py-2.5 sm:grid-cols-[minmax(64px,0.55fr)_minmax(120px,1fr)_minmax(120px,1fr)_auto]">
+              <div><p className="m-0 text-[11px] text-slate-400">Oda</p><p className="mb-0 mt-0.5 text-sm font-semibold text-slate-900">{room.roomName}</p></div>
+              <dl className="contents text-xs">
+                <div><dt className="text-[11px] text-slate-400">Giriş</dt><dd className="m-0 mt-0.5 whitespace-nowrap font-medium text-slate-700">{formatStayDate(room.checkIn)}</dd></div>
+                <div><dt className="text-[11px] text-slate-400">Çıkış</dt><dd className="m-0 mt-0.5 whitespace-nowrap font-medium text-slate-700">{formatStayDate(room.checkOut)}</dd></div>
               </dl>
-              <p className="mb-0 mt-3 border-t border-slate-100 pt-2 text-xs font-medium text-slate-600">
+              <p className="col-span-2 m-0 justify-self-start whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 sm:col-span-1 sm:justify-self-end">
                 {differenceInCalendarDays(new Date(`${room.checkOut}T12:00:00`), new Date(`${room.checkIn}T12:00:00`))} gece
               </p>
             </div>
           ))}
         </div>
+        {booking.guests.length > 0 && <section className="mt-4 rounded-lg border border-slate-200">
+          <div className="border-b border-slate-100 px-3 py-2.5"><h3 className="m-0 text-sm font-semibold text-slate-900">Konaklayanlar <span className="font-normal text-slate-400">({booking.guests.length})</span></h3></div>
+          <ul className="m-0 divide-y divide-slate-100 p-0">
+            {booking.guests.map((guest) => <li key={guest.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
+              <span className="min-w-0"><strong className="block truncate font-medium text-slate-800">{guest.firstName} {guest.lastName}{guest.isPrimary ? <span className="ml-1.5 text-[11px] font-normal text-teal-700">Ana misafir</span> : null}</strong><span className="mt-0.5 block text-xs text-slate-500">{guest.occupancyType === "adult" ? "Yetişkin" : "Çocuk"}</span></span>
+              <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Oda {booking.rooms.find((room) => room.roomId === guest.roomId)?.roomName ?? "—"}</span>
+              <div className="w-full border-t border-slate-100 pt-2"><IdentityReveal bookingId={booking.id} guestId={guest.id} hasIdentityNumber={guest.hasIdentityNumber} /></div>
+            </li>)}
+          </ul>
+        </section>}
         {booking.notes && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{booking.notes}</p>}
         <div className="mt-5 flex flex-wrap gap-2">
-          {(booking.status === "tentative" || booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
-          {booking.status === "tentative" && <Button onClick={() => actionMutation.mutate("confirm")}>Rezervasyonu onayla</Button>}
-          {booking.status === "confirmed" && <Button disabled={hasFutureArrival} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : undefined} onClick={() => actionMutation.mutate("check-in")}>Check-in yap</Button>}
+          {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
+          {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate("check-in")}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button onClick={checkout}>Check-out yap</Button>}
-          {(booking.status === "confirmed" || booking.status === "tentative") && <Button variant="danger" onClick={() => window.confirm("Rezervasyon iptal edilsin mi?") && actionMutation.mutate("cancel")}>İptal et</Button>}
+          {booking.status === "confirmed" && <Button variant="danger" onClick={() => window.confirm("Rezervasyon iptal edilsin mi?") && actionMutation.mutate("cancel")}>İptal et</Button>}
         </div>
         {hasFutureArrival && booking.status === "confirmed" && <p className="mt-2 text-xs text-amber-700">Planlanan giriş tarihinden önce check-in yapılamaz.</p>}
+        {booking.status === "confirmed" && guestsWithoutIdentity.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Check-in öncesinde kimlik bilgisi tamamlanmalı: {guestsWithoutIdentity.map((guest) => `${guest.firstName} ${guest.lastName}`).join(", ")}. “Rezervasyonu düzenle” ile bilgileri girebilirsiniz.</p>}
         {actionMutation.error && <p className="text-sm text-red-600">{actionMutation.error.message}</p>}
         {booking.folioId && <FolioPanel folioId={booking.folioId} bookingStatus={booking.status} />}
         </>}
@@ -181,34 +256,41 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   return (
     <Drawer title="Yeni rezervasyon" description="Misafir ve konaklama bilgilerini kontrol ederek kaydedin." open={open} onOpenChange={closeSafely}>
       <form onSubmit={form.handleSubmit((values) => createMutation.mutate(values))} className="space-y-6">
-        <fieldset>
-          <legend className="mb-3 text-sm font-semibold text-slate-900">Rezervasyon durumu</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={`focus-within:ring-2 focus-within:ring-teal-700 focus-within:ring-offset-2 cursor-pointer rounded-lg border p-3 ${form.watch("status") === "confirmed" ? "border-indigo-300 bg-indigo-50" : "border-slate-200 bg-white"}`}>
-              <span className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                <input {...form.register("status")} type="radio" value="confirmed" className="accent-indigo-600" /> Onaylı rezervasyon
-              </span>
-              <span className="mt-1.5 block pl-5 text-xs leading-5 text-slate-500">Kesin rezervasyon olarak kaydedilir ve oda bloke edilir.</span>
-            </label>
-            <label className={`focus-within:ring-2 focus-within:ring-teal-700 focus-within:ring-offset-2 cursor-pointer rounded-lg border p-3 ${form.watch("status") === "tentative" ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}>
-              <span className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                <input {...form.register("status")} type="radio" value="tentative" className="accent-amber-600" /> Opsiyon
-              </span>
-              <span className="mt-1.5 block pl-5 text-xs leading-5 text-slate-500">Siz onaylayana veya iptal edene kadar oda manuel olarak bloke edilir.</span>
-            </label>
-          </div>
-        </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-3 text-sm font-semibold text-slate-900">Misafir</legend>
+          <legend className="mb-1 text-sm font-semibold text-slate-900">Ana misafir</legend>
+          <p className="m-0 text-xs leading-5 text-slate-500 sm:col-span-2">Rezervasyonun iletişim kurulacak sorumlu kişisi. Daha önce konaklayan birini kayıtlı müşterilerden seçebilir veya yeni kişi bilgilerini girebilirsiniz.</p>
+          <CollapsibleSection
+            title="Kayıtlı müşteriden seç"
+            summary={selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.lastName} seçildi` : "Daha önce konaklayan bir müşteriyi bul"}
+            className="sm:col-span-2"
+          >
+            <CustomerCombobox
+              label="Müşteri ara"
+              propertyId={session?.property.id ?? ""}
+              selectedCustomer={selectedCustomer}
+              onSelect={(customer) => {
+                setSelectedCustomer(customer);
+                form.setValue("customerId", customer?.id ?? "", { shouldDirty: true });
+                form.setValue("firstName", customer?.firstName ?? "", { shouldDirty: true });
+                form.setValue("lastName", customer?.lastName ?? "", { shouldDirty: true });
+                form.setValue("phone", customer?.phone ?? "", { shouldDirty: true });
+                form.setValue("email", customer?.email ?? "", { shouldDirty: true });
+                form.setValue("identityType", customer?.identityType ?? "national_id", { shouldDirty: true });
+                form.setValue("identityNumber", "", { shouldDirty: true });
+              }}
+            />
+            <p className="mb-0 mt-1.5 text-[11px] leading-5 text-slate-400">Bir kayıt seçerseniz aşağıdaki alanlar otomatik doldurulur. Seçim yapmazsanız girdiğiniz kişi yeni müşteri olarak kaydedilir.</p>
+          </CollapsibleSection>
           <label className="text-xs font-medium text-slate-600">Ad<input {...form.register("firstName")} aria-invalid={Boolean(form.formState.errors.firstName)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.firstName && <span className="mt-1 block text-red-600">{form.formState.errors.firstName.message}</span>}</label>
           <label className="text-xs font-medium text-slate-600">Soyad<input {...form.register("lastName")} aria-invalid={Boolean(form.formState.errors.lastName)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.lastName && <span className="mt-1 block text-red-600">{form.formState.errors.lastName.message}</span>}</label>
           <label className="text-xs font-medium text-slate-600">Telefon<input {...form.register("phone")} aria-invalid={Boolean(form.formState.errors.phone)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.phone && <span className="mt-1 block text-red-600">{form.formState.errors.phone.message}</span>}</label>
           <label className="text-xs font-medium text-slate-600">E-posta<input {...form.register("email")} type="email" aria-invalid={Boolean(form.formState.errors.email)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.email && <span className="mt-1 block text-red-600">{form.formState.errors.email.message}</span>}</label>
-          <label className="text-xs font-medium text-slate-600 sm:col-span-2">T.C. kimlik / pasaport numarası<input {...form.register("identityNumber")} aria-invalid={Boolean(form.formState.errors.identityNumber)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.identityNumber && <span className="mt-1 block text-red-600">{form.formState.errors.identityNumber.message}</span>}<span className="mt-1 block font-normal text-slate-400">Belge görseli saklanmaz; numara şifrelenerek kaydedilir.</span></label>
+          <div className="text-xs font-medium text-slate-600"><label htmlFor="primary-identity-type">Belge türü</label><Controller control={form.control} name="identityType" render={({ field }) => <Select id="primary-identity-type" name={field.name} value={field.value} onValueChange={field.onChange} options={[{ value: "national_id", label: "T.C. kimlik" }, { value: "passport", label: "Pasaport" }, { value: "other", label: "Diğer" }]} ariaLabel="Ana misafir belge türü" className="mt-1.5" />} /></div>
+          <label className="text-xs font-medium text-slate-600">Kimlik / pasaport numarası <span className="font-normal text-amber-700">(check-in öncesi zorunlu)</span><input {...form.register("identityNumber")} aria-invalid={Boolean(form.formState.errors.identityNumber)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.identityNumber && <span className="mt-1 block text-red-600">{form.formState.errors.identityNumber.message}</span>}<span className="mt-1 block font-normal text-slate-400">Rezervasyon şimdi kaydedilebilir; check-in için tamamlanmalıdır.</span></label>
         </fieldset>
 
         <fieldset>
-          <div className="mb-3 flex items-center justify-between"><legend className="text-sm font-semibold text-slate-900">Odalar</legend><Button type="button" size="sm" variant="ghost" onClick={() => fields.append({ roomId: rooms[0]?.id ?? "", checkIn: today, checkOut: format(addDays(new Date(), 1), "yyyy-MM-dd"), nightlyRate: 0 })}><Plus size={14} /> Oda ekle</Button></div>
+          <div className="mb-3 flex items-start justify-between gap-4"><div><legend className="text-sm font-semibold text-slate-900">Konaklama detayları</legend><p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Rezervasyonda bloke edilecek oda, konaklama tarihleri ve gecelik fiyat.</p></div><Button type="button" size="sm" variant="ghost" onClick={() => fields.append({ roomId: "", checkIn: today, checkOut: format(addDays(new Date(), 1), "yyyy-MM-dd"), nightlyRate: 0 })}><Plus size={14} /> Oda ekle</Button></div>
           <div className="space-y-3">
             {fields.fields.map((field, index) => (
               <div key={field.id} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
@@ -219,6 +301,55 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
                 {fields.fields.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start text-red-600" onClick={() => fields.remove(index)}><Trash2 size={14} /> Odayı çıkar</Button>}
               </div>
             ))}
+          </div>
+        </fieldset>
+
+        {selectedRooms.length > 1 && <fieldset className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <legend className="px-1 text-sm font-semibold text-slate-900">Oda dağılımı</legend>
+          <div className="mt-1 text-xs font-medium text-slate-600"><label htmlFor="primary-guest-room">Ana misafirin kalacağı oda</label><Controller control={form.control} name="primaryRoomId" render={({ field }) => <Select id="primary-guest-room" name={field.name} value={field.value} onValueChange={field.onChange} options={selectedRooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName} · ${room.capacityAdults} yetişkin${room.capacityChildren ? ` + ${room.capacityChildren} çocuk` : ""}` }))} ariaLabel="Ana misafirin kalacağı oda" invalid={Boolean(form.formState.errors.primaryRoomId)} className="mt-1.5" />} />{form.formState.errors.primaryRoomId && <span className="mt-1 block text-red-600">{form.formState.errors.primaryRoomId.message}</span>}<span className="mt-1 block font-normal text-slate-400">Birden fazla oda seçildiği için kişilerin hangi odada kalacağını belirtin.</span></div>
+        </fieldset>}
+
+        <fieldset>
+          <div className="mb-3 flex items-start justify-between gap-4">
+            <div><legend className="text-sm font-semibold text-slate-900">Diğer konaklayanlar</legend><p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Seçtiğiniz odalarda kalacak diğer yetişkin ve çocukları ayrı ayrı ekleyin.</p></div>
+            <Button type="button" size="sm" variant="secondary" disabled={!nextAvailableGuestSlot} onClick={() => nextAvailableGuestSlot && guestFields.append({ customerId: "", roomId: nextAvailableGuestSlot.roomId, occupancyType: nextAvailableGuestSlot.occupancyType, firstName: "", lastName: "", phone: "", email: "", identityType: "national_id", identityNumber: "" })}><UserPlus size={14} /> Konaklayan ekle</Button>
+          </div>
+          <div className="space-y-3">
+            {guestFields.fields.map((guestField, index) => {
+              const assignedRoom = rooms.find((room) => room.id === form.watch(`additionalGuests.${index}.roomId`));
+              const otherAssignedGuests = additionalGuests.filter((_, guestIndex) => guestIndex !== index);
+              const assignedAdultCount = (assignedRoom && primaryRoomId === assignedRoom.id ? 1 : 0)
+                + otherAssignedGuests.filter((guest) => guest.roomId === assignedRoom?.id && guest.occupancyType === "adult").length;
+              const assignedChildCount = otherAssignedGuests.filter((guest) => guest.roomId === assignedRoom?.id && guest.occupancyType === "child").length;
+              return (
+                <div key={guestField.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="mb-3 flex items-center justify-between"><strong className="text-xs text-slate-700">{index + 2}. konaklayan</strong><Button type="button" size="sm" variant="ghost" className="text-red-600" onClick={() => { guestFields.remove(index); setSelectedAdditionalCustomers((current) => { const next = { ...current }; delete next[guestField.id]; return next; }); }}><Trash2 size={14} /> Çıkar</Button></div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <CollapsibleSection title="Kayıtlı konaklayandan seç" summary={selectedAdditionalCustomers[guestField.id] ? `${selectedAdditionalCustomers[guestField.id]?.firstName} ${selectedAdditionalCustomers[guestField.id]?.lastName} seçildi` : "Daha önce konaklayan bir müşteriyi bul"} className="sm:col-span-2"><CustomerCombobox id={`additional-customer-${guestField.id}`} label="Müşteri ara" propertyId={session?.property.id ?? ""} selectedCustomer={selectedAdditionalCustomers[guestField.id] ?? null} onSelect={(customer) => {
+                      setSelectedAdditionalCustomers((current) => { const next = { ...current }; if (customer) next[guestField.id] = customer; else delete next[guestField.id]; return next; });
+                      form.setValue(`additionalGuests.${index}.customerId`, customer?.id ?? "", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.firstName`, customer?.firstName ?? "", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.lastName`, customer?.lastName ?? "", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.phone`, customer?.phone ?? "", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.email`, customer?.email ?? "", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.identityType`, customer?.identityType ?? "national_id", { shouldDirty: true });
+                      form.setValue(`additionalGuests.${index}.identityNumber`, "", { shouldDirty: true });
+                    }} /></CollapsibleSection>
+                    {selectedRooms.length > 1 && <div className="text-xs font-medium text-slate-600"><label htmlFor={`guest-room-${index}`}>Kalacağı oda</label><Controller control={form.control} name={`additionalGuests.${index}.roomId`} render={({ field }) => <Select id={`guest-room-${index}`} name={field.name} value={field.value} onValueChange={field.onChange} options={selectedRooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName}` }))} ariaLabel={`${index + 2}. konaklayanın odası`} invalid={Boolean(form.formState.errors.additionalGuests?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.additionalGuests?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.additionalGuests[index]?.roomId?.message}</span>}</div>}
+                    <div className={`text-xs font-medium text-slate-600 ${selectedRooms.length === 1 ? "sm:col-span-2" : ""}`}><label htmlFor={`guest-type-${index}`}>Konaklayan türü</label><Controller control={form.control} name={`additionalGuests.${index}.occupancyType`} render={({ field }) => <Select id={`guest-type-${index}`} name={field.name} value={field.value} onValueChange={field.onChange} options={[{ value: "adult", label: `Yetişkin${assignedRoom ? ` · kapasite ${assignedRoom.capacityAdults}` : ""}`, disabled: Boolean(assignedRoom && assignedAdultCount >= assignedRoom.capacityAdults && field.value !== "adult") }, { value: "child", label: `Çocuk${assignedRoom ? ` · kapasite ${assignedRoom.capacityChildren}` : ""}`, disabled: Boolean(assignedRoom && assignedChildCount >= assignedRoom.capacityChildren && field.value !== "child") }]} ariaLabel={`${index + 2}. konaklayan türü`} className="mt-1.5" />} /></div>
+                    <label className="text-xs font-medium text-slate-600">Ad<input {...form.register(`additionalGuests.${index}.firstName`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" />{form.formState.errors.additionalGuests?.[index]?.firstName && <span className="mt-1 block text-red-600">{form.formState.errors.additionalGuests[index]?.firstName?.message}</span>}</label>
+                    <label className="text-xs font-medium text-slate-600">Soyad<input {...form.register(`additionalGuests.${index}.lastName`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" />{form.formState.errors.additionalGuests?.[index]?.lastName && <span className="mt-1 block text-red-600">{form.formState.errors.additionalGuests[index]?.lastName?.message}</span>}</label>
+                    <label className="text-xs font-medium text-slate-600">Telefon <span className="font-normal text-slate-400">(isteğe bağlı)</span><input {...form.register(`additionalGuests.${index}.phone`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+                    <label className="text-xs font-medium text-slate-600">E-posta <span className="font-normal text-slate-400">(isteğe bağlı)</span><input {...form.register(`additionalGuests.${index}.email`)} type="email" className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+                    <div className="text-xs font-medium text-slate-600"><label htmlFor={`guest-identity-type-${index}`}>Belge türü</label><Controller control={form.control} name={`additionalGuests.${index}.identityType`} render={({ field }) => <Select id={`guest-identity-type-${index}`} name={field.name} value={field.value} onValueChange={field.onChange} options={[{ value: "national_id", label: "T.C. kimlik" }, { value: "passport", label: "Pasaport" }, { value: "other", label: "Diğer" }]} ariaLabel={`${index + 2}. konaklayan belge türü`} className="mt-1.5" />} /></div>
+                    <label className="text-xs font-medium text-slate-600">Kimlik / pasaport numarası <span className="font-normal text-amber-700">(check-in öncesi zorunlu)</span><input {...form.register(`additionalGuests.${index}.identityNumber`)} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /><span className="mt-1 block font-normal text-slate-400">Belge görseli saklanmaz; numara şifrelenir.</span></label>
+                  </div>
+                </div>
+              );
+            })}
+            {selectedRooms.length === 0 && <p className="m-0 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">Konaklayan eklemek için önce konaklama odasını seçin.</p>}
+            {selectedRooms.length > 0 && guestFields.fields.length === 0 && <p className="m-0 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">Tek kişi konaklayacaksa ekleme yapmanız gerekmez.</p>}
+            {!nextAvailableGuestSlot && selectedRooms.length > 0 && <p className="m-0 text-xs text-amber-700">Seçilen odaların yetişkin ve çocuk kapasitesi doldu.</p>}
           </div>
         </fieldset>
         <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>

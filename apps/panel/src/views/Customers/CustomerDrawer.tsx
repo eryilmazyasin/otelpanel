@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { CalendarDays, CreditCard, Mail, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { Archive, CalendarDays, CreditCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
+import { useAuthStore } from "../../store/auth.js";
 import { CustomerEditForm } from "./CustomerEditForm.js";
 import type { CustomerDetail, CustomerDrawerProps } from "./Customers.types.js";
 import { bookingStatusLabels, customerStatusInfo } from "./customerStatusStyles.js";
@@ -15,6 +16,8 @@ import { bookingStatusLabels, customerStatusInfo } from "./customerStatusStyles.
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy, EEE", { locale: tr });
 
 export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: CustomerDrawerProps) {
+  const role = useAuthStore((state) => state.session?.role);
+  const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [isEditDirty, setIsEditDirty] = useState(false);
   const detailQuery = useQuery({
@@ -23,17 +26,28 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
     enabled: open && Boolean(customer?.id),
   });
   const detail = detailQuery.data;
+  const archiveMutation = useMutation({
+    mutationFn: (action: "archive" | "restore") => apiRequest(`/customers/${detail?.id}/${action}?propertyId=${propertyId}`, {
+      method: "POST",
+      body: JSON.stringify({ version: detail?.version }),
+    }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["customers", propertyId] });
+      onOpenChange(false);
+    },
+  });
   const closeSafely = (nextOpen: boolean) => {
     if (!nextOpen && isEditing && isEditDirty && !window.confirm("Kaydedilmemiş müşteri değişiklikleri silinsin mi?")) return;
     if (!nextOpen) {
       setIsEditing(false);
       setIsEditDirty(false);
+      archiveMutation.reset();
     }
     onOpenChange(nextOpen);
   };
 
   return (
-    <Drawer title={customer ? `${customer.firstName} ${customer.lastName}` : "Müşteri"} description="İletişim ve konaklama geçmişi" open={open} onOpenChange={closeSafely}>
+    <Drawer title={detail ? `${detail.firstName} ${detail.lastName}` : customer ? `${customer.firstName} ${customer.lastName}` : "Müşteri"} description="İletişim ve konaklama geçmişi" open={open} onOpenChange={closeSafely}>
       {detailQuery.isLoading && <p className="text-sm text-slate-500">Müşteri bilgileri yükleniyor…</p>}
       {detailQuery.error && <p className="text-sm text-red-600">{detailQuery.error.message}</p>}
       {detail && (isEditing ? (
@@ -48,7 +62,7 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-3">
             <span className={cn("rounded-full border px-2.5 py-1 text-xs font-medium", customerStatusInfo[detail.status].className)}>{customerStatusInfo[detail.status].label}</span>
-            <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}><Pencil size={14} /> Düzenle</Button>
+            {!detail.isArchived && <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}><Pencil size={14} /> Düzenle</Button>}
           </div>
 
           <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm sm:grid-cols-2">
@@ -71,8 +85,18 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
                   </span>
                 </div>
               ))}
+              {detail.bookings.length === 0 && <p className="m-0 p-4 text-center text-xs text-slate-500">Bu müşteri için henüz rezervasyon bulunmuyor.</p>}
             </div>
           </section>
+
+          {role === "owner" && <section className="border-t border-slate-200 pt-5">
+            {detail.isArchived ? (
+              <Button size="sm" variant="secondary" disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate("restore")}><RotateCcw size={14} /> Müşteriyi geri yükle</Button>
+            ) : (
+              <Button size="sm" variant="danger" disabled={archiveMutation.isPending} onClick={() => window.confirm("Müşteri arşivlensin mi? Geçmiş rezervasyonları korunacak ve müşteri yeni rezervasyon seçimlerinde gösterilmeyecek.") && archiveMutation.mutate("archive")}><Archive size={14} /> Müşteriyi arşivle</Button>
+            )}
+            {archiveMutation.error && <p className="mb-0 mt-2 text-xs text-red-600">{archiveMutation.error.message}</p>}
+          </section>}
         </div>
       ))}
     </Drawer>

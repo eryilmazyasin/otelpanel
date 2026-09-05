@@ -1,7 +1,7 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, eq, inArray, lt, gt } from "drizzle-orm";
-import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
 
 import {
   bookingActionSchema,
@@ -9,6 +9,7 @@ import {
   createBookingSchema,
   getBusinessDate,
   updateBookingSchema,
+  uuidSchema,
   type BookingStatus,
 } from "@otelpanel/contracts";
 import {
@@ -16,42 +17,40 @@ import {
   bookingGuests,
   bookingRooms,
   bookings,
+  customerProperties,
+  customers,
   folioEntries,
   folios,
-  guests,
   housekeepingHistory,
   idempotencyKeys,
   outboxEvents,
   properties,
   roomHousekeeping,
+  roomTypes,
   rooms,
   withTenant,
 } from "@otelpanel/db";
 
-import { assertBookingActionDate, assertBookingTransition, calculateNights } from "../domain/booking-state.js";
+import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights } from "../domain/booking-state.js";
+import { getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { AppError, sendData } from "../lib/api-error.js";
+import { createRequestHash, requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
-import { encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
+import { decryptSensitiveValue, encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
 import type { BookingView } from "./bookings.types.js";
 
-const activeStatuses: BookingStatus[] = ["tentative", "confirmed", "checked_in"];
-
-const requestHash = (value: unknown) => createHash("sha256").update(JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item)).digest("hex");
-
-const requireIdempotencyKey = (request: FastifyRequest) => {
-  const key = request.headers["idempotency-key"];
-  if (typeof key !== "string" || key.length < 8 || key.length > 120) {
-    throw new AppError(400, "VALIDATION_ERROR", "Mutasyonlarda 8-120 karakterlik Idempotency-Key başlığı zorunludur.");
-  }
-  return key;
-};
+const activeStatuses: BookingStatus[] = ["confirmed", "checked_in"];
 
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
   roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint }>,
   guestRows: Array<{
+    id: string;
     bookingId: string;
-    guestId: string;
+    roomId: string;
+    customerId: string;
+    isPrimary: boolean;
+    occupancyType: "adult" | "child";
     firstName: string;
     lastName: string;
     email: string | null;
@@ -69,9 +68,9 @@ const buildBookingViews = (
   notes: booking.notes,
   version: booking.version,
   primaryGuest: (() => {
-    const guest = guestRows.find((item) => item.bookingId === booking.id);
+    const guest = guestRows.find((item) => item.bookingId === booking.id && item.isPrimary);
     return guest ? {
-      id: guest.guestId,
+      id: guest.customerId,
       firstName: guest.firstName,
       lastName: guest.lastName,
       email: guest.email,
@@ -80,6 +79,19 @@ const buildBookingViews = (
       hasIdentityNumber: Boolean(guest.identityCiphertext),
     } : null;
   })(),
+  guests: guestRows.filter((guest) => guest.bookingId === booking.id).map((guest) => ({
+    id: guest.id,
+    customerId: guest.customerId,
+    roomId: guest.roomId,
+    isPrimary: guest.isPrimary,
+    occupancyType: guest.occupancyType,
+    firstName: guest.firstName,
+    lastName: guest.lastName,
+    email: guest.email,
+    phone: guest.phone,
+    identityType: guest.identityType,
+    hasIdentityNumber: Boolean(guest.identityCiphertext),
+  })),
   rooms: roomRows.filter((room) => room.bookingId === booking.id).map((room) => ({
     id: room.id,
     roomId: room.roomId,
@@ -129,22 +141,75 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         nightlyRateMinor: bookingRooms.nightlyRateMinor,
       }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(inArray(bookingRooms.bookingId, ids));
       const guestRows = await tx.select({
+        id: bookingGuests.id,
         bookingId: bookingGuests.bookingId,
-        guestId: guests.id,
-        firstName: guests.firstName,
-        lastName: guests.lastName,
-        email: guests.email,
-        phone: guests.phone,
-        identityType: guests.identityType,
-        identityCiphertext: guests.identityCiphertext,
-      }).from(bookingGuests).innerJoin(guests, eq(guests.id, bookingGuests.guestId)).where(and(
-        inArray(bookingGuests.bookingId, ids),
-        eq(bookingGuests.isPrimary, true),
-      ));
+        roomId: bookingGuests.roomId,
+        customerId: bookingGuests.customerId,
+        isPrimary: bookingGuests.isPrimary,
+        occupancyType: bookingGuests.occupancyType,
+        firstName: bookingGuests.firstName,
+        lastName: bookingGuests.lastName,
+        email: bookingGuests.email,
+        phone: bookingGuests.phone,
+        identityType: bookingGuests.identityType,
+        identityCiphertext: bookingGuests.identityCiphertext,
+      }).from(bookingGuests).where(inArray(bookingGuests.bookingId, ids));
       const folioRows = await tx.select({ bookingId: folios.bookingId, folioId: folios.id }).from(folios).where(inArray(folios.bookingId, ids));
       return buildBookingViews(bookingRows, roomRows, guestRows, folioRows);
     });
     return sendData(request, data);
+  });
+
+  app.post("/bookings/:bookingId/guests/:guestId/identity/reveal", async (request, reply) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const routeParams = request.params as { bookingId: string; guestId: string };
+    const bookingId = uuidSchema.parse(routeParams.bookingId);
+    const guestId = uuidSchema.parse(routeParams.guestId);
+    const revealed = await withTenant(app.db, request.auth, async (tx) => {
+      const [guest] = await tx.select({
+        id: bookingGuests.id,
+        identityCiphertext: bookingGuests.identityCiphertext,
+      }).from(bookingGuests).where(and(
+        eq(bookingGuests.id, guestId),
+        eq(bookingGuests.bookingId, bookingId),
+        eq(bookingGuests.tenantId, request.auth.tenantId),
+        eq(bookingGuests.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!guest) throw new AppError(404, "NOT_FOUND", "Konaklayan bu rezervasyonda bulunamadı.");
+      if (!guest.identityCiphertext) throw new AppError(409, "CONFLICT", "Konaklayanın kayıtlı kimlik veya pasaport numarası bulunmuyor.");
+
+      let identityNumber: string;
+      try {
+        identityNumber = decryptSensitiveValue(guest.identityCiphertext, app.config.PII_ENCRYPTION_KEY);
+      } catch {
+        // A rotated/mismatched key or damaged ciphertext must never surface as a generic response or a false reveal audit.
+        throw new AppError(409, "CONFLICT", "Kimlik bilgisi mevcut şifreleme anahtarıyla açılamadı. Bilgiyi yeniden kaydedin veya sistem yöneticisine başvurun.");
+      }
+
+      try {
+        await tx.insert(auditLogs).values({
+          tenantId: request.auth.tenantId,
+          propertyId: request.auth.propertyId,
+          actorUserId: request.auth.userId,
+          action: "booking_guest.identity_revealed",
+          entityType: "booking_guest",
+          entityId: guest.id,
+          // The audit record captures purpose and scope without ever copying the revealed value.
+          metadata: { bookingId, purpose: "identity_verification" },
+        });
+      } catch {
+        // Revealing without an audit trail is not allowed, even when decryption itself succeeds.
+        throw new AppError(500, "INTERNAL_ERROR", "Kimlik görüntüleme kaydı oluşturulamadığı için bilgi gösterilemedi.");
+      }
+      return {
+        identityNumber,
+        expiresInSeconds: 30,
+      };
+    });
+
+    reply.header("Cache-Control", "no-store, max-age=0");
+    reply.header("Pragma", "no-cache");
+    return sendData(request, revealed);
   });
 
   app.post("/bookings", async (request, reply) => {
@@ -152,7 +217,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
     const input = createBookingSchema.parse(request.body);
     requireProperty(request, input.propertyId);
     const idempotencyKey = requireIdempotencyKey(request);
-    const hash = requestHash(input);
+    const hash = createRequestHash(input);
     const idempotencyId = randomUUID();
 
     const created = await withTenant(app.db, request.auth, async (tx) => {
@@ -174,7 +239,11 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       });
 
       const requestedRoomIds = input.rooms.map((room) => room.roomId);
-      const ownedRooms = await tx.select({ id: rooms.id }).from(rooms).where(and(
+      const ownedRooms = await tx.select({
+        id: rooms.id,
+        capacityAdults: roomTypes.capacityAdults,
+        capacityChildren: roomTypes.capacityChildren,
+      }).from(rooms).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(and(
         eq(rooms.propertyId, input.propertyId),
         inArray(rooms.id, requestedRoomIds),
         eq(rooms.isActive, true),
@@ -182,36 +251,93 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       if (new Set(ownedRooms.map((room) => room.id)).size !== new Set(requestedRoomIds).size) {
         throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
       }
+      const requestedGuests = [input.primaryGuest, ...input.additionalGuests];
+      for (const room of ownedRooms) {
+        const adultCount = requestedGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "adult").length;
+        const childCount = requestedGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "child").length;
+        if (adultCount > room.capacityAdults || childCount > room.capacityChildren) {
+          throw new AppError(400, "VALIDATION_ERROR", `Seçilen oda en fazla ${room.capacityAdults} yetişkin ve ${room.capacityChildren} çocuk kabul eder.`);
+        }
+      }
 
       const confirmationCode = `OP-${new Date().getUTCFullYear().toString().slice(-2)}${randomBytes(3).toString("hex").toUpperCase()}`;
       const [booking] = await tx.insert(bookings).values({
         tenantId: request.auth.tenantId,
         propertyId: input.propertyId,
         confirmationCode,
-        status: input.status,
+        status: "confirmed",
         currency: input.currency,
         source: input.source,
         notes: input.notes,
       }).returning();
       if (!booking) throw new AppError(500, "INTERNAL_ERROR", "Rezervasyon oluşturulamadı.");
 
-      const [guest] = await tx.insert(guests).values({
-        tenantId: request.auth.tenantId,
-        firstName: input.primaryGuest.firstName,
-        lastName: input.primaryGuest.lastName,
-        email: input.primaryGuest.email,
-        phone: input.primaryGuest.phone,
-        nationalityCode: input.primaryGuest.nationalityCode,
-        identityType: input.primaryGuest.identityType,
-        identityCiphertext: input.primaryGuest.identityNumber
-          ? encryptSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
-          : undefined,
-        identityHash: input.primaryGuest.identityNumber
-          ? hashSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
-          : undefined,
-      }).returning();
-      if (!guest) throw new AppError(500, "INTERNAL_ERROR", "Misafir kaydı oluşturulamadı.");
-      await tx.insert(bookingGuests).values({ tenantId: request.auth.tenantId, bookingId: booking.id, guestId: guest.id, isPrimary: true });
+      const requestedIdentityHash = input.primaryGuest.identityNumber
+        ? hashSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+        : null;
+      const requestedIdentityCiphertext = input.primaryGuest.identityNumber
+        ? encryptSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+        : null;
+      let customer: typeof customers.$inferSelect | undefined;
+
+      if (input.primaryGuest.customerId) {
+        [customer] = await tx.select({
+          id: customers.id,
+          tenantId: customers.tenantId,
+          firstName: customers.firstName,
+          lastName: customers.lastName,
+          email: customers.email,
+          phone: customers.phone,
+          normalizedEmail: customers.normalizedEmail,
+          normalizedPhone: customers.normalizedPhone,
+          searchName: customers.searchName,
+          nationalityCode: customers.nationalityCode,
+          identityType: customers.identityType,
+          identityCiphertext: customers.identityCiphertext,
+          identityHash: customers.identityHash,
+          archivedAt: customers.archivedAt,
+          version: customers.version,
+          createdAt: customers.createdAt,
+          updatedAt: customers.updatedAt,
+        }).from(customerProperties)
+          .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+          .where(and(
+            eq(customerProperties.propertyId, input.propertyId),
+            eq(customers.id, input.primaryGuest.customerId),
+          )).limit(1);
+        if (!customer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Seçilen müşteri bu tesiste bulunamadı.");
+        if (customer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteriyle rezervasyon oluşturulamaz.");
+      } else {
+        if (requestedIdentityHash) {
+          const identityType = input.primaryGuest.identityType ?? "national_id";
+          // The transaction-level lock prevents concurrent requests from creating the same identity twice.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, requestedIdentityHash)}, 0))`);
+          const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
+            .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+            .where(and(
+              eq(customerProperties.propertyId, input.propertyId),
+              eq(customers.identityType, identityType),
+              eq(customers.identityHash, requestedIdentityHash),
+            )).limit(1);
+          if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı müşteri zaten var. Mevcut müşteriyi seçerek devam edin.");
+        }
+        [customer] = await tx.insert(customers).values({
+          tenantId: request.auth.tenantId,
+          firstName: input.primaryGuest.firstName,
+          lastName: input.primaryGuest.lastName,
+          email: input.primaryGuest.email,
+          phone: input.primaryGuest.phone,
+          normalizedEmail: normalizeCustomerEmail(input.primaryGuest.email),
+          normalizedPhone: normalizeCustomerPhone(input.primaryGuest.phone),
+          searchName: normalizeCustomerName(input.primaryGuest.firstName, input.primaryGuest.lastName),
+          nationalityCode: input.primaryGuest.nationalityCode,
+          identityType: input.primaryGuest.identityNumber ? input.primaryGuest.identityType ?? "national_id" : input.primaryGuest.identityType,
+          identityCiphertext: requestedIdentityCiphertext,
+          identityHash: requestedIdentityHash,
+        }).returning();
+        if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Müşteri kaydı oluşturulamadı.");
+        await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: customer.id });
+      }
 
       const insertedRooms = await tx.insert(bookingRooms).values(input.rooms.map((room) => ({
         tenantId: request.auth.tenantId,
@@ -221,8 +347,101 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         checkIn: room.checkIn,
         checkOut: room.checkOut,
         nightlyRateMinor: room.nightlyRateMinor,
-        occupancyStatus: input.status,
+        occupancyStatus: "confirmed" as const,
       }))).returning();
+
+      await tx.insert(bookingGuests).values({
+        tenantId: request.auth.tenantId,
+        propertyId: input.propertyId,
+        bookingId: booking.id,
+        roomId: input.primaryGuest.roomId,
+        customerId: customer.id,
+        isPrimary: true,
+        occupancyType: "adult",
+        firstName: input.primaryGuest.firstName,
+        lastName: input.primaryGuest.lastName,
+        email: input.primaryGuest.email,
+        phone: input.primaryGuest.phone,
+        nationalityCode: input.primaryGuest.nationalityCode,
+        identityType: requestedIdentityCiphertext ? input.primaryGuest.identityType ?? "national_id" : customer.identityType,
+        identityCiphertext: requestedIdentityCiphertext ?? customer.identityCiphertext,
+        identityHash: requestedIdentityHash ?? customer.identityHash,
+      });
+
+      const linkedCustomerIds = new Set([customer.id]);
+      for (const guest of input.additionalGuests) {
+        const guestIdentityHash = guest.identityNumber
+          ? hashSensitiveValue(guest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+          : null;
+        const guestIdentityCiphertext = guest.identityNumber
+          ? encryptSensitiveValue(guest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+          : null;
+        let guestCustomer: typeof customers.$inferSelect | undefined;
+
+        if (guest.customerId) {
+          const [existingGuestCustomer] = await tx.select().from(customers)
+            .innerJoin(customerProperties, and(
+              eq(customerProperties.customerId, customers.id),
+              eq(customerProperties.propertyId, input.propertyId),
+            ))
+            .where(eq(customers.id, guest.customerId)).limit(1);
+          guestCustomer = existingGuestCustomer?.customers;
+          if (!guestCustomer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Eklenen konaklayan bu tesiste bulunamadı.");
+          if (guestCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş bir müşteri konaklayan olarak eklenemez.");
+        } else {
+          if (guestIdentityHash) {
+            const identityType = guest.identityType ?? "national_id";
+            // Identity locks also cover additional guests created in the same reservation.
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, guestIdentityHash)}, 0))`);
+            const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
+              .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+              .where(and(
+                eq(customerProperties.propertyId, input.propertyId),
+                eq(customers.identityType, identityType),
+                eq(customers.identityHash, guestIdentityHash),
+              )).limit(1);
+            if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın kimlik bilgisi kayıtlı bir müşteriye ait. Kayıtlı müşteriyi seçerek devam edin.");
+          }
+          [guestCustomer] = await tx.insert(customers).values({
+            tenantId: request.auth.tenantId,
+            firstName: guest.firstName,
+            lastName: guest.lastName,
+            email: guest.email,
+            phone: guest.phone,
+            normalizedEmail: normalizeCustomerEmail(guest.email),
+            normalizedPhone: normalizeCustomerPhone(guest.phone),
+            searchName: normalizeCustomerName(guest.firstName, guest.lastName),
+            nationalityCode: guest.nationalityCode,
+            identityType: guest.identityNumber ? guest.identityType ?? "national_id" : guest.identityType,
+            identityCiphertext: guestIdentityCiphertext,
+            identityHash: guestIdentityHash,
+          }).returning();
+          if (!guestCustomer) throw new AppError(500, "INTERNAL_ERROR", "Ek konaklayan müşteri kaydı oluşturulamadı.");
+          await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: guestCustomer.id });
+        }
+
+        if (linkedCustomerIds.has(guestCustomer.id)) {
+          throw new AppError(400, "VALIDATION_ERROR", "Aynı müşteri bir rezervasyona birden fazla kez eklenemez.");
+        }
+        linkedCustomerIds.add(guestCustomer.id);
+        await tx.insert(bookingGuests).values({
+          tenantId: request.auth.tenantId,
+          propertyId: input.propertyId,
+          bookingId: booking.id,
+          roomId: guest.roomId,
+          customerId: guestCustomer.id,
+          isPrimary: false,
+          occupancyType: guest.occupancyType,
+          firstName: guest.firstName,
+          lastName: guest.lastName,
+          email: guest.email,
+          phone: guest.phone,
+          nationalityCode: guest.nationalityCode,
+          identityType: guestIdentityCiphertext ? guest.identityType ?? "national_id" : guestCustomer.identityType,
+          identityCiphertext: guestIdentityCiphertext ?? guestCustomer.identityCiphertext,
+          identityHash: guestIdentityHash ?? guestCustomer.identityHash,
+        });
+      }
       const [folio] = await tx.insert(folios).values({
         tenantId: request.auth.tenantId,
         propertyId: input.propertyId,
@@ -248,7 +467,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         action: "booking.created",
         entityType: "booking",
         entityId: booking.id,
-        metadata: { confirmationCode },
+        metadata: { confirmationCode, existingCustomerUsed: Boolean(input.primaryGuest.customerId) },
       });
       await tx.insert(outboxEvents).values({
         tenantId: request.auth.tenantId,
@@ -265,7 +484,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         version: booking.version,
         folioId: folio.id,
         rooms: insertedRooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
-        primaryGuest: { id: guest.id, firstName: guest.firstName, lastName: guest.lastName },
+        primaryGuest: { id: customer.id, firstName: input.primaryGuest.firstName, lastName: input.primaryGuest.lastName },
       };
       await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: result }).where(eq(idempotencyKeys.id, idempotencyId));
       return result;
@@ -330,17 +549,42 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             createdBy: request.auth.userId,
           })));
         }
-        await tx.delete(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
-        await tx.insert(bookingRooms).values(input.rooms.map((room) => ({
-          tenantId: request.auth.tenantId,
-          propertyId: current.propertyId,
-          bookingId,
-          roomId: room.roomId,
-          checkIn: room.checkIn,
-          checkOut: room.checkOut,
-          nightlyRateMinor: room.nightlyRateMinor,
-          occupancyStatus: current.status,
-        })));
+        const previousRoomIds = new Set(previousRooms.map((room) => room.roomId));
+        const removedRoomIds = previousRooms.filter((room) => !requestedRoomIds.includes(room.roomId)).map((room) => room.roomId);
+        for (const room of input.rooms) {
+          if (previousRoomIds.has(room.roomId)) {
+            await tx.update(bookingRooms).set({
+              checkIn: room.checkIn,
+              checkOut: room.checkOut,
+              nightlyRateMinor: room.nightlyRateMinor,
+              updatedAt: new Date(),
+            }).where(and(eq(bookingRooms.bookingId, bookingId), eq(bookingRooms.roomId, room.roomId)));
+          } else {
+            await tx.insert(bookingRooms).values({
+              tenantId: request.auth.tenantId,
+              propertyId: current.propertyId,
+              bookingId,
+              roomId: room.roomId,
+              checkIn: room.checkIn,
+              checkOut: room.checkOut,
+              nightlyRateMinor: room.nightlyRateMinor,
+              occupancyStatus: current.status,
+            });
+          }
+        }
+        if (removedRoomIds.length > 0) {
+          const replacementRoomId = requestedRoomIds.find((roomId) => !previousRoomIds.has(roomId)) ?? requestedRoomIds[0];
+          if (!replacementRoomId) throw new AppError(400, "VALIDATION_ERROR", "Konaklayanların taşınacağı oda bulunamadı.");
+          // The current editor changes stay rooms as one operation; guests assigned to a removed room follow the replacement room.
+          await tx.update(bookingGuests).set({ roomId: replacementRoomId, updatedAt: new Date() }).where(and(
+            eq(bookingGuests.bookingId, bookingId),
+            inArray(bookingGuests.roomId, removedRoomIds),
+          ));
+          await tx.delete(bookingRooms).where(and(
+            eq(bookingRooms.bookingId, bookingId),
+            inArray(bookingRooms.roomId, removedRoomIds),
+          ));
+        }
         const revisedCharges = input.rooms.map((room) => ({
           tenantId: request.auth.tenantId,
           propertyId: current.propertyId,
@@ -355,13 +599,18 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }
 
       if (input.primaryGuest) {
-        const [primaryGuest] = await tx.select({ guestId: bookingGuests.guestId }).from(bookingGuests).where(and(
+        const [primaryGuest] = await tx.select({
+          customerId: bookingGuests.customerId,
+          identityType: bookingGuests.identityType,
+          identityCiphertext: bookingGuests.identityCiphertext,
+          identityHash: bookingGuests.identityHash,
+        }).from(bookingGuests).where(and(
           eq(bookingGuests.bookingId, bookingId),
           eq(bookingGuests.isPrimary, true),
         )).limit(1);
         if (!primaryGuest) throw new AppError(404, "NOT_FOUND", "Rezervasyonun birincil misafiri bulunamadı.");
 
-        await tx.update(guests).set({
+        await tx.update(bookingGuests).set({
           firstName: input.primaryGuest.firstName,
           lastName: input.primaryGuest.lastName,
           email: input.primaryGuest.email,
@@ -374,9 +623,48 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             : undefined,
           identityHash: input.primaryGuest.identityNumber
             ? hashSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
-            : undefined,
+            : primaryGuest.identityHash,
           updatedAt: new Date(),
-        }).where(eq(guests.id, primaryGuest.guestId));
+        }).where(and(eq(bookingGuests.bookingId, bookingId), eq(bookingGuests.customerId, primaryGuest.customerId)));
+      }
+
+      if (input.guests) {
+        for (const guest of input.guests) {
+          const [currentGuest] = await tx.select({
+            id: bookingGuests.id,
+            identityHash: bookingGuests.identityHash,
+          }).from(bookingGuests).where(and(
+            eq(bookingGuests.id, guest.id),
+            eq(bookingGuests.bookingId, bookingId),
+            eq(bookingGuests.isPrimary, false),
+          )).limit(1);
+          if (!currentGuest) throw new AppError(404, "NOT_FOUND", "Düzenlenecek konaklayan bu rezervasyonda bulunamadı.");
+
+          const nextIdentityHash = guest.identityNumber
+            ? hashSensitiveValue(guest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+            : currentGuest.identityHash;
+          if (guest.identityNumber && nextIdentityHash) {
+            const [duplicateIdentity] = await tx.select({ id: bookingGuests.id }).from(bookingGuests).where(and(
+              eq(bookingGuests.bookingId, bookingId),
+              eq(bookingGuests.identityHash, nextIdentityHash),
+              sql`${bookingGuests.id} <> ${guest.id}`,
+            )).limit(1);
+            if (duplicateIdentity) throw new AppError(409, "CONFLICT", "Aynı kimlik veya pasaport numarası rezervasyonda başka bir konaklayana ait.");
+          }
+
+          await tx.update(bookingGuests).set({
+            firstName: guest.firstName,
+            lastName: guest.lastName,
+            email: guest.email,
+            phone: guest.phone,
+            identityType: guest.identityNumber ? guest.identityType ?? "national_id" : undefined,
+            identityCiphertext: guest.identityNumber
+              ? encryptSensitiveValue(guest.identityNumber, app.config.PII_ENCRYPTION_KEY)
+              : undefined,
+            identityHash: nextIdentityHash,
+            updatedAt: new Date(),
+          }).where(eq(bookingGuests.id, guest.id));
+        }
       }
 
       const [row] = await tx.update(bookings).set({
@@ -393,7 +681,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         entityType: "booking",
         entityId: bookingId,
         // Audit metadata deliberately records changed sections without copying PII values.
-        metadata: input.primaryGuest
+        metadata: input.primaryGuest || input.guests
           ? { ...roomChangeMetadata, guestDetailsChanged: true }
           : roomChangeMetadata,
       });
@@ -408,7 +696,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const input = bookingActionSchema.parse(request.body);
       const bookingId = (request.params as { bookingId: string }).bookingId;
       const idempotencyKey = requireIdempotencyKey(request);
-      const hash = requestHash({ bookingId, targetStatus, version: input.version });
+      const hash = createRequestHash({ bookingId, targetStatus, version: input.version });
       const idempotencyId = randomUUID();
       const updated = await withTenant(app.db, request.auth, async (tx) => {
         const [existing] = await tx.select().from(idempotencyKeys).where(and(
@@ -434,6 +722,15 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!current) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
         if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         assertBookingTransition(current.status, targetStatus);
+
+        if (targetStatus === "checked_in") {
+          const stayingGuests = await tx.select({
+            firstName: bookingGuests.firstName,
+            lastName: bookingGuests.lastName,
+            identityCiphertext: bookingGuests.identityCiphertext,
+          }).from(bookingGuests).where(eq(bookingGuests.bookingId, bookingId));
+          assertGuestIdentitiesComplete(stayingGuests);
+        }
 
         const bookingRoomDates = await tx.select({ checkIn: bookingRooms.checkIn }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
         const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
@@ -488,7 +785,6 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
     });
   };
 
-  registerAction("/bookings/:bookingId/confirm", "confirmed");
   registerAction("/bookings/:bookingId/check-in", "checked_in");
   registerAction("/bookings/:bookingId/check-out", "checked_out");
   registerAction("/bookings/:bookingId/cancel", "cancelled");

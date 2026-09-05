@@ -24,9 +24,10 @@ const timestamps = {
 };
 
 export const roleEnum = pgEnum("membership_role", ["owner", "manager", "reception", "housekeeping"]);
-export const bookingStatusEnum = pgEnum("booking_status", ["tentative", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"]);
+export const bookingStatusEnum = pgEnum("booking_status", ["confirmed", "checked_in", "checked_out", "cancelled", "no_show"]);
 export const housekeepingStatusEnum = pgEnum("housekeeping_status", ["clean", "dirty", "in_progress", "inspected", "out_of_service"]);
 export const identityTypeEnum = pgEnum("identity_type", ["national_id", "passport", "other"]);
+export const occupancyTypeEnum = pgEnum("occupancy_type", ["adult", "child"]);
 export const folioEntryTypeEnum = pgEnum("folio_entry_type", ["room_charge", "extra", "discount", "payment", "refund", "reversal"]);
 
 export const users = pgTable("users", {
@@ -120,19 +121,41 @@ export const roomOutOfService = pgTable("room_out_of_service", {
   index("room_out_of_service_range_idx").on(table.roomId, table.startsOn, table.endsOn),
 ]);
 
-export const guests = pgTable("guests", {
+export const customers = pgTable("customers", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   firstName: varchar("first_name", { length: 100 }).notNull(),
   lastName: varchar("last_name", { length: 100 }).notNull(),
   email: varchar("email", { length: 320 }),
   phone: varchar("phone", { length: 30 }),
+  normalizedEmail: varchar("normalized_email", { length: 320 }),
+  normalizedPhone: varchar("normalized_phone", { length: 30 }),
+  searchName: varchar("search_name", { length: 220 }).notNull(),
   nationalityCode: varchar("nationality_code", { length: 3 }),
   identityType: identityTypeEnum("identity_type"),
   identityCiphertext: text("identity_ciphertext"),
   identityHash: varchar("identity_hash", { length: 64 }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  version: integer("version").default(1).notNull(),
   ...timestamps,
-}, (table) => [unique("guests_tenant_id_id_unique").on(table.tenantId, table.id), index("guests_identity_hash_idx").on(table.tenantId, table.identityHash)]);
+}, (table) => [
+  unique("customers_tenant_id_id_unique").on(table.tenantId, table.id),
+  index("customers_normalized_email_idx").on(table.tenantId, table.normalizedEmail),
+  index("customers_normalized_phone_idx").on(table.tenantId, table.normalizedPhone),
+  index("customers_identity_idx").on(table.tenantId, table.identityType, table.identityHash),
+]);
+
+export const customerProperties = pgTable("customer_properties", {
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  unique("customer_properties_pk").on(table.tenantId, table.propertyId, table.customerId),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+  foreignKey({ columns: [table.tenantId, table.customerId], foreignColumns: [customers.tenantId, customers.id] }),
+  index("customer_properties_property_idx").on(table.propertyId, table.customerId),
+]);
 
 export const bookings = pgTable("bookings", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -165,21 +188,39 @@ export const bookingRooms = pgTable("booking_rooms", {
   occupancyStatus: bookingStatusEnum("occupancy_status").notNull(),
   ...timestamps,
 }, (table) => [
+  unique("booking_rooms_assignment_unique").on(table.tenantId, table.propertyId, table.bookingId, table.roomId),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "booking_rooms_booking_fk" }).onDelete("cascade"),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "booking_rooms_room_fk" }),
   index("booking_rooms_calendar_idx").on(table.propertyId, table.checkIn, table.checkOut),
 ]);
 
 export const bookingGuests = pgTable("booking_guests", {
+  id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
   bookingId: uuid("booking_id").notNull(),
-  guestId: uuid("guest_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
   isPrimary: boolean("is_primary").default(false).notNull(),
+  occupancyType: occupancyTypeEnum("occupancy_type").default("adult").notNull(),
+  firstName: varchar("first_name", { length: 100 }).notNull(),
+  lastName: varchar("last_name", { length: 100 }).notNull(),
+  email: varchar("email", { length: 320 }),
+  phone: varchar("phone", { length: 30 }),
+  nationalityCode: varchar("nationality_code", { length: 3 }),
+  identityType: identityTypeEnum("identity_type"),
+  identityCiphertext: text("identity_ciphertext"),
+  identityHash: varchar("identity_hash", { length: 64 }),
   ...timestamps,
 }, (table) => [
-  unique("booking_guests_pk").on(table.bookingId, table.guestId),
-  foreignKey({ columns: [table.tenantId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.id] }).onDelete("cascade"),
-  foreignKey({ columns: [table.tenantId, table.guestId], foreignColumns: [guests.tenantId, guests.id] }),
+  unique("booking_guests_pk").on(table.bookingId, table.customerId),
+  uniqueIndex("booking_guests_primary_uidx").on(table.bookingId).where(sql`${table.isPrimary} = true`),
+  foreignKey({
+    columns: [table.tenantId, table.propertyId, table.bookingId, table.roomId],
+    foreignColumns: [bookingRooms.tenantId, bookingRooms.propertyId, bookingRooms.bookingId, bookingRooms.roomId],
+    name: "booking_guests_room_assignment_fk",
+  }),
+  foreignKey({ columns: [table.tenantId, table.customerId], foreignColumns: [customers.tenantId, customers.id] }),
 ]);
 
 export const folios = pgTable("folios", {

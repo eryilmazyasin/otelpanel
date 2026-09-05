@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Mail, Phone, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Phone, Plus, UserRound } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import type { CustomerStayStatus } from "@otelpanel/contracts";
@@ -12,12 +12,13 @@ import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
+import { CustomerCreateDrawer } from "./CustomerCreateDrawer.js";
 import { CustomerDrawer } from "./CustomerDrawer.js";
 import type { CustomerListItem, CustomerListResponse } from "./Customers.types.js";
 import { customerStatusInfo } from "./customerStatusStyles.js";
 
 const pageSize = 50;
-const filterLabels: Record<CustomerStayStatus, string> = { all: "Tümü", occupied: "Konaklıyor", upcoming: "Yaklaşan", past: "Geçmiş" };
+const filterLabels: Record<CustomerStayStatus, string> = { all: "Tümü", occupied: "Konaklıyor", upcoming: "Yaklaşan", past: "Geçmiş", new: "Yeni", archived: "Arşiv" };
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
 export function CustomersPage() {
@@ -27,6 +28,7 @@ export function CustomersPage() {
   const [page, setPage] = useState(0);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerListItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const deferredSearch = useDeferredValue(search.trim());
   const customersQuery = useQuery({
     queryKey: ["customers", propertyId, deferredSearch, filter, page],
@@ -51,10 +53,9 @@ export function CustomersPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5">
-        <p className="mb-1 text-sm font-medium text-teal-700">Misafir ilişkileri</p>
-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Müşteriler</h1>
-        <p className="mb-0 mt-2 text-sm text-slate-500">İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın.</p>
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div><p className="mb-1 text-sm font-medium text-teal-700">Misafir ilişkileri</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Müşteriler</h1><p className="mb-0 mt-2 text-sm text-slate-500">İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın.</p></div>
+        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni müşteri</Button>
       </div>
 
       <div className="mb-4">
@@ -105,6 +106,7 @@ export function CustomersPage() {
       {!customersQuery.isLoading && !customersQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><UserRound className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Müşteri bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama veya filtre seçiminizi değiştirin.</p></div>}
 
       <CustomerDrawer customer={selectedCustomer} propertyId={propertyId} open={drawerOpen} onOpenChange={setDrawerOpen} />
+      <CustomerCreateDrawer propertyId={propertyId} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />
     </PageContainer>
   );
 }

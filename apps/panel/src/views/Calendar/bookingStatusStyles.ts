@@ -1,12 +1,6 @@
 import type { BookingStatus } from "@otelpanel/contracts";
 
 export const bookingStatusStyles = {
-  tentative: {
-    tape: "border-amber-300 bg-amber-100 text-amber-900",
-    dot: "bg-amber-400",
-    roomBadge: "bg-amber-100 text-amber-800",
-    roomCard: "border-l-amber-500 bg-amber-50/30",
-  },
   confirmed: {
     tape: "border-indigo-300 bg-indigo-100 text-indigo-900",
     dot: "bg-indigo-400",
