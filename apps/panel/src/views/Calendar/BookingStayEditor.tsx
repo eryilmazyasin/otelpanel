@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
+import { useEffect } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 
 import { Button } from "../../components/ui/Button.js";
@@ -10,7 +11,7 @@ import { apiRequest } from "../../lib/api.js";
 import type { BookingStayEditorProps, BookingStayFormValues } from "./Calendar.types.js";
 import { bookingStayFormSchema } from "./reservationForm.js";
 
-export function BookingStayEditor({ booking, rooms, onCancel, onSaved }: BookingStayEditorProps) {
+export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onSaved }: BookingStayEditorProps) {
   const queryClient = useQueryClient();
   const canEditStay = booking.status === "tentative" || booking.status === "confirmed";
   const form = useForm<BookingStayFormValues>({
@@ -33,6 +34,13 @@ export function BookingStayEditor({ booking, rooms, onCancel, onSaved }: Booking
   });
   const fields = useFieldArray({ control: form.control, name: "rooms" });
   const firstStay = form.getValues("rooms.0");
+  const isDirty = form.formState.isDirty;
+
+  useEffect(() => {
+    onDirtyChange(isDirty);
+    return () => onDirtyChange(false);
+  }, [isDirty, onDirtyChange]);
+
   const mutation = useMutation({
     mutationFn: (values: BookingStayFormValues) => apiRequest(`/bookings/${booking.id}`, {
       method: "PATCH",
@@ -68,7 +76,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onSaved }: Booking
     },
   });
   const cancelSafely = () => {
-    if (form.formState.isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+    if (isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
     onCancel();
   };
 

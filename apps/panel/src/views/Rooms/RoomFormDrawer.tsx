@@ -18,6 +18,7 @@ export function RoomFormDrawer({ room, roomTypes, open, onOpenChange }: RoomForm
     resolver: zodResolver(roomFormSchema),
     defaultValues: { name: "", floor: "", roomTypeId: "" },
   });
+  const isDirty = form.formState.isDirty;
 
   useEffect(() => {
     if (!open) return;
@@ -29,7 +30,7 @@ export function RoomFormDrawer({ room, roomTypes, open, onOpenChange }: RoomForm
   }, [form, open, room, roomTypes]);
 
   const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && form.formState.isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+    if (!nextOpen && isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
     onOpenChange(nextOpen);
   };
 

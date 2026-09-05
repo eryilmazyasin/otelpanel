@@ -35,6 +35,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const session = useAuthStore((state) => state.session);
   const queryClient = useQueryClient();
   const [isEditingStay, setIsEditingStay] = useState(false);
+  const [isStayEditorDirty, setIsStayEditorDirty] = useState(false);
   const today = format(new Date(), "yyyy-MM-dd");
   const businessDate = session
     ? getBusinessDate(new Date(), session.property.timezone, session.property.businessDayCutoff)
@@ -53,6 +54,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     },
   });
   const fields = useFieldArray({ control: form.control, name: "rooms" });
+  const isCreateDirty = form.formState.isDirty;
 
   useEffect(() => {
     if (!open || booking) return;
@@ -75,12 +77,15 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   }, [booking, form, open, rooms, selection, today]);
 
   const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && form.formState.isDirty && !booking && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+    if (!nextOpen && isCreateDirty && !booking && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
     onOpenChange(nextOpen);
   };
   const closeExistingSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isEditingStay && !window.confirm("Rezervasyondaki kaydedilmemiş değişiklikler silinsin mi?")) return;
-    if (!nextOpen) setIsEditingStay(false);
+    if (!nextOpen && isEditingStay && isStayEditorDirty && !window.confirm("Rezervasyondaki kaydedilmemiş değişiklikler silinsin mi?")) return;
+    if (!nextOpen) {
+      setIsEditingStay(false);
+      setIsStayEditorDirty(false);
+    }
     onOpenChange(nextOpen);
   };
 
@@ -112,8 +117,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["bookings"] });
-      closeSafely(false);
       form.reset();
+      onOpenChange(false);
     },
   });
 
@@ -142,7 +147,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
 
     return (
       <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]}`} open={open} onOpenChange={closeExistingSafely}>
-        {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
+        {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onDirtyChange={setIsStayEditorDirty} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
         <div className="grid grid-cols-2 gap-3">
           {booking.rooms.map((room) => (
             <div key={room.id} className="rounded-lg border border-slate-200 p-3">

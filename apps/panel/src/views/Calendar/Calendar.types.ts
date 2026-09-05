@@ -48,5 +48,6 @@ export type BookingStayEditorProps = {
   booking: Booking;
   rooms: Room[];
   onCancel: () => void;
+  onDirtyChange: (isDirty: boolean) => void;
   onSaved: () => void;
 };

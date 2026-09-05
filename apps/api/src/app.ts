@@ -13,6 +13,7 @@ import { errorHandler, sendData } from "./lib/api-error.js";
 import authPlugin from "./plugins/auth.js";
 import authRoutes from "./routes/auth.js";
 import bookingRoutes from "./routes/bookings.js";
+import customerRoutes from "./routes/customers.js";
 import folioRoutes from "./routes/folios.js";
 import roomRoutes from "./routes/rooms.js";
 
@@ -72,6 +73,7 @@ export const buildApp = async () => {
   await app.register(authRoutes, { prefix: "/v1/auth" });
   await app.register(roomRoutes, { prefix: "/v1" });
   await app.register(bookingRoutes, { prefix: "/v1" });
+  await app.register(customerRoutes, { prefix: "/v1" });
   await app.register(folioRoutes, { prefix: "/v1" });
 
   app.addHook("onClose", async () => {

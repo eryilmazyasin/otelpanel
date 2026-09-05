@@ -1,0 +1,80 @@
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { tr } from "date-fns/locale";
+import { CalendarDays, CreditCard, Mail, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "../../components/ui/Button.js";
+import { Drawer } from "../../components/ui/Drawer.js";
+import { apiRequest } from "../../lib/api.js";
+import { cn } from "../../lib/cn.js";
+import { CustomerEditForm } from "./CustomerEditForm.js";
+import type { CustomerDetail, CustomerDrawerProps } from "./Customers.types.js";
+import { bookingStatusLabels, customerStatusInfo } from "./customerStatusStyles.js";
+
+const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy, EEE", { locale: tr });
+
+export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: CustomerDrawerProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isEditDirty, setIsEditDirty] = useState(false);
+  const detailQuery = useQuery({
+    queryKey: ["customer", propertyId, customer?.id],
+    queryFn: () => apiRequest<CustomerDetail>(`/customers/${customer?.id}?propertyId=${propertyId}`),
+    enabled: open && Boolean(customer?.id),
+  });
+  const detail = detailQuery.data;
+  const closeSafely = (nextOpen: boolean) => {
+    if (!nextOpen && isEditing && isEditDirty && !window.confirm("Kaydedilmemiş müşteri değişiklikleri silinsin mi?")) return;
+    if (!nextOpen) {
+      setIsEditing(false);
+      setIsEditDirty(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
+  return (
+    <Drawer title={customer ? `${customer.firstName} ${customer.lastName}` : "Müşteri"} description="İletişim ve konaklama geçmişi" open={open} onOpenChange={closeSafely}>
+      {detailQuery.isLoading && <p className="text-sm text-slate-500">Müşteri bilgileri yükleniyor…</p>}
+      {detailQuery.error && <p className="text-sm text-red-600">{detailQuery.error.message}</p>}
+      {detail && (isEditing ? (
+        <CustomerEditForm
+          customer={detail}
+          propertyId={propertyId}
+          onCancel={() => setIsEditing(false)}
+          onDirtyChange={setIsEditDirty}
+          onSaved={() => setIsEditing(false)}
+        />
+      ) : (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-3">
+            <span className={cn("rounded-full border px-2.5 py-1 text-xs font-medium", customerStatusInfo[detail.status].className)}>{customerStatusInfo[detail.status].label}</span>
+            <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}><Pencil size={14} /> Düzenle</Button>
+          </div>
+
+          <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm sm:grid-cols-2">
+            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><Phone size={13} /> Telefon</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.phone || "Eklenmemiş"}</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><Mail size={13} /> E-posta</dt><dd className="m-0 mt-1 truncate font-medium text-slate-700">{detail.email || "Eklenmemiş"}</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><ShieldCheck size={13} /> Kimlik bilgisi</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.hasIdentityNumber ? "Şifreli olarak kayıtlı" : "Eklenmemiş"}</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><CreditCard size={13} /> Konaklama</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.completedStayCount} tamamlandı · {detail.bookingCount} rezervasyon</dd></div>
+          </dl>
+
+          <section>
+            <h3 className="m-0 text-sm font-semibold text-slate-900">Rezervasyon geçmişi</h3>
+            <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {detail.bookings.map((booking) => (
+                <div key={booking.id} className="flex items-start gap-3 p-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"><CalendarDays size={15} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-slate-800">{booking.roomNames.join(", ")}</strong><span className="text-xs font-medium text-slate-500">{bookingStatusLabels[booking.status]}</span></span>
+                    <span className="mt-1 block text-xs text-slate-500">{formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}</span>
+                    <span className="mt-1 block text-[11px] text-slate-400">{booking.confirmationCode}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      ))}
+    </Drawer>
+  );
+}
