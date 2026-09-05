@@ -11,6 +11,7 @@ import {
   customerSuggestionQuerySchema,
   getBusinessDate,
   updateCustomerSchema,
+  uuidSchema,
   type CustomerStayStatus,
 } from "@otelpanel/contracts";
 import {
@@ -26,12 +27,12 @@ import {
   withTenant,
 } from "@otelpanel/db";
 
-import { getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone, normalizeCustomerSearch } from "../domain/customer-profile.js";
+import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone, normalizeCustomerSearch } from "../domain/customer-profile.js";
 import { getCustomerStatus, getRelevantBooking } from "../domain/customer-status.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { createRequestHash, requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
-import { encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
+import { decryptSensitiveValue, encryptSensitiveValue, hashSensitiveValue } from "../lib/security.js";
 import type { CustomerBookingSummary, CustomerDetailResponse, CustomerListItem, CustomerListResponse, CustomerSuggestion } from "./customers.types.js";
 
 const activeBookingStatuses = ["confirmed", "checked_in"] as const;
@@ -242,18 +243,26 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         requestHash: requestBodyHash,
         expiresAt: new Date(Date.now() + 86_400_000),
       });
+      const normalizedEmail = normalizeCustomerEmail(input.email);
+      if (normalizedEmail) {
+        // Email uniqueness is tenant-wide because a customer profile can be shared by multiple properties.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, normalizedEmail)}, 0))`);
+        const [duplicateEmail] = await tx.select({ id: customers.id }).from(customers).where(and(
+          eq(customers.tenantId, request.auth.tenantId),
+          eq(customers.normalizedEmail, normalizedEmail),
+        )).limit(1);
+        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.");
+      }
       const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
       if (identityHash) {
         const identityType = input.identityType ?? "national_id";
         // The transaction-level lock prevents concurrent requests from creating the same identity twice.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, identityHash)}, 0))`);
-        const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
-          .innerJoin(customers, eq(customers.id, customerProperties.customerId))
-          .where(and(
-            eq(customerProperties.propertyId, input.propertyId),
-            eq(customers.identityType, identityType),
-            eq(customers.identityHash, identityHash),
-          )).limit(1);
+        const [duplicate] = await tx.select({ id: customers.id }).from(customers).where(and(
+          eq(customers.tenantId, request.auth.tenantId),
+          eq(customers.identityType, identityType),
+          eq(customers.identityHash, identityHash),
+        )).limit(1);
         if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı bir müşteri zaten bulunuyor.");
       }
       const [customer] = await tx.insert(customers).values({
@@ -262,7 +271,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         lastName: input.lastName,
         email: input.email,
         phone: input.phone,
-        normalizedEmail: normalizeCustomerEmail(input.email),
+        normalizedEmail,
         normalizedPhone: normalizeCustomerPhone(input.phone),
         searchName: normalizeCustomerName(input.firstName, input.lastName),
         nationalityCode: input.nationalityCode,
@@ -346,6 +355,59 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, result);
   });
 
+  app.post("/customers/:customerId/identity/reveal", async (request, reply) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = customerDetailQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const customerId = uuidSchema.parse((request.params as { customerId: string }).customerId);
+
+    const revealed = await withTenant(app.db, request.auth, async (tx) => {
+      const [customer] = await tx.select({
+        id: customers.id,
+        identityCiphertext: customers.identityCiphertext,
+      }).from(customerProperties)
+        .innerJoin(customers, eq(customers.id, customerProperties.customerId))
+        .where(and(
+          eq(customers.id, customerId),
+          eq(customers.tenantId, request.auth.tenantId),
+          eq(customerProperties.propertyId, query.propertyId),
+        ))
+        .limit(1);
+      if (!customer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      if (!customer.identityCiphertext) throw new AppError(409, "CONFLICT", "Müşterinin kayıtlı kimlik veya pasaport numarası bulunmuyor.");
+
+      let identityNumber: string;
+      try {
+        identityNumber = decryptSensitiveValue(customer.identityCiphertext, app.config.PII_ENCRYPTION_KEY);
+      } catch {
+        // A rotated/mismatched key or damaged ciphertext must never surface as a generic response or a false reveal audit.
+        throw new AppError(409, "CONFLICT", "Kimlik bilgisi mevcut şifreleme anahtarıyla açılamadı. Bilgiyi yeniden kaydedin veya sistem yöneticisine başvurun.");
+      }
+
+      try {
+        await tx.insert(auditLogs).values({
+          tenantId: request.auth.tenantId,
+          propertyId: query.propertyId,
+          actorUserId: request.auth.userId,
+          action: "customer.identity_revealed",
+          entityType: "customer",
+          entityId: customer.id,
+          // The audit record captures purpose and scope without ever copying the revealed value.
+          metadata: { purpose: "identity_verification" },
+        });
+      } catch {
+        // Revealing without an audit trail is not allowed, even when decryption itself succeeds.
+        throw new AppError(500, "INTERNAL_ERROR", "Kimlik görüntüleme kaydı oluşturulamadığı için bilgi gösterilemedi.");
+      }
+
+      return { identityNumber, expiresInSeconds: 30 };
+    });
+
+    reply.header("Cache-Control", "no-store, max-age=0");
+    reply.header("Pragma", "no-cache");
+    return sendData(request, revealed);
+  });
+
   app.patch("/customers/:customerId", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerDetailQuerySchema.parse(request.query);
@@ -354,23 +416,39 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     const customerId = (request.params as { customerId: string }).customerId;
 
     const updated = await withTenant(app.db, request.auth, async (tx) => {
-      const [accessibleCustomer] = await tx.select({ id: customers.id, archivedAt: customers.archivedAt }).from(customerProperties)
+      const [accessibleCustomer] = await tx.select({
+        id: customers.id,
+        archivedAt: customers.archivedAt,
+        identityType: customers.identityType,
+        identityCiphertext: customers.identityCiphertext,
+      }).from(customerProperties)
         .innerJoin(customers, eq(customers.id, customerProperties.customerId))
         .where(and(eq(customers.id, customerId), eq(customerProperties.propertyId, query.propertyId))).limit(1);
       if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
       if (accessibleCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteri düzenlenemez. Önce kaydı geri yükleyin.");
+      if (accessibleCustomer.identityCiphertext && input.identityType && input.identityType !== accessibleCustomer.identityType && !input.identityNumber) {
+        throw new AppError(400, "VALIDATION_ERROR", "Belge türü değiştirildiğinde yeni kimlik veya pasaport numarası da girilmelidir.");
+      }
+      const normalizedEmail = normalizeCustomerEmail(input.email);
+      if (normalizedEmail) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, normalizedEmail)}, 0))`);
+        const [duplicateEmail] = await tx.select({ id: customers.id }).from(customers).where(and(
+          eq(customers.tenantId, request.auth.tenantId),
+          ne(customers.id, customerId),
+          eq(customers.normalizedEmail, normalizedEmail),
+        )).limit(1);
+        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresi başka bir müşteride kayıtlı. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.");
+      }
       const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
       if (identityHash) {
         const identityType = input.identityType ?? "national_id";
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, identityHash)}, 0))`);
-        const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
-          .innerJoin(customers, eq(customers.id, customerProperties.customerId))
-          .where(and(
-            eq(customerProperties.propertyId, query.propertyId),
-            ne(customers.id, customerId),
-            eq(customers.identityType, identityType),
-            eq(customers.identityHash, identityHash),
-          )).limit(1);
+        const [duplicate] = await tx.select({ id: customers.id }).from(customers).where(and(
+          eq(customers.tenantId, request.auth.tenantId),
+          ne(customers.id, customerId),
+          eq(customers.identityType, identityType),
+          eq(customers.identityHash, identityHash),
+        )).limit(1);
         if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisi başka bir müşteri kaydında kullanılıyor.");
       }
       const [row] = await tx.update(customers).set({
@@ -378,7 +456,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         lastName: input.lastName,
         email: input.email,
         phone: input.phone,
-        normalizedEmail: normalizeCustomerEmail(input.email),
+        normalizedEmail,
         normalizedPhone: normalizeCustomerPhone(input.phone),
         searchName: normalizeCustomerName(input.firstName, input.lastName),
         identityType: input.identityNumber ? input.identityType ?? "national_id" : undefined,

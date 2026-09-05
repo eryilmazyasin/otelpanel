@@ -13,7 +13,8 @@ import { RoomTypeFormDrawer } from "./RoomTypeFormDrawer.js";
 import type { RoomType } from "./Rooms.types.js";
 
 export function RoomsPage() {
-  const propertyId = useAuthStore((state) => state.session?.property.id);
+  const property = useAuthStore((state) => state.session?.property);
+  const propertyId = property?.id;
   const queryClient = useQueryClient();
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
@@ -100,6 +101,7 @@ export function RoomsPage() {
                 <div>
                   <p className="m-0 text-sm font-medium text-slate-900">{roomType.name}</p>
                   <p className="mb-0 mt-1 flex items-center gap-1 text-xs text-slate-500"><Users size={13} /> {roomType.capacityAdults} yetişkin{roomType.capacityChildren > 0 ? ` + ${roomType.capacityChildren} çocuk` : ""}</p>
+                  <p className="mb-0 mt-1 text-xs font-medium text-slate-600">{new Intl.NumberFormat("tr-TR", { style: "currency", currency: property?.currency ?? "TRY" }).format(Number(roomType.defaultNightlyRateMinor) / 100)} / gece</p>
                 </div>
                 <Pencil size={15} className="text-slate-400" />
               </button>

@@ -25,15 +25,23 @@ import {
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
+const serializeRoomType = (roomType: typeof roomTypes.$inferSelect) => ({
+  ...roomType,
+  defaultNightlyRateMinor: roomType.defaultNightlyRateMinor.toString(),
+});
+
 const roomRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
 
   app.get("/room-types", async (request) => {
     const query = roomListQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
-    const data = await withTenant(app.db, request.auth, (tx) => tx.select().from(roomTypes)
-      .where(and(eq(roomTypes.propertyId, query.propertyId), eq(roomTypes.tenantId, request.auth.tenantId)))
-      .orderBy(roomTypes.name));
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const rows = await tx.select().from(roomTypes)
+        .where(and(eq(roomTypes.propertyId, query.propertyId), eq(roomTypes.tenantId, request.auth.tenantId)))
+        .orderBy(roomTypes.name);
+      return rows.map(serializeRoomType);
+    });
     return sendData(request, data);
   });
 
@@ -47,8 +55,9 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       name: input.name,
       capacityAdults: input.capacityAdults,
       capacityChildren: input.capacityChildren,
+      defaultNightlyRateMinor: input.defaultNightlyRateMinor,
     }).returning());
-    return reply.status(201).send(sendData(request, created));
+    return reply.status(201).send(sendData(request, created ? serializeRoomType(created) : created));
   });
 
   app.patch("/room-types/:roomTypeId", async (request) => {
@@ -76,7 +85,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       });
       return row;
     });
-    return sendData(request, updated);
+    return sendData(request, updated ? serializeRoomType(updated) : updated);
   });
 
   app.get("/rooms", async (request) => {
@@ -91,6 +100,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         roomTypeName: roomTypes.name,
         capacityAdults: roomTypes.capacityAdults,
         capacityChildren: roomTypes.capacityChildren,
+        defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
         isActive: rooms.isActive,
         housekeepingStatus: roomHousekeeping.status,
         housekeepingNote: roomHousekeeping.note,
@@ -99,7 +109,8 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
       .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
       .where(and(eq(rooms.propertyId, query.propertyId), query.includeInactive ? undefined : eq(rooms.isActive, true)))
-      .orderBy(rooms.name));
+      .orderBy(rooms.name)
+      .then((rows) => rows.map((room) => ({ ...room, defaultNightlyRateMinor: room.defaultNightlyRateMinor.toString() }))));
     return sendData(request, data);
   });
 

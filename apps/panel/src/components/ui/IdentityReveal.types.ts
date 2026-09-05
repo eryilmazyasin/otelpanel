@@ -4,7 +4,6 @@ export type IdentityRevealResponse = {
 };
 
 export type IdentityRevealProps = {
-  bookingId: string;
-  guestId: string;
+  revealPath: string;
   hasIdentityNumber: boolean;
 };

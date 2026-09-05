@@ -39,6 +39,7 @@ export function CustomerEditForm({ customer, propertyId, onCancel, onDirtyChange
         identityNumber: "",
       }}
       hasStoredIdentity={customer.hasIdentityNumber}
+      identityRevealPath={`/customers/${customer.id}/identity/reveal?propertyId=${propertyId}`}
       schema={customerFormSchema}
       submitLabel="Değişiklikleri kaydet"
       isPending={mutation.isPending}

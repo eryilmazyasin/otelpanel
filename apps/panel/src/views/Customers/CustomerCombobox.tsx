@@ -1,3 +1,4 @@
+import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
@@ -37,26 +38,38 @@ export function CustomerCombobox({ id = "customer-search", label = "Kayıtlı m�
   }
 
   return (
-    <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}>
+    <Popover.Root open={isOpen && search.trim().length >= 2} onOpenChange={setIsOpen}>
+      <div>
       <label htmlFor={id} className="text-xs font-medium text-slate-600">{label} <span className="font-normal text-slate-400">(isteğe bağlı)</span></label>
-      <div className="relative mt-1.5">
-        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-        <input
-          id={id}
-          role="combobox"
-          aria-expanded={isOpen && search.trim().length >= 2}
-          aria-controls={`${id}-suggestions`}
-          aria-autocomplete="list"
-          value={search}
-          onChange={(event) => { setSearch(event.target.value); setIsOpen(true); }}
-          onFocus={() => setIsOpen(true)}
-          placeholder="Kayıtlı müşteriyi ad, telefon veya e-posta ile ara"
-          autoComplete="off"
-          className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm"
-        />
-      </div>
-      {isOpen && search.trim().length >= 2 && (
-        <div id={`${id}-suggestions`} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl">
+      <Popover.Trigger asChild>
+        <div className="relative mt-1.5">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+          <input
+            id={id}
+            role="combobox"
+            aria-expanded={isOpen && search.trim().length >= 2}
+            aria-controls={`${id}-suggestions`}
+            aria-autocomplete="list"
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setIsOpen(true); }}
+            onFocus={() => setIsOpen(true)}
+            placeholder="Ad, telefon veya e-posta ara"
+            autoComplete="off"
+            className="focus-ring h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm placeholder:text-xs placeholder:text-slate-400"
+          />
+        </div>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          id={`${id}-suggestions`}
+          role="listbox"
+          align="start"
+          sideOffset={5}
+          collisionPadding={12}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="z-[80] max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+        >
           {suggestionsQuery.isFetching && <p className="m-0 px-3 py-3 text-xs text-slate-500">Müşteriler aranıyor…</p>}
           {!suggestionsQuery.isFetching && suggestions.map((customer) => (
             <button key={customer.id} type="button" role="option" aria-selected="false" onClick={() => { onSelect(customer); setIsOpen(false); }} className="focus-ring flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left hover:bg-slate-50">
@@ -66,8 +79,9 @@ export function CustomerCombobox({ id = "customer-search", label = "Kayıtlı m�
           ))}
           {!suggestionsQuery.isFetching && suggestions.length === 0 && <p className="m-0 px-3 py-3 text-xs leading-5 text-slate-500">Eşleşen müşteri bulunamadı. Bilgileri aşağıya girerek yeni müşteri oluşturabilirsiniz.</p>}
           {suggestionsQuery.error && <p className="m-0 px-3 py-3 text-xs text-red-600">{suggestionsQuery.error.message}</p>}
-        </div>
-      )}
-    </div>
+        </Popover.Content>
+      </Popover.Portal>
+      </div>
+    </Popover.Root>
   );
 }

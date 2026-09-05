@@ -1,21 +1,23 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
+import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { RoomTypeFormDrawerProps, RoomTypeFormValues } from "./Rooms.types.js";
 import { roomTypeFormSchema } from "./roomForms.js";
 
 export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFormDrawerProps) {
-  const propertyId = useAuthStore((state) => state.session?.property.id);
+  const property = useAuthStore((state) => state.session?.property);
+  const propertyId = property?.id;
   const queryClient = useQueryClient();
   const form = useForm<RoomTypeFormValues>({
     resolver: zodResolver(roomTypeFormSchema),
-    defaultValues: { name: "", capacityAdults: 2, capacityChildren: 0 },
+    defaultValues: { name: "", capacityAdults: 2, capacityChildren: 0, defaultNightlyRate: 0 },
   });
   const isDirty = form.formState.isDirty;
 
@@ -25,7 +27,8 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
       name: roomType.name,
       capacityAdults: roomType.capacityAdults,
       capacityChildren: roomType.capacityChildren,
-    } : { name: "", capacityAdults: 2, capacityChildren: 0 });
+      defaultNightlyRate: Number(roomType.defaultNightlyRateMinor) / 100,
+    } : { name: "", capacityAdults: 2, capacityChildren: 0, defaultNightlyRate: 0 });
   }, [form, open, roomType]);
 
   const closeSafely = (nextOpen: boolean) => {
@@ -36,7 +39,13 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
   const mutation = useMutation({
     mutationFn: (values: RoomTypeFormValues) => apiRequest(roomType ? `/room-types/${roomType.id}` : "/room-types", {
       method: roomType ? "PATCH" : "POST",
-      body: JSON.stringify(roomType ? values : { ...values, propertyId }),
+      body: JSON.stringify({
+        ...(!roomType ? { propertyId } : {}),
+        name: values.name,
+        capacityAdults: values.capacityAdults,
+        capacityChildren: values.capacityChildren,
+        defaultNightlyRateMinor: Math.round(values.defaultNightlyRate * 100).toString(),
+      }),
     }),
     onSuccess: async () => {
       await Promise.all([
@@ -51,7 +60,7 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
   return (
     <Drawer
       title={roomType ? "Oda tipini düzenle" : "Yeni oda tipi"}
-      description="Kapasite bilgileri rezervasyon sırasında doğru oda seçimine yardımcı olur."
+      description="Kapasiteyi ve yeni rezervasyonlarda kullanılacak varsayılan gecelik fiyatı yönetin."
       open={open}
       onOpenChange={closeSafely}
     >
@@ -71,6 +80,12 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
             <input {...form.register("capacityChildren", { valueAsNumber: true })} type="number" min="0" max="20" className="focus-ring h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
           </label>
         </div>
+        <label className="flex flex-col gap-2 text-xs font-medium text-slate-600">
+          Varsayılan gecelik fiyat ({property?.currency ?? "TRY"})
+          <Controller control={form.control} name="defaultNightlyRate" render={({ field }) => <MoneyInput ref={field.ref} name={field.name} value={field.value} currency={property?.currency ?? "TRY"} aria-invalid={Boolean(form.formState.errors.defaultNightlyRate)} onBlur={field.onBlur} onValueChange={field.onChange} />} />
+          {form.formState.errors.defaultNightlyRate && <span className="block text-xs text-red-600">{form.formState.errors.defaultNightlyRate.message}</span>}
+          <span className="font-normal leading-5 text-slate-400">Yeni rezervasyonlara otomatik gelir; rezervasyonda değiştirilirse geçmiş fiyat etkilenmez.</span>
+        </label>
         {mutation.error && <p className="text-sm text-red-600">{mutation.error.message}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
           <Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button>

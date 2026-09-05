@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
+import { IdentityReveal } from "../../components/ui/IdentityReveal.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -68,7 +69,7 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
           <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm sm:grid-cols-2">
             <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><Phone size={13} /> Telefon</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.phone || "Eklenmemiş"}</dd></div>
             <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><Mail size={13} /> E-posta</dt><dd className="m-0 mt-1 truncate font-medium text-slate-700">{detail.email || "Eklenmemiş"}</dd></div>
-            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><ShieldCheck size={13} /> Kimlik bilgisi</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.hasIdentityNumber ? "Şifreli olarak kayıtlı" : "Eklenmemiş"}</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><ShieldCheck size={13} /> Kimlik bilgisi</dt><dd className="m-0 mt-1 font-medium text-slate-700"><IdentityReveal key={detail.id} revealPath={`/customers/${detail.id}/identity/reveal?propertyId=${propertyId}`} hasIdentityNumber={detail.hasIdentityNumber} /></dd></div>
             <div><dt className="flex items-center gap-1.5 text-xs text-slate-400"><CreditCard size={13} /> Konaklama</dt><dd className="m-0 mt-1 font-medium text-slate-700">{detail.completedStayCount} tamamlandı · {detail.bookingCount} rezervasyon</dd></div>
           </dl>
 

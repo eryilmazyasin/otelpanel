@@ -15,6 +15,7 @@ export type CalendarHeaderProps = {
 
 export type CalendarBoardProps = {
   dates: Date[];
+  businessDate: string;
   rooms: Room[];
   bookings: Booking[];
   onSelectBooking: (booking: Booking) => void;

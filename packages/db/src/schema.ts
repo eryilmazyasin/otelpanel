@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -83,6 +84,7 @@ export const roomTypes = pgTable("room_types", {
   name: varchar("name", { length: 120 }).notNull(),
   capacityAdults: integer("capacity_adults").default(2).notNull(),
   capacityChildren: integer("capacity_children").default(0).notNull(),
+  defaultNightlyRateMinor: bigint("default_nightly_rate_minor", { mode: "bigint" }).default(sql`0`).notNull(),
   ...timestamps,
 }, (table) => [
   unique("room_types_tenant_id_id_unique").on(table.tenantId, table.id),
@@ -140,9 +142,9 @@ export const customers = pgTable("customers", {
   ...timestamps,
 }, (table) => [
   unique("customers_tenant_id_id_unique").on(table.tenantId, table.id),
-  index("customers_normalized_email_idx").on(table.tenantId, table.normalizedEmail),
+  uniqueIndex("customers_tenant_email_uidx").on(table.tenantId, table.normalizedEmail),
   index("customers_normalized_phone_idx").on(table.tenantId, table.normalizedPhone),
-  index("customers_identity_idx").on(table.tenantId, table.identityType, table.identityHash),
+  uniqueIndex("customers_tenant_identity_uidx").on(table.tenantId, table.identityType, table.identityHash),
 ]);
 
 export const customerProperties = pgTable("customer_properties", {
@@ -185,10 +187,13 @@ export const bookingRooms = pgTable("booking_rooms", {
   checkIn: date("check_in").notNull(),
   checkOut: date("check_out").notNull(),
   nightlyRateMinor: bigint("nightly_rate_minor", { mode: "bigint" }).notNull(),
+  baseNightlyRateMinor: bigint("base_nightly_rate_minor", { mode: "bigint" }).default(sql`0`).notNull(),
+  rateSource: varchar("rate_source", { length: 30 }).default("room_type_default").notNull(),
   occupancyStatus: bookingStatusEnum("occupancy_status").notNull(),
   ...timestamps,
 }, (table) => [
   unique("booking_rooms_assignment_unique").on(table.tenantId, table.propertyId, table.bookingId, table.roomId),
+  check("booking_rooms_rate_source_check", sql`${table.rateSource} in ('room_type_default', 'manual_override', 'legacy')`),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "booking_rooms_booking_fk" }).onDelete("cascade"),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "booking_rooms_room_fk" }),
   index("booking_rooms_calendar_idx").on(table.propertyId, table.checkIn, table.checkOut),

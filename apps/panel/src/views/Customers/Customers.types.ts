@@ -58,6 +58,7 @@ export type CustomerFormValues = z.input<typeof customerFormSchema>;
 export type CustomerProfileFormProps = {
   defaultValues: CustomerFormValues;
   hasStoredIdentity: boolean;
+  identityRevealPath?: string;
   schema: ZodType<CustomerFormValues, CustomerFormValues>;
   submitLabel: string;
   isPending: boolean;

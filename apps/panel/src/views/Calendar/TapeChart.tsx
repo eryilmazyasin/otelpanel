@@ -1,8 +1,10 @@
 import { differenceInCalendarDays, format, isSameDay } from "date-fns";
+import { CircleAlert } from "lucide-react";
 import { tr } from "date-fns/locale";
 
 import { cn } from "../../lib/cn.js";
 import type { CalendarBoardProps } from "./Calendar.types.js";
+import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { bookingStatusStyles } from "./bookingStatusStyles.js";
 
 const dayWidth = 112;
@@ -15,7 +17,7 @@ const formatNightlyRate = (amountMinor: string, currency: string) => new Intl.Nu
   maximumFractionDigits: 2,
 }).format(Number(amountMinor) / 100);
 
-export function TapeChart({ dates, rooms, bookings, onSelectBooking, onSelectCell }: CalendarBoardProps) {
+export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBooking, onSelectCell }: CalendarBoardProps) {
   const firstDate = dates[0];
   if (!firstDate) return null;
 
@@ -53,6 +55,7 @@ export function TapeChart({ dates, rooms, bookings, onSelectBooking, onSelectCel
                 const ends = Math.min(dates.length, differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), firstDate));
                 const nights = differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), new Date(`${bookingRoom.checkIn}T00:00:00`));
                 const nightlyRate = Number(bookingRoom.nightlyRateMinor);
+                const arrivalAttention = getBookingArrivalAttention(booking, businessDate);
                 if (ends <= 0 || starts >= dates.length) return null;
                 const clippedStart = Math.max(0, starts);
                 return (
@@ -60,10 +63,19 @@ export function TapeChart({ dates, rooms, bookings, onSelectBooking, onSelectCel
                     key={bookingRoom.id}
                     onClick={() => onSelectBooking(booking)}
                     style={{ left: labelWidth + clippedStart * dayWidth + 5, width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
-                    className={cn("focus-ring absolute top-2 z-10 h-12 overflow-hidden rounded-lg border px-3 text-left shadow-sm", bookingStatusStyles[booking.status].tape)}
+                    className={cn(
+                      "focus-ring absolute top-2 z-10 h-12 overflow-hidden rounded-lg border px-3 text-left shadow-sm",
+                      bookingStatusStyles[booking.status].tape,
+                    )}
                   >
                     <span className="block truncate text-xs font-semibold">{booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode}</span>
-                    <span className="block truncate text-[10px] opacity-75">{nights} gece{nightlyRate > 0 ? ` · ${formatNightlyRate(bookingRoom.nightlyRateMinor, booking.currency)}/gece` : ""}</span>
+                    <span className="flex items-center gap-1 truncate text-[10px]">
+                      {arrivalAttention && <span className={cn(
+                        "inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 font-medium",
+                        arrivalAttention.kind === "overdue" ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-800",
+                      )}><CircleAlert size={10} />{arrivalAttention.label}</span>}
+                      <span className="truncate opacity-75">{nights} gece{nightlyRate > 0 ? ` · ${formatNightlyRate(bookingRoom.nightlyRateMinor, booking.currency)}/gece` : ""}</span>
+                    </span>
                   </button>
                 );
               })}

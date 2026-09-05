@@ -32,3 +32,7 @@ export const normalizeCustomerName = (firstName: string, lastName: string) => (
 export const getCustomerIdentityLockKey = (tenantId: string, identityType: string, identityHash: string) => (
   `${tenantId}:${identityType}:${identityHash}`
 );
+
+export const getCustomerEmailLockKey = (tenantId: string, normalizedEmail: string) => (
+  `${tenantId}:email:${normalizedEmail}`
+);

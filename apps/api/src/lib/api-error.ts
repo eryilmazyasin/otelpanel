@@ -40,6 +40,16 @@ const findDatabaseErrorCode = (error: unknown): string | undefined => {
   return undefined;
 };
 
+const findDatabaseErrorConstraint = (error: unknown): string | undefined => {
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
+    if ("constraint_name" in current && typeof current.constraint_name === "string") return current.constraint_name;
+    if ("constraint" in current && typeof current.constraint === "string") return current.constraint;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+};
+
 export const errorHandler = (error: Error, request: FastifyRequest, reply: FastifyReply) => {
   if (isAppError(error)) {
     return reply.status(error.statusCode).send({
@@ -68,6 +78,17 @@ export const errorHandler = (error: Error, request: FastifyRequest, reply: Fasti
   }
 
   if (databaseCode === "23505") {
+    const constraint = findDatabaseErrorConstraint(error);
+    if (constraint === "customers_tenant_email_uidx") {
+      return reply.status(409).send({
+        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu e-posta adresiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.", requestId: request.id },
+      });
+    }
+    if (constraint === "customers_tenant_identity_uidx") {
+      return reply.status(409).send({
+        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu kimlik bilgisiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçerek devam edin.", requestId: request.id },
+      });
+    }
     return reply.status(409).send({
       error: { code: "CONFLICT", message: "Aynı değere sahip bir kayıt zaten mevcut.", requestId: request.id },
     });

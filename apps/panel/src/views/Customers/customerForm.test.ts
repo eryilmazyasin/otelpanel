@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCustomerFormSchema, customerFormSchema } from "./customerForm.js";
+import { createCustomerFormSchema, customerFormSchema, requiresIdentityReplacement } from "./customerForm.js";
 
 const validForm = {
   firstName: "Ayşe",
@@ -38,5 +38,11 @@ describe("customer form validation", () => {
         message: "Telefon, e-posta veya kimlik bilgilerinden en az birini girin.",
       }));
     }
+  });
+
+  it("requires a replacement number when a stored document type changes", () => {
+    expect(requiresIdentityReplacement(true, "national_id", "passport", "")).toBe(true);
+    expect(requiresIdentityReplacement(true, "national_id", "passport", "P123456")).toBe(false);
+    expect(requiresIdentityReplacement(true, "national_id", "national_id", "")).toBe(false);
   });
 });

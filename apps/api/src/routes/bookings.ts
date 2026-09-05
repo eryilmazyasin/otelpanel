@@ -32,7 +32,8 @@ import {
 } from "@otelpanel/db";
 
 import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights } from "../domain/booking-state.js";
-import { getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
+import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
+import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { createRequestHash, requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
@@ -43,7 +44,7 @@ const activeStatuses: BookingStatus[] = ["confirmed", "checked_in"];
 
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
-  roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint }>,
+  roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint; baseNightlyRateMinor: bigint; rateSource: string }>,
   guestRows: Array<{
     id: string;
     bookingId: string;
@@ -99,6 +100,8 @@ const buildBookingViews = (
     checkIn: room.checkIn,
     checkOut: room.checkOut,
     nightlyRateMinor: room.nightlyRateMinor.toString(),
+    baseNightlyRateMinor: room.baseNightlyRateMinor.toString(),
+    rateSource: normalizeRateSource(room.rateSource),
   })),
   folioId: folioRows.find((folio) => folio.bookingId === booking.id)?.folioId ?? null,
 }));
@@ -139,6 +142,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         checkIn: bookingRooms.checkIn,
         checkOut: bookingRooms.checkOut,
         nightlyRateMinor: bookingRooms.nightlyRateMinor,
+        baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
+        rateSource: bookingRooms.rateSource,
       }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(inArray(bookingRooms.bookingId, ids));
       const guestRows = await tx.select({
         id: bookingGuests.id,
@@ -243,6 +248,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         id: rooms.id,
         capacityAdults: roomTypes.capacityAdults,
         capacityChildren: roomTypes.capacityChildren,
+        defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
       }).from(rooms).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(and(
         eq(rooms.propertyId, input.propertyId),
         inArray(rooms.id, requestedRoomIds),
@@ -272,6 +278,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }).returning();
       if (!booking) throw new AppError(500, "INTERNAL_ERROR", "Rezervasyon oluşturulamadı.");
 
+      const requestedNormalizedEmail = normalizeCustomerEmail(input.primaryGuest.email);
       const requestedIdentityHash = input.primaryGuest.identityNumber
         ? hashSensitiveValue(input.primaryGuest.identityNumber, app.config.PII_ENCRYPTION_KEY)
         : null;
@@ -308,17 +315,23 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!customer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Seçilen müşteri bu tesiste bulunamadı.");
         if (customer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteriyle rezervasyon oluşturulamaz.");
       } else {
+        if (requestedNormalizedEmail) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, requestedNormalizedEmail)}, 0))`);
+          const [duplicateEmail] = await tx.select({ id: customers.id }).from(customers).where(and(
+            eq(customers.tenantId, request.auth.tenantId),
+            eq(customers.normalizedEmail, requestedNormalizedEmail),
+          )).limit(1);
+          if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı müşteri zaten var. Kayıtlı müşterilerden seçim yaparak devam edin.");
+        }
         if (requestedIdentityHash) {
           const identityType = input.primaryGuest.identityType ?? "national_id";
           // The transaction-level lock prevents concurrent requests from creating the same identity twice.
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, requestedIdentityHash)}, 0))`);
-          const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
-            .innerJoin(customers, eq(customers.id, customerProperties.customerId))
-            .where(and(
-              eq(customerProperties.propertyId, input.propertyId),
-              eq(customers.identityType, identityType),
-              eq(customers.identityHash, requestedIdentityHash),
-            )).limit(1);
+          const [duplicate] = await tx.select({ id: customers.id }).from(customers).where(and(
+            eq(customers.tenantId, request.auth.tenantId),
+            eq(customers.identityType, identityType),
+            eq(customers.identityHash, requestedIdentityHash),
+          )).limit(1);
           if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı müşteri zaten var. Mevcut müşteriyi seçerek devam edin.");
         }
         [customer] = await tx.insert(customers).values({
@@ -327,7 +340,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           lastName: input.primaryGuest.lastName,
           email: input.primaryGuest.email,
           phone: input.primaryGuest.phone,
-          normalizedEmail: normalizeCustomerEmail(input.primaryGuest.email),
+          normalizedEmail: requestedNormalizedEmail,
           normalizedPhone: normalizeCustomerPhone(input.primaryGuest.phone),
           searchName: normalizeCustomerName(input.primaryGuest.firstName, input.primaryGuest.lastName),
           nationalityCode: input.primaryGuest.nationalityCode,
@@ -339,16 +352,24 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: customer.id });
       }
 
-      const insertedRooms = await tx.insert(bookingRooms).values(input.rooms.map((room) => ({
-        tenantId: request.auth.tenantId,
-        propertyId: input.propertyId,
-        bookingId: booking.id,
-        roomId: room.roomId,
-        checkIn: room.checkIn,
-        checkOut: room.checkOut,
-        nightlyRateMinor: room.nightlyRateMinor,
-        occupancyStatus: "confirmed" as const,
-      }))).returning();
+      const roomDefaults = new Map(ownedRooms.map((room) => [room.id, room.defaultNightlyRateMinor]));
+      const insertedRooms = await tx.insert(bookingRooms).values(input.rooms.map((room) => {
+        const pricing = resolveBookingRoomPricing({
+          nightlyRateMinor: room.nightlyRateMinor,
+          currentDefaultRateMinor: roomDefaults.get(room.roomId) ?? 0n,
+        });
+        return {
+          tenantId: request.auth.tenantId,
+          propertyId: input.propertyId,
+          bookingId: booking.id,
+          roomId: room.roomId,
+          checkIn: room.checkIn,
+          checkOut: room.checkOut,
+          nightlyRateMinor: room.nightlyRateMinor,
+          ...pricing,
+          occupancyStatus: "confirmed" as const,
+        };
+      })).returning();
 
       await tx.insert(bookingGuests).values({
         tenantId: request.auth.tenantId,
@@ -370,6 +391,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
 
       const linkedCustomerIds = new Set([customer.id]);
       for (const guest of input.additionalGuests) {
+        const guestNormalizedEmail = normalizeCustomerEmail(guest.email);
         const guestIdentityHash = guest.identityNumber
           ? hashSensitiveValue(guest.identityNumber, app.config.PII_ENCRYPTION_KEY)
           : null;
@@ -389,17 +411,23 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           if (!guestCustomer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Eklenen konaklayan bu tesiste bulunamadı.");
           if (guestCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş bir müşteri konaklayan olarak eklenemez.");
         } else {
+          if (guestNormalizedEmail) {
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, guestNormalizedEmail)}, 0))`);
+            const [duplicateEmail] = await tx.select({ id: customers.id }).from(customers).where(and(
+              eq(customers.tenantId, request.auth.tenantId),
+              eq(customers.normalizedEmail, guestNormalizedEmail),
+            )).limit(1);
+            if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın e-posta adresi kayıtlı bir müşteriye ait. Kayıtlı müşterilerden seçim yaparak devam edin.");
+          }
           if (guestIdentityHash) {
             const identityType = guest.identityType ?? "national_id";
             // Identity locks also cover additional guests created in the same reservation.
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerIdentityLockKey(request.auth.tenantId, identityType, guestIdentityHash)}, 0))`);
-            const [duplicate] = await tx.select({ id: customers.id }).from(customerProperties)
-              .innerJoin(customers, eq(customers.id, customerProperties.customerId))
-              .where(and(
-                eq(customerProperties.propertyId, input.propertyId),
-                eq(customers.identityType, identityType),
-                eq(customers.identityHash, guestIdentityHash),
-              )).limit(1);
+            const [duplicate] = await tx.select({ id: customers.id }).from(customers).where(and(
+              eq(customers.tenantId, request.auth.tenantId),
+              eq(customers.identityType, identityType),
+              eq(customers.identityHash, guestIdentityHash),
+            )).limit(1);
             if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın kimlik bilgisi kayıtlı bir müşteriye ait. Kayıtlı müşteriyi seçerek devam edin.");
           }
           [guestCustomer] = await tx.insert(customers).values({
@@ -408,7 +436,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             lastName: guest.lastName,
             email: guest.email,
             phone: guest.phone,
-            normalizedEmail: normalizeCustomerEmail(guest.email),
+            normalizedEmail: guestNormalizedEmail,
             normalizedPhone: normalizeCustomerPhone(guest.phone),
             searchName: normalizeCustomerName(guest.firstName, guest.lastName),
             nationalityCode: guest.nationalityCode,
@@ -483,7 +511,11 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         status: booking.status,
         version: booking.version,
         folioId: folio.id,
-        rooms: insertedRooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
+        rooms: insertedRooms.map((room) => ({
+          ...room,
+          nightlyRateMinor: room.nightlyRateMinor.toString(),
+          baseNightlyRateMinor: room.baseNightlyRateMinor.toString(),
+        })),
         primaryGuest: { id: customer.id, firstName: input.primaryGuest.firstName, lastName: input.primaryGuest.lastName },
       };
       await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: result }).where(eq(idempotencyKeys.id, idempotencyId));
@@ -517,9 +549,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           checkIn: bookingRooms.checkIn,
           checkOut: bookingRooms.checkOut,
           nightlyRateMinor: bookingRooms.nightlyRateMinor,
+          baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
+          rateSource: bookingRooms.rateSource,
         }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
         const requestedRoomIds = input.rooms.map((room) => room.roomId);
-        const ownedRooms = await tx.select({ id: rooms.id }).from(rooms).where(and(
+        const ownedRooms = await tx.select({
+          id: rooms.id,
+          defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
+        }).from(rooms).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(and(
           eq(rooms.propertyId, current.propertyId),
           inArray(rooms.id, requestedRoomIds),
           eq(rooms.isActive, true),
@@ -527,9 +564,30 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (new Set(ownedRooms.map((room) => room.id)).size !== new Set(requestedRoomIds).size) {
           throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
         }
+        const roomDefaults = new Map(ownedRooms.map((room) => [room.id, room.defaultNightlyRateMinor]));
+        const updatedRoomPricing = new Map(input.rooms.map((room) => {
+          const previous = previousRooms.find((item) => item.roomId === room.roomId);
+          return [room.roomId, resolveBookingRoomPricing({
+            nightlyRateMinor: room.nightlyRateMinor,
+            currentDefaultRateMinor: roomDefaults.get(room.roomId) ?? 0n,
+            ...(previous ? { previous } : {}),
+          })] as const;
+        }));
         roomChangeMetadata = {
-          previousRooms: previousRooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
-          updatedRooms: input.rooms.map((room) => ({ ...room, nightlyRateMinor: room.nightlyRateMinor.toString() })),
+          previousRooms: previousRooms.map((room) => ({
+            ...room,
+            nightlyRateMinor: room.nightlyRateMinor.toString(),
+            baseNightlyRateMinor: room.baseNightlyRateMinor.toString(),
+          })),
+          updatedRooms: input.rooms.map((room) => {
+            const pricing = updatedRoomPricing.get(room.roomId);
+            return {
+              ...room,
+              nightlyRateMinor: room.nightlyRateMinor.toString(),
+              baseNightlyRateMinor: pricing?.baseNightlyRateMinor.toString(),
+              rateSource: pricing?.rateSource,
+            };
+          }),
         };
         const [folio] = await tx.select().from(folios).where(eq(folios.bookingId, bookingId)).limit(1);
         if (!folio || folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı veya bulunamayan folyonun konaklama bilgileri değiştirilemez.");
@@ -552,11 +610,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         const previousRoomIds = new Set(previousRooms.map((room) => room.roomId));
         const removedRoomIds = previousRooms.filter((room) => !requestedRoomIds.includes(room.roomId)).map((room) => room.roomId);
         for (const room of input.rooms) {
+          const pricing = updatedRoomPricing.get(room.roomId);
+          if (!pricing) throw new AppError(500, "INTERNAL_ERROR", "Oda fiyat bilgisi hazırlanamadı.");
           if (previousRoomIds.has(room.roomId)) {
             await tx.update(bookingRooms).set({
               checkIn: room.checkIn,
               checkOut: room.checkOut,
               nightlyRateMinor: room.nightlyRateMinor,
+              ...pricing,
               updatedAt: new Date(),
             }).where(and(eq(bookingRooms.bookingId, bookingId), eq(bookingRooms.roomId, room.roomId)));
           } else {
@@ -568,6 +629,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
               checkIn: room.checkIn,
               checkOut: room.checkOut,
               nightlyRateMinor: room.nightlyRateMinor,
+              ...pricing,
               occupancyStatus: current.status,
             });
           }

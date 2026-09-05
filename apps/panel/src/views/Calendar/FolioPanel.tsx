@@ -3,6 +3,8 @@ import { Banknote, CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/Button.js";
+import { MoneyInput } from "../../components/ui/MoneyInput.js";
+import type { MoneyInputValue } from "../../components/ui/MoneyInput.types.js";
 import { apiRequest } from "../../lib/api.js";
 import type { Folio, FolioPanelProps } from "../../types.js";
 
@@ -10,7 +12,7 @@ const formatMoney = (amount: string, currency: string) => new Intl.NumberFormat(
 
 export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
   const queryClient = useQueryClient();
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<MoneyInputValue>("");
   const [description, setDescription] = useState("");
   const folioQuery = useQuery({ queryKey: ["folio", folioId], queryFn: () => apiRequest<Folio>(`/folios/${folioId}`) });
   const mutation = useMutation({
@@ -49,7 +51,7 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
       </div>
       {!folio.isClosed && bookingStatus !== "cancelled" && (
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
-          <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="Tutar (₺)" className="focus-ring h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm" />
+          <MoneyInput value={amount} onValueChange={setAmount} currency={folio.currency} aria-label="Tutar" placeholder="0,00" />
           <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Açıklama" className="focus-ring h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm" />
           <Button variant="secondary" disabled={!amount || !description || mutation.isPending} onClick={() => mutation.mutate("charges")}><Plus size={15} /> Ekstra ekle</Button>
           <Button disabled={!amount || mutation.isPending} onClick={() => mutation.mutate("payments")}><CreditCard size={15} /> Tahsilat al</Button>

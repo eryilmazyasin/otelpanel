@@ -29,6 +29,20 @@
       "when": 1788608678589,
       "tag": "0003_clean_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788647065792,
+      "tag": "0004_bumpy_skaar",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1788649358002,
+      "tag": "0005_petite_vulcan",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { dateSchema, uuidSchema } from "./common.js";
+import { dateSchema, minorAmountSchema, uuidSchema } from "./common.js";
 
 export const housekeepingStatusSchema = z.enum(["clean", "dirty", "in_progress", "inspected", "out_of_service"]);
 
@@ -13,6 +13,7 @@ export const createRoomTypeSchema = z.object({
   name: z.string().trim().min(1).max(120),
   capacityAdults: z.number().int().positive().max(20).default(2),
   capacityChildren: z.number().int().nonnegative().max(20).default(0),
+  defaultNightlyRateMinor: minorAmountSchema.default(0n),
 });
 export const updateRoomTypeSchema = createRoomTypeSchema.omit({ propertyId: true }).partial().refine(
   (value) => Object.keys(value).length > 0,

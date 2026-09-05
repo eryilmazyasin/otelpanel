@@ -10,6 +10,7 @@ export type Room = {
   roomTypeName: string;
   capacityAdults: number;
   capacityChildren: number;
+  defaultNightlyRateMinor: string;
   isActive: boolean;
   housekeepingStatus: HousekeepingStatus | null;
   housekeepingNote: string | null;
@@ -22,6 +23,8 @@ export type BookingRoom = {
   checkIn: string;
   checkOut: string;
   nightlyRateMinor: string;
+  baseNightlyRateMinor: string;
+  rateSource: "room_type_default" | "manual_override" | "legacy";
 };
 
 export type BookingGuest = {

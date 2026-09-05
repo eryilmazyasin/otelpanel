@@ -8,6 +8,7 @@ export type RoomType = {
   name: string;
   capacityAdults: number;
   capacityChildren: number;
+  defaultNightlyRateMinor: string;
 };
 
 export type RoomTypeFormValues = z.infer<typeof roomTypeFormSchema>;

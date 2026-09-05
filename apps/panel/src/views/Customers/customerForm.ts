@@ -13,3 +13,10 @@ export const createCustomerFormSchema = customerFormSchema.refine(
   (value) => Boolean(value.phone || value.email || value.identityNumber),
   { message: "Telefon, e-posta veya kimlik bilgilerinden en az birini girin.", path: ["phone"] },
 );
+
+export const requiresIdentityReplacement = (
+  hasStoredIdentity: boolean,
+  originalIdentityType: string,
+  selectedIdentityType: string,
+  replacementIdentityNumber: string,
+) => hasStoredIdentity && originalIdentityType !== selectedIdentityType && !replacementIdentityNumber.trim();
