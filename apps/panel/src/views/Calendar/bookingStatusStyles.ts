@@ -2,19 +2,19 @@ import type { BookingStatus } from "@otelpanel/contracts";
 
 export const bookingStatusStyles = {
   confirmed: {
-    tape: "border-indigo-300 bg-indigo-100 text-indigo-900",
+    tape: "border-indigo-300 bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-950",
     dot: "bg-indigo-400",
     roomBadge: "bg-indigo-100 text-indigo-700",
     roomCard: "border-l-indigo-500 bg-indigo-50/30",
   },
   checked_in: {
-    tape: "border-cyan-400 bg-cyan-100 text-cyan-950",
+    tape: "border-cyan-300 bg-gradient-to-br from-cyan-50 to-cyan-100 text-cyan-950",
     dot: "bg-cyan-500",
     roomBadge: "border border-cyan-200 bg-cyan-100 text-cyan-800",
     roomCard: "border-l-cyan-500 bg-cyan-50/50",
   },
   checked_out: {
-    tape: "border-slate-300 bg-slate-100 text-slate-600",
+    tape: "border-slate-300 bg-gradient-to-br from-white to-slate-100 text-slate-600",
     dot: "bg-slate-400",
     roomBadge: "bg-slate-100 text-slate-600",
     roomCard: "border-l-slate-400 bg-slate-50/30",

@@ -176,15 +176,15 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const selectedRooms = rooms.filter((room) => selectedRoomIds.includes(room.id));
   const additionalGuests = form.watch("additionalGuests");
   const primaryRoomId = form.watch("primaryRoomId");
-  const nextAvailableGuestSlot = selectedRooms.flatMap((room) => {
+  const roomOccupancies = selectedRooms.map((room) => {
     const adultCount = (primaryRoomId === room.id ? 1 : 0)
       + additionalGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "adult").length;
     const childCount = additionalGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "child").length;
-    return [
-      ...(adultCount < room.capacityAdults ? [{ roomId: room.id, occupancyType: "adult" as const }] : []),
-      ...(childCount < room.capacityChildren ? [{ roomId: room.id, occupancyType: "child" as const }] : []),
-    ];
-  })[0];
+    return { room, adultCount, childCount };
+  });
+  const allSelectedRoomsFull = roomOccupancies.every(({ room, adultCount, childCount }) => (
+    adultCount >= room.capacityAdults && childCount >= room.capacityChildren
+  ));
 
   useEffect(() => {
     if (booking) return;
@@ -322,11 +322,38 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         </fieldset>}
 
         <fieldset>
-          <div className="mb-3 flex items-start justify-between gap-4">
+          <div className="mb-3">
             <div><legend className="text-sm font-semibold text-slate-900">Diğer konaklayanlar</legend><p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Seçtiğiniz odalarda kalacak diğer yetişkin ve çocukları ayrı ayrı ekleyin.</p></div>
-            <Button type="button" size="sm" variant="secondary" disabled={!nextAvailableGuestSlot} onClick={() => nextAvailableGuestSlot && guestFields.append({ customerId: "", roomId: nextAvailableGuestSlot.roomId, occupancyType: nextAvailableGuestSlot.occupancyType, firstName: "", lastName: "", phone: "", email: "", identityType: "national_id", identityNumber: "" })}><UserPlus size={14} /> Konaklayan ekle</Button>
           </div>
           <div className="space-y-3">
+            {roomOccupancies.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
+              {roomOccupancies.map(({ room, adultCount, childCount }) => (
+                <div key={room.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><strong className="block text-xs font-semibold text-slate-800">Oda {room.name}</strong><span className="mt-0.5 block text-[11px] text-slate-400">{room.roomTypeName}</span></div>
+                    <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">{adultCount + childCount}/{room.capacityAdults + room.capacityChildren} kişi</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={adultCount >= room.capacityAdults}
+                      aria-label={`Oda ${room.name} için yetişkin ekle`}
+                      onClick={() => guestFields.append({ customerId: "", roomId: room.id, occupancyType: "adult", firstName: "", lastName: "", phone: "", email: "", identityType: "national_id", identityNumber: "" })}
+                    ><UserPlus size={13} /> Yetişkin <span className="text-[10px] opacity-60">{adultCount}/{room.capacityAdults}</span></Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={childCount >= room.capacityChildren}
+                      aria-label={`Oda ${room.name} için çocuk ekle`}
+                      onClick={() => guestFields.append({ customerId: "", roomId: room.id, occupancyType: "child", firstName: "", lastName: "", phone: "", email: "", identityType: "national_id", identityNumber: "" })}
+                    ><UserPlus size={13} /> Çocuk <span className="text-[10px] opacity-60">{childCount}/{room.capacityChildren}</span></Button>
+                  </div>
+                </div>
+              ))}
+            </div>}
             {guestFields.fields.map((guestField, index) => {
               const assignedRoom = rooms.find((room) => room.id === form.watch(`additionalGuests.${index}.roomId`));
               const otherAssignedGuests = additionalGuests.filter((_, guestIndex) => guestIndex !== index);
@@ -361,7 +388,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
             })}
             {selectedRooms.length === 0 && <p className="m-0 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">Konaklayan eklemek için önce konaklama odasını seçin.</p>}
             {selectedRooms.length > 0 && guestFields.fields.length === 0 && <p className="m-0 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">Tek kişi konaklayacaksa ekleme yapmanız gerekmez.</p>}
-            {!nextAvailableGuestSlot && selectedRooms.length > 0 && <p className="m-0 text-xs text-amber-700">Seçilen odaların yetişkin ve çocuk kapasitesi doldu.</p>}
+            {allSelectedRoomsFull && selectedRooms.length > 0 && <p className="m-0 text-xs font-medium text-amber-700">Seçilen odaların yetişkin ve çocuk kapasitesi doldu.</p>}
           </div>
         </fieldset>
         <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
