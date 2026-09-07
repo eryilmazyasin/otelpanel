@@ -66,6 +66,19 @@ export const properties = pgTable("properties", {
   ...timestamps,
 }, (table) => [unique("properties_tenant_id_id_unique").on(table.tenantId, table.id)]);
 
+export const propertyBusinessDayCutoffHistory = pgTable("property_business_day_cutoff_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  propertyId: uuid("property_id").notNull(),
+  businessDayCutoff: time("business_day_cutoff").notNull(),
+  effectiveFrom: date("effective_from").notNull(),
+  changedBy: uuid("changed_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+  index("property_business_day_cutoff_history_lookup_idx").on(table.propertyId, table.effectiveFrom, table.createdAt),
+]);
+
 export const propertyMemberships = pgTable("property_memberships", {
   tenantId: uuid("tenant_id").notNull(),
   propertyId: uuid("property_id").notNull(),

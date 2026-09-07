@@ -26,6 +26,19 @@ const getTimeZoneOffsetMilliseconds = (instant: Date, timeZone: string) => {
   return localTimeAsUtc - instant.getTime();
 };
 
+export const getCalendarDateInTimeZone = (instant: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+  const year = readDatePart(parts, "year");
+  const month = String(readDatePart(parts, "month")).padStart(2, "0");
+  const day = String(readDatePart(parts, "day")).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const getDateAtCutoff = (date: string, cutoff: string, timeZone: string) => {
   const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
   const [hour = 0, minute = 0, second = 0] = cutoff.split(":").map(Number);

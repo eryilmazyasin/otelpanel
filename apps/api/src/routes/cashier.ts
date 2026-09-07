@@ -1,8 +1,8 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import { dailyCashSummaryQuerySchema } from "@otelpanel/contracts";
-import { bookingGuests, bookings, folioEntries, folios, properties, users, withTenant } from "@otelpanel/db";
+import { bookingGuests, bookings, folioEntries, folios, properties, propertyBusinessDayCutoffHistory, users, withTenant } from "@otelpanel/db";
 
 import { getDailyCashTotals, normalizeCashierPaymentMethod } from "../domain/daily-cash-summary.js";
 import { AppError, sendData } from "../lib/api-error.js";
@@ -26,6 +26,15 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
         eq(properties.tenantId, request.auth.tenantId),
       )).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+
+      const [historicalCutoff] = await tx.select({ businessDayCutoff: propertyBusinessDayCutoffHistory.businessDayCutoff })
+        .from(propertyBusinessDayCutoffHistory)
+        .where(and(
+          eq(propertyBusinessDayCutoffHistory.propertyId, query.propertyId),
+          lte(propertyBusinessDayCutoffHistory.effectiveFrom, query.date),
+        ))
+        .orderBy(desc(propertyBusinessDayCutoffHistory.effectiveFrom), desc(propertyBusinessDayCutoffHistory.createdAt))
+        .limit(1);
 
       const movements = await tx.select({
         id: folioEntries.id,
@@ -61,7 +70,7 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
 
       return {
         businessDate: query.date,
-        businessDayCutoff: movements[0]?.businessDayCutoff ?? property.businessDayCutoff,
+        businessDayCutoff: historicalCutoff?.businessDayCutoff ?? movements[0]?.businessDayCutoff ?? property.businessDayCutoff,
         timezone: property.timezone,
         currency: property.currency,
         totalPaymentsMinor: totals.totalPaymentsMinor.toString(),

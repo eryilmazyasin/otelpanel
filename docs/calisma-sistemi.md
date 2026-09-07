@@ -375,6 +375,7 @@ Mevcut davranış:
 - Saat `00:00`–`23:59` aralığında saat ve dakika olarak seçilir.
 - Değişiklik uygulama içi onaydan sonra kaydedilir ve sonraki operasyonların işletme günü hesabına hemen uygulanır.
 - Ayar güncellendiğinde oturumdaki tesis bilgisi ve Kasa verileri yenilenir; kullanıcı yeniden giriş yapmak zorunda kalmaz.
+- Her kapanış saati değişikliği tesisin yerel takvim tarihiyle değiştirilemez bir ayar geçmişine eklenir.
 - Daha önce kaydedilmiş tahsilat ve ödeme iadelerinin sabit işletme tarihleri değişmez.
 - Önceki ve yeni kapanış saati, işlemi yapan kullanıcıyla ilişkilendirilen audit kaydında saklanır.
 
@@ -387,7 +388,8 @@ Manuel test:
 5. Kasa sayfasını açıp güncel işletme günü aralığının ve `Devam ediyor` durumunun yeni saate göre hesaplandığını doğrulayın.
 6. Yeni bir tahsilat ekleyip yeni kapanış saatine göre doğru işletme gününde listelendiğini kontrol edin.
 7. Değişiklikten önceki bir tahsilat veya iadenin geçmiş Kasa raporundaki işletme gününün değişmediğini doğrulayın.
-8. Yönetici, resepsiyon veya kat hizmetleri rolüyle Tesisler sayfasına ve doğrudan ayar adresine erişmeyi deneyin.
+8. Değişiklikten önceki, hiç kasa hareketi bulunmayan bir işletme gününü açıp başlıktaki saat aralığının o tarihte geçerli olan eski ayarı gösterdiğini kontrol edin.
+9. Yönetici, resepsiyon veya kat hizmetleri rolüyle Tesisler sayfasına ve doğrudan ayar adresine erişmeyi deneyin.
 
 Beklenen sonuç: Yalnızca işletme sahibi geçerli bir kapanış saatini onaylayarak değiştirebilir; yeni saat sonraki operasyonlara ve güncel Kasa görünümüne yansır, geçmiş para hareketlerinin işletme günü korunur ve yetkisiz roller ayarı değiştiremez.
 
@@ -403,6 +405,7 @@ Mevcut davranış:
 - Toplam tahsilat yalnızca folyo `payment` hareketlerinden; toplam iade yalnızca folyo `refund` hareketlerinden hesaplanır.
 - Tahsilat ve ödeme iadesinin ait olduğu işletme tarihi ile işlem anında kullanılan tesis kapanış saati finansal hareket üzerinde sabitlenir.
 - Geçmiş kasa raporları hareketlerin sabitlenen işletme tarihini kullanır; tesis kapanış saatinde daha sonra yapılacak bir değişiklik mevcut para hareketlerini başka bir işletme gününe taşımaz.
+- Seçilen geçmiş günün saat aralığı o tarihte geçerli olan tesis ayar geçmişinden gösterilir; gün içinde kasa hareketi bulunmaması güncel kapanış saatinin geçmiş güne yazılmasına neden olmaz.
 - Manuel ekstra ücret iptalinde misafire para çıkışı olmadığı için oluşan `reversal` hareketi ödeme iadesi toplamına eklenmez.
 - Net tahsilat, toplam tahsilattan toplam iadenin düşülmesiyle hesaplanır.
 - Oda ücreti, ekstra ücret, indirim ve ekstra ücret iptali kasa hareketi sayılmaz.
