@@ -125,6 +125,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
     const data = await withTenant(app.db, request.auth, async (tx) => {
       const bookingRows = await tx.select({
         id: bookings.id,
+        version: bookings.version,
         confirmationCode: bookings.confirmationCode,
         status: bookings.status,
       }).from(bookings).where(and(
@@ -143,29 +144,40 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         roomName: rooms.name,
         checkIn: bookingRooms.checkIn,
         checkOut: bookingRooms.checkOut,
-      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(inArray(bookingRooms.bookingId, bookingIds));
-      const primaryGuests = await tx.select({
+        housekeepingStatus: roomHousekeeping.status,
+      }).from(bookingRooms)
+        .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
+        .where(inArray(bookingRooms.bookingId, bookingIds));
+      const guestRows = await tx.select({
         bookingId: bookingGuests.bookingId,
+        isPrimary: bookingGuests.isPrimary,
         firstName: bookingGuests.firstName,
         lastName: bookingGuests.lastName,
-      }).from(bookingGuests).where(and(
-        inArray(bookingGuests.bookingId, bookingIds),
-        eq(bookingGuests.isPrimary, true),
-      ));
+        identityCiphertext: bookingGuests.identityCiphertext,
+      }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds));
 
       const operations: BookingOperation[] = [];
       for (const booking of bookingRows) {
         const bookingRoomRows = roomRows.filter((room) => room.bookingId === booking.id);
         const operation = getBookingOperation(booking.status, bookingRoomRows, businessDate);
         if (!operation || (booking.status !== "confirmed" && booking.status !== "checked_in")) continue;
-        const primaryGuest = primaryGuests.find((guest) => guest.bookingId === booking.id);
+        const bookingGuestRows = guestRows.filter((guest) => guest.bookingId === booking.id);
+        const primaryGuest = bookingGuestRows.find((guest) => guest.isPrimary);
+        // Oda hazırlığı bilgilendiricidir; mevcut check-in engeli yalnızca tarih ve kimlik kurallarından gelir.
+        const unreadyRoomNames = bookingRoomRows
+          .filter((room) => room.housekeepingStatus !== "clean" && room.housekeepingStatus !== "inspected")
+          .map((room) => room.roomName);
         operations.push({
           bookingId: booking.id,
+          version: booking.version,
           confirmationCode: booking.confirmationCode,
           status: booking.status,
           ...operation,
           primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
           roomNames: bookingRoomRows.map((room) => room.roomName),
+          missingIdentityGuestCount: bookingGuestRows.filter((guest) => !guest.identityCiphertext).length,
+          unreadyRoomNames,
         });
       }
       return operations;

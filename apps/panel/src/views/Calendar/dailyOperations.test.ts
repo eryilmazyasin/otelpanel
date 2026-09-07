@@ -6,12 +6,15 @@ import { getDailyOperationsOverview } from "./dailyOperationsOverview.js";
 
 const operation = (bookingId: string, kind: BookingOperation["kind"], scheduledDate: string): BookingOperation => ({
   bookingId,
+  version: 1,
   confirmationCode: `OP-${bookingId}`,
   status: kind.startsWith("arrival") ? "confirmed" : "checked_in",
   kind,
   scheduledDate,
   primaryGuestName: "Test Misafir",
   roomNames: ["101"],
+  missingIdentityGuestCount: 0,
+  unreadyRoomNames: [],
 });
 
 describe("daily operations overview", () => {

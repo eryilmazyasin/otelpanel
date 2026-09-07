@@ -99,24 +99,37 @@ Mevcut davranış:
 - Çıkış tarihi bugün olan konaklayan rezervasyon “Bugün çıkış”, geçmiş olan konaklayan rezervasyon “Gecikmiş çıkış” olarak gösterilir.
 - Çok odalı rezervasyonda işlem rezervasyonun tamamına uygulandığı için operasyon tarihi odalar arasındaki en geç giriş veya çıkış tarihine göre belirlenir.
 - Gelecek tarihli ve son duruma ulaşmış rezervasyonlar günlük operasyon listesine girmez.
-- Takvim üzerindeki özet dört işlem türünün toplam rezervasyon sayısını gösterir ve sayfanın sınırsız büyümemesi için yalnızca öncelikli ilk üç rezervasyonu listeler.
-- Önizlemede gecikmiş çıkışlar, gecikmiş girişler ve bugünkü işlemler sırasıyla önceliklendirilir; kalan işlem sayısı ayrıca gösterilir.
+- Takvim üzerindeki kompakt özet dört işlem türünün toplam rezervasyon sayısını gösterir; tekil rezervasyon kartları yalnızca Operasyon sayfasında listelenir.
 - Takvim özetindeki “Tümünü gör” bağlantısı ayrı Operasyon sayfasını açar.
 - Operasyon sayfasında kayıtlar tümü, gecikmiş, geliş ve çıkış olarak filtrelenebilir; misafir adı, oda veya rezervasyon koduyla aranabilir.
 - Operasyon kaydı seçildiğinde ilgili rezervasyon detayı açılır.
+- Geliş kayıtlarında tüm konaklayanların kimlik bilgisi kayıtlı ve bütün odalar `clean` veya `inspected` durumundaysa “Check-in için hazır” göstergesi görünür.
+- Eksik kimlik sayısı check-in'i engelleyen hazırlık problemi olarak, `clean` veya `inspected` dışındaki odalar ise operasyonel hazırlık uyarısı olarak gösterilir.
+- Oda hazırlık uyarısı bu aşamada tek başına check-in işlemini engellemez.
+- Geliş kartından hızlı check-in yapılabilir; kimliği eksik konaklayan varsa bu buton kullanılamaz.
+- Geliş kartındaki “Gelmedi” işlemi, rezervasyona bağlı tüm odaları belirten geri alınamaz işlem onayı alındıktan sonra uygulanır.
+- Çıkış kartından hızlı check-out yapılabilir.
+- Hızlı işlemler kartın taşıdığı güncel rezervasyon sürümüyle gönderilir; arada değişmiş bir rezervasyon eski veriyle güncellenmez.
+- Hızlı işlem tamamlandığında rezervasyon operasyon listesinden çıkar ve takvim ile oda verileri yenilenir.
 
 Manuel test:
 
 1. Bugün ve geçmiş giriş tarihli iki onaylı rezervasyon oluşturun.
 2. Bugün ve geçmiş çıkış tarihli iki check-in yapılmış rezervasyon hazırlayın.
-3. Takvim ekranındaki “Günlük operasyon” alanını kontrol edin.
-4. Kayıtlarda misafir adını, oda adlarını, rezervasyon kodunu ve planlanan tarihi kontrol edin.
-5. Rezervasyonlardan birini check-in, check-out, iptal veya “Gelmedi” işlemiyle sonlandırıp listeyi yeniden kontrol edin.
-6. Üçten fazla bekleyen işlem oluşturarak özetin yalnızca üç kayıt gösterdiğini, toplam sayaçların ve kalan işlem sayısının bütün kayıtları kapsadığını kontrol edin.
-7. “Tümünü gör” ile Operasyon sayfasını açıp filtreleri ve aramayı deneyin.
-8. Bir operasyon kaydını seçerek doğru rezervasyon detayının açıldığını kontrol edin.
+3. Takvim ekranındaki “Günlük operasyon” sayaçlarını kontrol edin.
+4. “Tümünü gör” ile Operasyon sayfasını açıp kayıtlardaki misafir adını, oda adlarını, rezervasyon kodunu ve planlanan tarihi kontrol edin.
+5. Operasyon sayfasındaki filtreleri ve aramayı deneyin.
+6. Bir operasyon kaydını seçerek doğru rezervasyon detayının açıldığını kontrol edin.
+7. Rezervasyonlardan birini check-in, check-out, iptal veya “Gelmedi” işlemiyle sonlandırıp listeyi yeniden kontrol edin.
+8. Üçten fazla bekleyen işlem oluşturarak takvim özetinin büyümeden toplam sayaçları doğru gösterdiğini kontrol edin.
+9. Kimlikleri tamamlanmış ve odaları temiz/kontrol edilmiş bir geliş kaydında “Check-in için hazır” göstergesini kontrol edin.
+10. Bir misafirin kimliğini kaldırıp bir odayı kirli duruma getirerek eksik kimlik sayısının ve hazır olmayan oda adının gösterildiğini kontrol edin.
+11. Kimliği eksik geliş kaydında hızlı check-in butonunun kullanılamadığını kontrol edin.
+12. Kimlikleri tamamlanmış geliş kaydında hızlı check-in yapıp kaydın operasyon listesinden çıktığını kontrol edin.
+13. Geliş kartında “Gelmedi” seçeneğini açın; önce vazgeçerek kaydın değişmediğini, ardından onaylayarak rezervasyonun ve bağlı odaların listeden çıktığını kontrol edin.
+14. Çıkış kartından hızlı check-out yapıp kaydın operasyon listesinden çıktığını kontrol edin.
 
-Beklenen sonuç: Aktif işlemler doğru sayaç ve uyarı türünde gösterilir; önizleme üç kayıtla sınırlı kalır; tüm kayıtlar Operasyon sayfasında bulunabilir ve tamamlanan işlem listeden çıkar.
+Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar.
 
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 

@@ -1,7 +1,5 @@
-import type { Booking } from "../../types.js";
-
 export type NoShowDialogProps = {
-  booking: Booking;
+  roomNames: string[];
   open: boolean;
   isPending: boolean;
   errorMessage?: string | undefined;

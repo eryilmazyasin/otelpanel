@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck2, ChevronRight } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarCheck2, CheckCircle2, ChevronRight, IdCard, LogIn, LogOut, Sparkles, UserX } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import type { BookingOperation } from "@otelpanel/contracts";
@@ -11,9 +11,11 @@ import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Booking, Room } from "../../types.js";
+import { NoShowDialog } from "../Calendar/NoShowDialog.js";
 import { ReservationDrawer } from "../Calendar/ReservationDrawer.js";
 import { bookingOperationKindInfo, formatBookingOperationDate } from "../Calendar/bookingOperationPresentation.js";
-import type { OperationsFilter } from "./Operations.types.js";
+import type { OperationQuickActionInput, OperationsFilter } from "./Operations.types.js";
+import { getArrivalReadiness } from "./operationReadiness.js";
 import { getOperationsList } from "./operationsList.js";
 
 const filterLabels: Record<OperationsFilter, string> = {
@@ -25,9 +27,11 @@ const filterLabels: Record<OperationsFilter, string> = {
 
 export function OperationsPage() {
   const propertyId = useAuthStore((state) => state.session?.property.id) ?? "";
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<OperationsFilter>("all");
   const [search, setSearch] = useState("");
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [noShowOperation, setNoShowOperation] = useState<BookingOperation | null>(null);
   const deferredSearch = useDeferredValue(search);
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],
@@ -45,6 +49,21 @@ export function OperationsPage() {
     queryFn: () => apiRequest<Booking>(`/bookings/${selectedBookingId}`),
     enabled: Boolean(selectedBookingId),
     staleTime: 0,
+  });
+  const actionMutation = useMutation({
+    mutationFn: (input: OperationQuickActionInput) => apiRequest(`/bookings/${input.bookingId}/${input.action}`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ version: input.version }),
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+      ]);
+      setNoShowOperation(null);
+    },
   });
   const result = getOperationsList(operationsQuery.data ?? [], filter, deferredSearch);
 
@@ -70,19 +89,49 @@ export function OperationsPage() {
       {operationsQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Operasyonlar yükleniyor…</div>}
       {operationsQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{operationsQuery.error.message}</div>}
       {bookingQuery.error && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => bookingQuery.refetch()}>Tekrar dene</Button></div>}
+      {actionMutation.error && !noShowOperation && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>İşlem tamamlanamadı: {actionMutation.error.message}</span><Button size="sm" variant="secondary" onClick={() => actionMutation.reset()}>Kapat</Button></div>}
 
       {!operationsQuery.isLoading && !operationsQuery.error && result.items.length > 0 && <div className="grid gap-3 lg:grid-cols-2">
         {result.items.map((operation) => {
           const info = bookingOperationKindInfo[operation.kind];
           const Icon = info.icon;
+          const readiness = getArrivalReadiness(operation);
           const isOpening = selectedBookingId === operation.bookingId && bookingQuery.isLoading;
-          return <button key={operation.bookingId} type="button" onClick={() => setSelectedBookingId(operation.bookingId)} disabled={isOpening} className="focus-ring group rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:shadow-md disabled:cursor-wait">
-            <span className="flex items-start justify-between gap-3">
-              <span className="min-w-0"><strong className="block truncate text-sm font-semibold text-slate-900">{operation.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 block truncate text-xs text-slate-500">Oda {operation.roomNames.join(", ")} · {operation.confirmationCode}</span></span>
+          const isActionPending = actionMutation.isPending && actionMutation.variables?.bookingId === operation.bookingId;
+          const isArrival = operation.kind === "arrival_today" || operation.kind === "arrival_overdue";
+          const checkInBlocked = operation.missingIdentityGuestCount > 0;
+          return <article key={operation.bookingId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0"><strong className="block truncate text-sm font-semibold text-slate-900">{operation.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 block truncate text-xs text-slate-500">Oda {operation.roomNames.join(", ")} · {operation.confirmationCode}</span></div>
               <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold", info.style)}><Icon size={12} />{info.label}</span>
-            </span>
-            <span className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs"><span className="text-slate-500">Planlanan tarih: {formatBookingOperationDate(operation.scheduledDate)}</span><span className="inline-flex items-center gap-1 font-medium text-teal-700">{isOpening ? "Açılıyor…" : "Rezervasyonu aç"}<ChevronRight size={14} /></span></span>
-          </button>;
+            </div>
+            {readiness && <div className="mt-3 flex flex-wrap gap-1.5">
+              {readiness.isReady && <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700"><CheckCircle2 size={13} /> Check-in için hazır</span>}
+              {readiness.missingIdentityGuestCount > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700"><IdCard size={13} /> {readiness.missingIdentityGuestCount} kimlik eksik</span>}
+              {readiness.unreadyRoomNames.length > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800"><Sparkles size={13} /> Oda {readiness.unreadyRoomNames.join(", ")} hazır değil</span>}
+            </div>}
+            <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-slate-500">Planlanan tarih: {formatBookingOperationDate(operation.scheduledDate)}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {isArrival ? <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={checkInBlocked || actionMutation.isPending}
+                    title={checkInBlocked ? "Check-in için tüm konaklayanların kimlik bilgileri tamamlanmalıdır." : undefined}
+                    onClick={() => { actionMutation.reset(); actionMutation.mutate({ bookingId: operation.bookingId, version: operation.version, action: "check-in" }); }}
+                  ><LogIn size={14} />{isActionPending && actionMutation.variables?.action === "check-in" ? "İşleniyor…" : "Check-in yap"}</Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={actionMutation.isPending} onClick={() => { actionMutation.reset(); setNoShowOperation(operation); }}><UserX size={14} />Gelmedi</Button>
+                </> : <Button
+                  type="button"
+                  size="sm"
+                  disabled={actionMutation.isPending}
+                  onClick={() => { actionMutation.reset(); actionMutation.mutate({ bookingId: operation.bookingId, version: operation.version, action: "check-out" }); }}
+                ><LogOut size={14} />{isActionPending ? "İşleniyor…" : "Check-out yap"}</Button>}
+                <Button type="button" size="sm" variant="ghost" disabled={isOpening || actionMutation.isPending} onClick={() => setSelectedBookingId(operation.bookingId)}>{isOpening ? "Açılıyor…" : "Detay"}<ChevronRight size={14} /></Button>
+              </div>
+            </div>
+          </article>;
         })}
       </div>}
 
@@ -94,6 +143,17 @@ export function OperationsPage() {
         rooms={roomsQuery.data ?? []}
         open={Boolean(selectedBookingId && bookingQuery.data)}
         onOpenChange={(nextOpen) => { if (!nextOpen) setSelectedBookingId(null); }}
+      />
+      <NoShowDialog
+        roomNames={noShowOperation?.roomNames ?? []}
+        open={Boolean(noShowOperation)}
+        isPending={actionMutation.isPending}
+        errorMessage={actionMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) { actionMutation.reset(); setNoShowOperation(null); } }}
+        onConfirm={() => {
+          if (!noShowOperation) return;
+          actionMutation.mutate({ bookingId: noShowOperation.bookingId, version: noShowOperation.version, action: "no-show" });
+        }}
       />
     </PageContainer>
   );

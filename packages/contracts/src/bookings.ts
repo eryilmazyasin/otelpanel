@@ -106,12 +106,15 @@ export const bookingOperationsQuerySchema = z.object({
 
 export const bookingOperationSchema = z.object({
   bookingId: uuidSchema,
+  version: z.number().int().positive(),
   confirmationCode: z.string(),
   status: z.enum(["confirmed", "checked_in"]),
   kind: z.enum(["arrival_today", "arrival_overdue", "departure_today", "departure_overdue"]),
   scheduledDate: dateSchema,
   primaryGuestName: z.string().nullable(),
   roomNames: z.array(z.string()),
+  missingIdentityGuestCount: z.number().int().nonnegative(),
+  unreadyRoomNames: z.array(z.string()),
 });
 
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;

@@ -11,6 +11,7 @@ import { useAuthStore } from "../../store/auth.js";
 import { useCalendarStore } from "../../store/calendar.js";
 import type { Booking, CalendarSelection, Room } from "../../types.js";
 import { CalendarHeader } from "./CalendarHeader.js";
+import { CalendarToolbar } from "./CalendarToolbar.js";
 import { DailyOperations } from "./DailyOperations.js";
 import { ReservationDrawer } from "./ReservationDrawer.js";
 import { RoomStatusBoard } from "./RoomStatusBoard.js";
@@ -62,21 +63,26 @@ export function CalendarPage() {
 
   return (
     <PageContainer className="pb-20 lg:pb-0">
-      <CalendarHeader from={from} view={view} onViewChange={setView} onPrevious={() => setFromIso(format(subDays(from, 14), "yyyy-MM-dd"))} onNext={() => setFromIso(format(addDays(from, 14), "yyyy-MM-dd"))} onToday={() => setFromIso(format(startOfDay(new Date()), "yyyy-MM-dd"))} onNew={openNew} />
+      <CalendarHeader onNew={openNew} />
       <DailyOperations operations={operationsQuery.data ?? []} isLoading={operationsQuery.isLoading} hasError={Boolean(operationsQuery.error)} />
-      {view === "tape" && <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-sm shadow-slate-200/30">
-        <span className="mr-1 font-medium text-slate-800">Rezervasyon durumu</span>
-        <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-indigo-50 ${bookingStatusStyles.confirmed.dot}`} />Onaylandı</span>
-        <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-cyan-50 ${bookingStatusStyles.checked_in.dot}`} />Konaklıyor</span>
-        <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-slate-50 ${bookingStatusStyles.checked_out.dot}`} />Çıkış yaptı</span>
-        <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-red-50 ${bookingStatusStyles.cancelled.dot}`} />İptal</span>
-        <span className="ml-auto hidden text-slate-400 lg:inline">Boş bir güne tıklayarak rezervasyon oluşturun</span>
-      </div>}
-      {(roomsQuery.isLoading || bookingsQuery.isLoading) && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Takvim yükleniyor…</div>}
-      {(roomsQuery.error || bookingsQuery.error) && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Takvim yüklenemedi. API bağlantısını kontrol edin.</div>}
-      {roomsQuery.data && bookingsQuery.data && (view === "tape"
-        ? <TapeChart dates={dates} businessDate={businessDate} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />
-        : <RoomStatusBoard today={today} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />)}
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-200/50">
+        <CalendarToolbar from={from} view={view} onViewChange={setView} onPrevious={() => setFromIso(format(subDays(from, 14), "yyyy-MM-dd"))} onNext={() => setFromIso(format(addDays(from, 14), "yyyy-MM-dd"))} onToday={() => setFromIso(format(startOfDay(new Date()), "yyyy-MM-dd"))} />
+        {view === "tape" && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-200 px-4 py-2.5 text-xs text-slate-600">
+          <span className="mr-1 font-medium text-slate-800">Rezervasyon durumu</span>
+          <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-indigo-50 ${bookingStatusStyles.confirmed.dot}`} />Onaylandı</span>
+          <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-cyan-50 ${bookingStatusStyles.checked_in.dot}`} />Konaklıyor</span>
+          <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-slate-50 ${bookingStatusStyles.checked_out.dot}`} />Çıkış yaptı</span>
+          <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-red-50 ${bookingStatusStyles.cancelled.dot}`} />İptal</span>
+          <span className="ml-auto hidden text-slate-400 lg:inline">Boş bir güne tıklayarak rezervasyon oluşturun</span>
+        </div>}
+        <div className="pt-3">
+          {(roomsQuery.isLoading || bookingsQuery.isLoading) && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Takvim yükleniyor…</div>}
+          {(roomsQuery.error || bookingsQuery.error) && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Takvim yüklenemedi. API bağlantısını kontrol edin.</div>}
+          {roomsQuery.data && bookingsQuery.data && (view === "tape"
+            ? <TapeChart dates={dates} businessDate={businessDate} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />
+            : <RoomStatusBoard today={today} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />)}
+        </div>
+      </section>
       <ReservationDrawer booking={selectedBooking} selection={selection} rooms={roomsQuery.data ?? []} open={drawerOpen} onOpenChange={setDrawerOpen} />
     </PageContainer>
   );

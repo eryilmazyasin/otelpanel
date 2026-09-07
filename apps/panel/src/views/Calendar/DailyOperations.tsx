@@ -5,7 +5,7 @@ import type { BookingOperation } from "@otelpanel/contracts";
 
 import { cn } from "../../lib/cn.js";
 import type { DailyOperationsProps } from "./DailyOperations.types.js";
-import { bookingOperationKindInfo, formatBookingOperationDate } from "./bookingOperationPresentation.js";
+import { bookingOperationKindInfo } from "./bookingOperationPresentation.js";
 import { getDailyOperationsOverview } from "./dailyOperationsOverview.js";
 
 export function DailyOperations({ operations, isLoading, hasError }: DailyOperationsProps) {
@@ -26,35 +26,13 @@ export function DailyOperations({ operations, isLoading, hasError }: DailyOperat
 
       {isLoading && <p className="mb-0 mt-4 text-sm text-slate-500">Operasyonlar yükleniyor…</p>}
       {hasError && <p className="mb-0 mt-4 text-sm text-red-600">Günlük operasyon bilgileri yüklenemedi.</p>}
-      {!isLoading && !hasError && operations.length === 0 && <p className="mb-0 mt-4 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">Bekleyen giriş veya çıkış işlemi yok.</p>}
-      {!isLoading && !hasError && operations.length > 0 && <>
-        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {(Object.keys(bookingOperationKindInfo) as BookingOperation["kind"][]).map((kind) => {
-            const info = bookingOperationKindInfo[kind];
-            const Icon = info.icon;
-            return <div key={kind} className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2", info.style)}><span className="inline-flex items-center gap-1.5 text-xs font-medium"><Icon size={13} />{info.label}</span><strong className="text-sm">{overview.counts[kind]}</strong></div>;
-          })}
-        </div>
-        <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {overview.priorityOperations.map((operation) => {
-          const info = bookingOperationKindInfo[operation.kind];
+      {!isLoading && !hasError && <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {(Object.keys(bookingOperationKindInfo) as BookingOperation["kind"][]).map((kind) => {
+          const info = bookingOperationKindInfo[kind];
           const Icon = info.icon;
-          return (
-            <article key={operation.bookingId} className="rounded-xl border border-slate-200 px-3 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="m-0 truncate text-sm font-semibold text-slate-900">{operation.primaryGuestName ?? "Misafir atanmamış"}</p>
-                  <p className="mb-0 mt-1 truncate text-xs text-slate-500">Oda {operation.roomNames.join(", ")} · {operation.confirmationCode}</p>
-                </div>
-                <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold", info.style)}><Icon size={12} />{info.label}</span>
-              </div>
-              <p className="mb-0 mt-2 text-[11px] text-slate-400">Planlanan tarih: {formatBookingOperationDate(operation.scheduledDate)}</p>
-            </article>
-          );
+          return <div key={kind} className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2", info.style)}><span className="inline-flex items-center gap-1.5 text-xs font-medium"><Icon size={13} />{info.label}</span><strong className="text-sm">{overview.counts[kind]}</strong></div>;
         })}
-        </div>
-        {overview.remainingCount > 0 && <p className="mb-0 mt-3 text-right text-xs font-medium text-slate-500">+{overview.remainingCount} bekleyen işlem daha</p>}
-      </>}
+      </div>}
     </section>
   );
 }

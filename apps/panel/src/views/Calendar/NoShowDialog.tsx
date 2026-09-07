@@ -4,9 +4,9 @@ import { CircleAlert, X } from "lucide-react";
 import { Button } from "../../components/ui/Button.js";
 import type { NoShowDialogProps } from "./NoShowDialog.types.js";
 
-export function NoShowDialog({ booking, open, isPending, errorMessage, onOpenChange, onConfirm }: NoShowDialogProps) {
-  const roomNames = booking.rooms.map((room) => room.roomName).join(", ");
-  const roomCount = booking.rooms.length;
+export function NoShowDialog({ roomNames, open, isPending, errorMessage, onOpenChange, onConfirm }: NoShowDialogProps) {
+  const roomNameList = roomNames.join(", ");
+  const roomCount = roomNames.length;
 
   return (
     <Dialog.Root open={open} onOpenChange={(nextOpen) => !isPending && onOpenChange(nextOpen)}>
@@ -27,8 +27,8 @@ export function NoShowDialog({ booking, open, isPending, errorMessage, onOpenCha
             <CircleAlert size={18} className="mt-0.5 shrink-0" />
             <p className="m-0 text-sm leading-5">
               {roomCount > 1
-                ? `Rezervasyona bağlı ${roomCount} odanın tamamı (${roomNames}) gelmedi olarak işaretlenecek ve müsaitliğe açılacaktır.`
-                : `${roomNames} numaralı oda gelmedi olarak işaretlenecek ve müsaitliğe açılacaktır.`}
+                ? `Rezervasyona bağlı ${roomCount} odanın tamamı (${roomNameList}) gelmedi olarak işaretlenecek ve müsaitliğe açılacaktır.`
+                : `${roomNameList} numaralı oda gelmedi olarak işaretlenecek ve müsaitliğe açılacaktır.`}
             </p>
           </div>
 

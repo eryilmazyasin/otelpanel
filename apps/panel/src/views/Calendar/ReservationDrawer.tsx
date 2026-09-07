@@ -295,7 +295,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         onConfirm={(input) => actionMutation.mutate({ action: "cancel", ...input })}
       />
       <NoShowDialog
-        booking={booking}
+        roomNames={booking.rooms.map((room) => room.roomName)}
         open={noShowDialogOpen}
         isPending={actionMutation.isPending}
         errorMessage={actionMutation.error?.message}

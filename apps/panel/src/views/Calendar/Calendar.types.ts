@@ -10,13 +10,16 @@ export type BookingActionInput =
   | { action: "cancel"; cancellationReason: CancellationReason; cancellationNote?: string };
 
 export type CalendarHeaderProps = {
+  onNew: () => void;
+};
+
+export type CalendarToolbarProps = {
   from: Date;
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
   onPrevious: () => void;
   onNext: () => void;
   onToday: () => void;
-  onNew: () => void;
 };
 
 export type CalendarBoardProps = {
