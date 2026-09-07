@@ -5,4 +5,5 @@ export * from "./cashier.js";
 export * from "./common.js";
 export * from "./customers.js";
 export * from "./folios.js";
+export * from "./properties.js";
 export * from "./rooms.js";

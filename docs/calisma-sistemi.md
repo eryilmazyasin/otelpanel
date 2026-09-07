@@ -364,6 +364,33 @@ Manuel test:
 
 Beklenen sonuç: Yetkili kullanıcı seçilen rezervasyonun eksiksiz ve finansal izi koruyan folyo dökümünü ayrı bir yazdırma görünümünde açabilir; toplamlar folyo ile uyuşur, mali belge uyarısı görünür ve kat hizmetleri rolü döküme erişemez.
 
+## Tesis ayarları
+
+### CS-TES-001 — İşletme günü kapanış saati
+
+Mevcut davranış:
+
+- İşletme günü kapanış saati tesise özel bir ayardır ve `Tesisler > Operasyon ayarları` alanında gösterilir.
+- Bu ayarı yalnızca işletme sahibi değiştirebilir; diğer roller Tesisler sayfasına ve ayar API'sine erişemez.
+- Saat `00:00`–`23:59` aralığında saat ve dakika olarak seçilir.
+- Değişiklik uygulama içi onaydan sonra kaydedilir ve sonraki operasyonların işletme günü hesabına hemen uygulanır.
+- Ayar güncellendiğinde oturumdaki tesis bilgisi ve Kasa verileri yenilenir; kullanıcı yeniden giriş yapmak zorunda kalmaz.
+- Daha önce kaydedilmiş tahsilat ve ödeme iadelerinin sabit işletme tarihleri değişmez.
+- Önceki ve yeni kapanış saati, işlemi yapan kullanıcıyla ilişkilendirilen audit kaydında saklanır.
+
+Manuel test:
+
+1. İşletme sahibi rolüyle Tesisler sayfasını açıp mevcut kapanış saatinin tesis kartı ve operasyon ayarında aynı olduğunu kontrol edin.
+2. Saati değiştirmeden `Kaydet` düğmesinin pasif olduğunu doğrulayın.
+3. Geçerli başka bir saat seçip kaydetmeyi başlatın; onay ekranında değişikliğin sonraki operasyonlara uygulanacağı açıklamasını kontrol edin.
+4. Önce vazgeçip saatin değişmediğini, ardından yeniden deneyip onaylayarak yeni saatin hem tesis kartında hem ayar alanında gösterildiğini kontrol edin.
+5. Kasa sayfasını açıp güncel işletme günü aralığının ve `Devam ediyor` durumunun yeni saate göre hesaplandığını doğrulayın.
+6. Yeni bir tahsilat ekleyip yeni kapanış saatine göre doğru işletme gününde listelendiğini kontrol edin.
+7. Değişiklikten önceki bir tahsilat veya iadenin geçmiş Kasa raporundaki işletme gününün değişmediğini doğrulayın.
+8. Yönetici, resepsiyon veya kat hizmetleri rolüyle Tesisler sayfasına ve doğrudan ayar adresine erişmeyi deneyin.
+
+Beklenen sonuç: Yalnızca işletme sahibi geçerli bir kapanış saatini onaylayarak değiştirebilir; yeni saat sonraki operasyonlara ve güncel Kasa görünümüne yansır, geçmiş para hareketlerinin işletme günü korunur ve yetkisiz roller ayarı değiştiremez.
+
 ## Kasa ve günlük tahsilat
 
 ### CS-KASA-001 — Günlük kasa özeti

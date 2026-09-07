@@ -1,0 +1,53 @@
+import { and, eq } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
+
+import { propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, withTenant } from "@otelpanel/db";
+
+import { AppError, sendData } from "../lib/api-error.js";
+import { requireProperty, requireRoles } from "../lib/permissions.js";
+
+const propertyRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook("onRequest", app.authenticate);
+
+  app.patch("/properties/:propertyId/operations", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const input = updatePropertyOperationsSchema.parse(request.body);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select({ businessDayCutoff: properties.businessDayCutoff }).from(properties).where(and(
+        eq(properties.id, propertyId),
+        eq(properties.tenantId, request.auth.tenantId),
+      )).limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+
+      const businessDayCutoff = `${input.businessDayCutoff}:00`;
+      const [updated] = await tx.update(properties).set({
+        businessDayCutoff,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(properties.id, propertyId),
+        eq(properties.tenantId, request.auth.tenantId),
+      )).returning({ propertyId: properties.id, businessDayCutoff: properties.businessDayCutoff });
+      if (!updated) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId,
+        actorUserId: request.auth.userId,
+        action: "property.operations_updated",
+        entityType: "property",
+        entityId: propertyId,
+        metadata: {
+          previousBusinessDayCutoff: current.businessDayCutoff,
+          businessDayCutoff: updated.businessDayCutoff,
+        },
+      });
+      return propertyOperationsSettingsSchema.parse(updated);
+    });
+    return sendData(request, result);
+  });
+};
+
+export default propertyRoutes;

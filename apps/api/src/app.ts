@@ -16,6 +16,7 @@ import bookingRoutes from "./routes/bookings.js";
 import cashierRoutes from "./routes/cashier.js";
 import customerRoutes from "./routes/customers.js";
 import folioRoutes from "./routes/folios.js";
+import propertyRoutes from "./routes/properties.js";
 import roomRoutes from "./routes/rooms.js";
 
 export const buildApp = async () => {
@@ -77,6 +78,7 @@ export const buildApp = async () => {
   await app.register(cashierRoutes, { prefix: "/v1" });
   await app.register(customerRoutes, { prefix: "/v1" });
   await app.register(folioRoutes, { prefix: "/v1" });
+  await app.register(propertyRoutes, { prefix: "/v1" });
 
   app.addHook("onClose", async () => {
     await Promise.all([appDatabase.client.end(), authDatabase.client.end()]);
