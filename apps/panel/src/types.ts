@@ -72,6 +72,8 @@ export type FolioEntry = {
   type: "room_charge" | "extra" | "discount" | "payment" | "refund" | "reversal";
   amountMinor: string;
   description: string;
+  category: "room" | "minibar" | "restaurant" | "other" | null;
+  paymentMethod: "cash" | "credit_card" | "bank_transfer" | "other" | null;
   createdAt: string;
 };
 

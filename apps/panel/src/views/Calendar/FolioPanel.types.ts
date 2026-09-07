@@ -1,0 +1,7 @@
+export type FolioPaymentMethod = "cash" | "credit_card" | "bank_transfer" | "other";
+export type FolioChargeCategory = "minibar" | "restaurant" | "other";
+export type FolioEntryMode = "charge" | "payment";
+
+export type FolioMutationInput =
+  | { kind: "charges"; category: FolioChargeCategory }
+  | { kind: "payments"; paymentMethod: FolioPaymentMethod };

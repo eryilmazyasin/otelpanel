@@ -261,6 +261,12 @@ Mevcut davranış:
 
 - Rezervasyon oluşturulurken rezervasyona bağlı bir folyo oluşturulur.
 - Oda ücretleri folyo hareketi olarak kaydedilir.
+- Folyo giriş formu `Ekstra ekle` ve `Tahsilat al` olarak iki moda ayrılır; yalnızca seçilen işleme ait alanlar gösterilir.
+- Manuel ekstra ücret için `Minibar`, `Restoran` veya `Diğer` kategorilerinden biri ve açıklama seçilmelidir.
+- Oda ücreti rezervasyondan otomatik oluştuğu için manuel ekstra kategorileri arasında sunulmaz.
+- Ekstra kategorisi finansal hareketle birlikte saklanır ve folyo hareket listesinde gösterilir.
+- Tahsilat eklenirken `Nakit`, `Kredi / banka kartı`, `Banka havalesi` veya `Diğer` ödeme yöntemlerinden biri seçilmelidir.
+- Seçilen ödeme yöntemi finansal hareketle birlikte saklanır ve folyo hareket listesinde gösterilir.
 - Finansal hareketler doğrudan değiştirilmez; düzeltmeler ters kayıt veya iade hareketiyle yapılır.
 - Check-out folyonun kapanmasına neden olur.
 - Folyo bakiyesinin sıfır olması check-out için zorunlu değildir.
@@ -270,9 +276,13 @@ Mevcut davranış:
 Manuel test:
 
 1. Ücretli bir rezervasyon oluşturup folyosundaki oda ücretini kontrol edin.
-2. Folyoya ek ücret ve ödeme ekleyin.
-3. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
-4. Uyarıyı onaylayarak check-out yapın.
-5. Kapalı folyoya yeni hareket eklemeyi deneyin.
+2. Tutar girip ödeme yöntemi seçmeden tahsilat eklemeyi deneyin.
+3. Nakit, kredi/banka kartı, banka havalesi ve diğer yöntemleri ayrı tahsilatlarda seçerek hareket satırındaki etiketi kontrol edin.
+4. `Ekstra ekle` moduna geçip kategori veya açıklama seçmeden hareket eklemeyi deneyin.
+5. Minibar, restoran ve diğer kategorileri ayrı ekstra hareketlerinde seçerek hareket satırındaki etiketi kontrol edin; manuel oda ücreti seçeneği bulunmadığını doğrulayın.
+6. `Tahsilat al` moduna geçtiğinizde ekstra kategorisinin, `Ekstra ekle` moduna geçtiğinizde ödeme yönteminin görünmediğini kontrol edin.
+7. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
+8. Uyarıyı onaylayarak check-out yapın.
+9. Kapalı folyoya yeni hareket eklemeyi deneyin.
 
-Beklenen sonuç: Hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
+Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
