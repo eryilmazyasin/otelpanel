@@ -10,13 +10,16 @@ import type { DatePickerProps } from "./DatePicker.types.js";
 
 const parseDate = (value?: string) => value ? new Date(`${value}T12:00:00`) : undefined;
 
-export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel, disabled, invalid, className, onValueChange }: DatePickerProps) {
+export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel, disabled, invalid, maxDate, showTodayShortcut = true, className, onValueChange }: DatePickerProps) {
   const selected = parseDate(value);
+  const maximum = parseDate(maxDate);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(selected ?? new Date());
   const selectDate = (date: Date | undefined) => {
     if (!date) return;
-    onValueChange(format(date, "yyyy-MM-dd"));
+    const nextValue = format(date, "yyyy-MM-dd");
+    if (maxDate && nextValue > maxDate) return;
+    onValueChange(nextValue);
     setMonth(date);
     setOpen(false);
   };
@@ -50,6 +53,7 @@ export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel,
             weekStartsOn={1}
             showOutsideDays
             selected={selected}
+            disabled={maximum ? { after: maximum } : undefined}
             month={month}
             onMonthChange={setMonth}
             onSelect={selectDate}
@@ -76,9 +80,9 @@ export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel,
               hidden: "invisible",
             }}
           />
-          <div className="mt-2 flex justify-end border-t border-slate-100 pt-2">
+          {showTodayShortcut && <div className="mt-2 flex justify-end border-t border-slate-100 pt-2">
             <button type="button" onClick={() => selectDate(new Date())} className="focus-ring rounded-md px-2.5 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-50">Bugün</button>
-          </div>
+          </div>}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

@@ -343,7 +343,7 @@ Beklenen sonuç: Yalnızca yetkili kullanıcı açık folyodaki manuel ekstra ü
 Mevcut davranış:
 
 - Kasa sayfasını işletme sahibi, yönetici ve resepsiyon rolleri görüntüleyebilir; kat hizmetleri rolüne sayfa ve menü bağlantısı sunulmaz.
-- Sayfa, tesisin saat dilimi ve iş günü kapanış saati kullanılarak hesaplanan güncel işletme gününü gösterir.
+- Sayfa varsayılan olarak tesisin saat dilimi ve iş günü kapanış saati kullanılarak hesaplanan güncel işletme gününü gösterir.
 - İşletme günü, seçili tarihteki kapanış saatinden ertesi tarihteki aynı saate kadar olan zaman aralığıdır.
 - Toplam tahsilat yalnızca folyo `payment` hareketlerinden; toplam iade yalnızca folyo `refund` hareketlerinden hesaplanır.
 - Manuel ekstra ücret iptalinde misafire para çıkışı olmadığı için oluşan `reversal` hareketi ödeme iadesi toplamına eklenmez.
@@ -354,7 +354,11 @@ Mevcut davranış:
 - Günlük kasa hareket listesi, özet toplamlarını oluşturan tahsilat ve ödeme iadelerini en yeni işlem önce olacak şekilde gösterir.
 - Her kasa hareketinde misafir adı, rezervasyon kodu, hareket açıklaması, tahsilat veya ödeme iadesi türü, ödeme yöntemi, tesis saat dilimindeki işlem saati, işlemi yapan kullanıcı ve tutar gösterilir.
 - Günlük kasa hareketleri ve özet kartları aynı para hareketlerinden hesaplanır; listede bulunmayan oda ücreti, ekstra ücret, indirim veya ekstra ücret iptali toplamları etkileyemez.
-- Bu aşamada yalnızca güncel işletme günü görüntülenir; geçmiş tarih seçimi ve kasa vardiyası kapatma işlemi bulunmaz.
+- Önceki/sonraki gün kontrolleri, tarih seçici ve `Bugün` butonu ile güncel veya geçmiş bir işletme günü görüntülenebilir.
+- Güncel işletme gününden sonraki tarihler seçilemez; geçersiz veya gelecek tarih içeren bağlantılar güncel işletme gününe yönlendirilir.
+- Seçilen işletme günü URL'deki `date` parametresinde saklanır; sayfa yenilendiğinde veya bağlantı paylaşıldığında aynı gün korunur.
+- Özet kartları, ödeme yöntemi dağılımı ve hareket listesi seçilen işletme gününe göre birlikte yenilenir.
+- Bu aşamada kasa vardiyası kapatma işlemi bulunmaz.
 
 Manuel test:
 
@@ -367,5 +371,9 @@ Manuel test:
 7. Hareket listesindeki tahsilat ve ödeme iadelerinin tutarlarını ayrı ayrı toplayıp özet kartlarıyla karşılaştırın.
 8. Hareketlerde doğru misafir, rezervasyon kodu, yöntem, saat ve işlemi yapan kullanıcının gösterildiğini kontrol edin.
 9. Oda ücreti, ekstra ücret ve ekstra ücret iptali kayıtlarının günlük kasa hareket listesinde bulunmadığını kontrol edin.
+10. Önceki işletme gününe geçip özetlerin, yöntem dağılımının ve hareket listesinin birlikte değiştiğini kontrol edin.
+11. Tarih seçiciden geçmiş bir gün seçin; sayfayı yenileyip aynı tarihin URL'de ve ekranda korunduğunu kontrol edin.
+12. Sonraki gün düğmesiyle güncel işletme gününü aşmayı ve URL'ye gelecek veya geçersiz bir tarih yazmayı deneyin.
+13. `Bugün` düğmesiyle güncel işletme gününe dönün.
 
 Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez ve kat hizmetleri rolü finansal özete erişemez.

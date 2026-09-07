@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Banknote, CreditCard, Info, Landmark, RotateCcw, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Banknote, ChevronLeft, ChevronRight, CreditCard, Info, Landmark, RotateCcw, WalletCards } from "lucide-react";
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { getBusinessDate, type DailyCashSummary, type PaymentMethod } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
+import { DatePicker } from "../../components/ui/DatePicker.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
+import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
 import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime } from "./cashierPresentation.js";
 
 const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
@@ -18,14 +22,30 @@ const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
 
 export function CashierPage() {
   const property = useAuthStore((state) => state.session?.property);
-  const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDate = searchParams.get("date");
+  const currentBusinessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
+  const businessDate = property ? resolveCashierBusinessDate(requestedDate, currentBusinessDate) : "";
   const summaryQuery = useQuery({
     queryKey: ["daily-cash-summary", property?.id, businessDate],
     queryFn: () => apiRequest<DailyCashSummary>(`/cashier/daily-summary?propertyId=${property?.id}&date=${businessDate}`),
     enabled: Boolean(property),
   });
+
+  useEffect(() => {
+    if (!property || requestedDate === businessDate) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("date", businessDate);
+    setSearchParams(nextParams, { replace: true });
+  }, [businessDate, property, requestedDate, searchParams, setSearchParams]);
+
   if (!property) return null;
   const summary = summaryQuery.data;
+  const setBusinessDate = (date: string) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("date", resolveCashierBusinessDate(date, currentBusinessDate));
+    setSearchParams(nextParams);
+  };
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
@@ -43,7 +63,15 @@ export function CashierPage() {
           <p className="m-0 text-sm font-medium text-slate-800">{formatCashierBusinessDate(businessDate)} işletme günü</p>
           <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, property.businessDayCutoff)} · {property.timezone}</p>
         </div>
-        <Button size="sm" variant="secondary" disabled={summaryQuery.isFetching} onClick={() => summaryQuery.refetch()}><RotateCcw size={14} />{summaryQuery.isFetching ? "Yenileniyor…" : "Yenile"}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1">
+            <button type="button" onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, -1))} className="focus-ring grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-50" aria-label="Önceki işletme günü"><ChevronLeft size={16} /></button>
+            <DatePicker value={businessDate} onValueChange={setBusinessDate} maxDate={currentBusinessDate} showTodayShortcut={false} ariaLabel="İşletme günü seç" className="h-8 w-40 border-0 px-2 shadow-none hover:border-transparent" />
+            <button type="button" disabled={businessDate >= currentBusinessDate} onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, 1))} className="focus-ring grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent" aria-label="Sonraki işletme günü"><ChevronRight size={16} /></button>
+          </div>
+          <Button size="sm" variant="ghost" disabled={businessDate === currentBusinessDate} onClick={() => setBusinessDate(currentBusinessDate)}>Bugün</Button>
+          <Button size="sm" variant="secondary" disabled={summaryQuery.isFetching} onClick={() => summaryQuery.refetch()}><RotateCcw size={14} />{summaryQuery.isFetching ? "Yenileniyor…" : "Yenile"}</Button>
+        </div>
       </div>
 
       {summaryQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Kasa özeti yükleniyor…</div>}
