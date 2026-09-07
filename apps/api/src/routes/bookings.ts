@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -26,6 +26,7 @@ import {
   outboxEvents,
   properties,
   roomHousekeeping,
+  roomOutOfService,
   roomTypes,
   rooms,
   withTenant,
@@ -246,6 +247,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const requestedRoomIds = input.rooms.map((room) => room.roomId);
       const ownedRooms = await tx.select({
         id: rooms.id,
+        name: rooms.name,
         capacityAdults: roomTypes.capacityAdults,
         capacityChildren: roomTypes.capacityChildren,
         defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
@@ -257,6 +259,37 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       if (new Set(ownedRooms.map((room) => room.id)).size !== new Set(requestedRoomIds).size) {
         throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
       }
+
+      const requestedStayPredicates = input.rooms.map((room) => and(
+        eq(bookingRooms.roomId, room.roomId),
+        lt(bookingRooms.checkIn, room.checkOut),
+        gt(bookingRooms.checkOut, room.checkIn),
+      ));
+      const bookingConflicts = await tx.selectDistinct({ roomId: bookingRooms.roomId }).from(bookingRooms).where(and(
+        inArray(bookingRooms.occupancyStatus, activeStatuses),
+        or(...requestedStayPredicates),
+      ));
+      const outOfServicePredicates = input.rooms.map((room) => and(
+        eq(roomOutOfService.roomId, room.roomId),
+        lt(roomOutOfService.startsOn, room.checkOut),
+        gt(roomOutOfService.endsOn, room.checkIn),
+      ));
+      const outOfServiceConflicts = await tx.selectDistinct({ roomId: roomOutOfService.roomId }).from(roomOutOfService).where(
+        or(...outOfServicePredicates),
+      );
+      const unavailableRoomIds = new Set([
+        ...bookingConflicts.map((conflict) => conflict.roomId),
+        ...outOfServiceConflicts.map((conflict) => conflict.roomId),
+      ]);
+      if (unavailableRoomIds.size > 0) {
+        const unavailableRoomNames = ownedRooms
+          .filter((room) => unavailableRoomIds.has(room.id))
+          .map((room) => `Oda ${room.name}`)
+          .join(", ");
+        // The exclusion constraint remains the concurrency-safe final guard; this check provides actionable room names before writes begin.
+        throw new AppError(409, "CONFLICT", `${unavailableRoomNames} seçilen tarih aralığında müsait değil.`);
+      }
+
       const requestedGuests = [input.primaryGuest, ...input.additionalGuests];
       for (const room of ownedRooms) {
         const adultCount = requestedGuests.filter((guest) => guest.roomId === room.id && guest.occupancyType === "adult").length;
