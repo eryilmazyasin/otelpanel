@@ -267,6 +267,11 @@ Mevcut davranış:
 - Ekstra kategorisi finansal hareketle birlikte saklanır ve folyo hareket listesinde gösterilir.
 - Tahsilat eklenirken `Nakit`, `Kredi / banka kartı`, `Banka havalesi` veya `Diğer` ödeme yöntemlerinden biri seçilmelidir.
 - Seçilen ödeme yöntemi finansal hareketle birlikte saklanır ve folyo hareket listesinde gösterilir.
+- İade işlemini yalnızca işletme sahibi veya yönetici yapabilir; resepsiyon rolüne iade modu gösterilmez ve API isteği reddedilir.
+- İade için pozitif tutar, yöntem ve açıklama zorunludur; işlem uygulama içi onaydan sonra kaydedilir.
+- İade edilebilir tutar, toplam tahsilatlardan daha önce yapılmış iadelerin düşülmesiyle hesaplanır.
+- Yeni iade kalan iade edilebilir tutarı aşamaz; bu sınır arayüzde gösterilir ve API tarafından da kontrol edilir.
+- İade yöntemi folyo hareket listesinde gösterilir ve iade tutarı folyo bakiyesini artırır.
 - Finansal hareketler doğrudan değiştirilmez; düzeltmeler ters kayıt veya iade hareketiyle yapılır.
 - Check-out folyonun kapanmasına neden olur.
 - Folyo bakiyesinin sıfır olması check-out için zorunlu değildir.
@@ -281,8 +286,12 @@ Manuel test:
 4. `Ekstra ekle` moduna geçip kategori veya açıklama seçmeden hareket eklemeyi deneyin.
 5. Minibar, restoran ve diğer kategorileri ayrı ekstra hareketlerinde seçerek hareket satırındaki etiketi kontrol edin; manuel oda ücreti seçeneği bulunmadığını doğrulayın.
 6. `Tahsilat al` moduna geçtiğinizde ekstra kategorisinin, `Ekstra ekle` moduna geçtiğinizde ödeme yönteminin görünmediğini kontrol edin.
-7. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
-8. Uyarıyı onaylayarak check-out yapın.
-9. Kapalı folyoya yeni hareket eklemeyi deneyin.
+7. Resepsiyon rolünde `İade yap` modunun görünmediğini; işletme sahibi veya yönetici rolünde göründüğünü kontrol edin.
+8. Tahsilat bulunmayan folyoda veya kalan iade edilebilir tutardan büyük bir değerle iade yapmayı deneyin.
+9. Geçerli tutar, yöntem ve açıklamayla iadeyi başlatın; onaydan vazgeçince hareket oluşmadığını, onaylayınca iade yönteminin listede göründüğünü kontrol edin.
+10. İadeden sonra kalan iade edilebilir tutarın ve folyo bakiyesinin güncellendiğini kontrol edin.
+11. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
+12. Uyarıyı onaylayarak check-out yapın.
+13. Kapalı folyoya yeni hareket eklemeyi deneyin.
 
-Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
+Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; iade yalnızca yetkili rolde ve kalan tahsilat sınırı içinde kaydedilir; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.

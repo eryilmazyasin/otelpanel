@@ -82,6 +82,7 @@ export type Folio = {
   currency: string;
   isClosed: boolean;
   balanceMinor: string;
+  refundableMinor: string;
   entries: FolioEntry[];
 };
 

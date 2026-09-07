@@ -6,7 +6,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { addChargeSchema, addPaymentSchema, addRefundSchema } from "@otelpanel/contracts";
 import { auditLogs, folioEntries, folios, idempotencyKeys, withTenant } from "@otelpanel/db";
 
-import { getSignedFolioAmount } from "../domain/folio-balance.js";
+import { getRefundableFolioAmount, getSignedFolioAmount } from "../domain/folio-balance.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireRoles } from "../lib/permissions.js";
 
@@ -43,6 +43,7 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       return {
         ...folio,
         balanceMinor: balanceMinor.toString(),
+        refundableMinor: getRefundableFolioAmount(entries).toString(),
         entries: entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString() })),
       };
     });
@@ -73,9 +74,19 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       const [folio] = await tx.select().from(folios).where(and(
         eq(folios.id, folioId),
         eq(folios.propertyId, request.auth.propertyId),
-      )).limit(1);
+      )).for("update").limit(1);
       if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
       if (folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı folyoya yeni hareket eklenemez.");
+
+      if (type === "refund") {
+        const entries = await tx.select({
+          type: folioEntries.type,
+          amountMinor: folioEntries.amountMinor,
+        }).from(folioEntries).where(eq(folioEntries.folioId, folioId));
+        if (input.amountMinor > getRefundableFolioAmount(entries)) {
+          throw new AppError(409, "CONFLICT", "İade tutarı kalan iade edilebilir tahsilat tutarını aşamaz.");
+        }
+      }
 
       await tx.insert(idempotencyKeys).values({
         id: idempotencyId,
