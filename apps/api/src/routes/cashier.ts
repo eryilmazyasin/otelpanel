@@ -1,10 +1,10 @@
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import { dailyCashSummaryQuerySchema, getBusinessDayWindow } from "@otelpanel/contracts";
-import { folioEntries, properties, withTenant } from "@otelpanel/db";
+import { bookingGuests, bookings, folioEntries, folios, properties, users, withTenant } from "@otelpanel/db";
 
-import { getDailyCashTotals } from "../domain/daily-cash-summary.js";
+import { getDailyCashTotals, normalizeCashierPaymentMethod } from "../domain/daily-cash-summary.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -29,15 +29,31 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
 
       const window = getBusinessDayWindow(query.date, property.timezone, property.businessDayCutoff);
       const movements = await tx.select({
+        id: folioEntries.id,
         type: folioEntries.type,
         amountMinor: folioEntries.amountMinor,
         paymentMethod: folioEntries.paymentMethod,
-      }).from(folioEntries).where(and(
+        description: folioEntries.description,
+        createdAt: folioEntries.createdAt,
+        createdByName: users.name,
+        bookingId: bookings.id,
+        confirmationCode: bookings.confirmationCode,
+        primaryGuestFirstName: bookingGuests.firstName,
+        primaryGuestLastName: bookingGuests.lastName,
+      }).from(folioEntries)
+        .innerJoin(folios, eq(folios.id, folioEntries.folioId))
+        .innerJoin(bookings, eq(bookings.id, folios.bookingId))
+        .innerJoin(users, eq(users.id, folioEntries.createdBy))
+        .leftJoin(bookingGuests, and(
+          eq(bookingGuests.bookingId, bookings.id),
+          eq(bookingGuests.isPrimary, true),
+        ))
+        .where(and(
         eq(folioEntries.propertyId, query.propertyId),
         inArray(folioEntries.type, ["payment", "refund"]),
         gte(folioEntries.createdAt, window.start),
         lt(folioEntries.createdAt, window.end),
-      ));
+        )).orderBy(desc(folioEntries.createdAt), desc(folioEntries.id));
       const totals = getDailyCashTotals(movements.map((movement) => ({
         ...movement,
         // The query's type filter guarantees that only actual money movements reach the cashier calculation.
@@ -57,6 +73,20 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
           paymentsMinor: method.paymentsMinor.toString(),
           refundsMinor: method.refundsMinor.toString(),
           netMinor: method.netMinor.toString(),
+        })),
+        movements: movements.map((movement) => ({
+          id: movement.id,
+          bookingId: movement.bookingId,
+          confirmationCode: movement.confirmationCode,
+          primaryGuestName: movement.primaryGuestFirstName && movement.primaryGuestLastName
+            ? `${movement.primaryGuestFirstName} ${movement.primaryGuestLastName}`
+            : null,
+          type: movement.type as "payment" | "refund",
+          amountMinor: movement.amountMinor.toString(),
+          paymentMethod: normalizeCashierPaymentMethod(movement.paymentMethod),
+          description: movement.description,
+          createdByName: movement.createdByName,
+          createdAt: movement.createdAt.toISOString(),
         })),
       };
     });

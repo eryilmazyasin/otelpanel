@@ -351,6 +351,9 @@ Mevcut davranış:
 - Oda ücreti, ekstra ücret, indirim ve ekstra ücret iptali kasa hareketi sayılmaz.
 - Tahsilat ve iadeler `Nakit`, `Kredi / banka kartı`, `Banka havalesi` ve `Diğer` yöntemlerine göre ayrı ayrı gösterilir.
 - Yöntem bilgisi bulunmayan eski tahsilat veya iade kayıtları toplamdan kaybolmaması için `Diğer` yöntemi altında değerlendirilir.
+- Günlük kasa hareket listesi, özet toplamlarını oluşturan tahsilat ve ödeme iadelerini en yeni işlem önce olacak şekilde gösterir.
+- Her kasa hareketinde misafir adı, rezervasyon kodu, hareket açıklaması, tahsilat veya ödeme iadesi türü, ödeme yöntemi, tesis saat dilimindeki işlem saati, işlemi yapan kullanıcı ve tutar gösterilir.
+- Günlük kasa hareketleri ve özet kartları aynı para hareketlerinden hesaplanır; listede bulunmayan oda ücreti, ekstra ücret, indirim veya ekstra ücret iptali toplamları etkileyemez.
 - Bu aşamada yalnızca güncel işletme günü görüntülenir; geçmiş tarih seçimi ve kasa vardiyası kapatma işlemi bulunmaz.
 
 Manuel test:
@@ -361,5 +364,8 @@ Manuel test:
 4. Folyoya oda ücreti ve manuel ekstra ekleyip Kasa sayfasını yenileyin.
 5. İşletme günü kapanış saatinden önce ve sonra oluşturulan test tahsilatlarının doğru işletme gününe dahil edildiğini kontrol edin.
 6. Kat hizmetleri rolüyle Kasa menüsünü ve `/cashier` adresini açmayı deneyin.
+7. Hareket listesindeki tahsilat ve ödeme iadelerinin tutarlarını ayrı ayrı toplayıp özet kartlarıyla karşılaştırın.
+8. Hareketlerde doğru misafir, rezervasyon kodu, yöntem, saat ve işlemi yapan kullanıcının gösterildiğini kontrol edin.
+9. Oda ücreti, ekstra ücret ve ekstra ücret iptali kayıtlarının günlük kasa hareket listesinde bulunmadığını kontrol edin.
 
-Beklenen sonuç: Yalnızca gerçek tahsilat ve iade hareketleri doğru işletme günü ile ödeme yöntemi altında toplanır; ücret hareketleri kasa toplamlarını değiştirmez ve kat hizmetleri rolü finansal özete erişemez.
+Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez ve kat hizmetleri rolü finansal özete erişemez.

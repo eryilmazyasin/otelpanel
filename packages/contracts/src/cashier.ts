@@ -16,6 +16,19 @@ export const dailyCashMethodSummarySchema = z.object({
   netMinor: z.string().regex(/^-?\d+$/),
 });
 
+export const dailyCashMovementSchema = z.object({
+  id: uuidSchema,
+  bookingId: uuidSchema,
+  confirmationCode: z.string(),
+  primaryGuestName: z.string().nullable(),
+  type: z.enum(["payment", "refund"]),
+  amountMinor: z.string().regex(/^\d+$/),
+  paymentMethod: paymentMethodSchema,
+  description: z.string(),
+  createdByName: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
 export const dailyCashSummarySchema = z.object({
   businessDate: dateSchema,
   businessDayCutoff: z.string(),
@@ -25,8 +38,10 @@ export const dailyCashSummarySchema = z.object({
   totalRefundsMinor: z.string().regex(/^\d+$/),
   netCollectedMinor: z.string().regex(/^-?\d+$/),
   methods: z.array(dailyCashMethodSummarySchema),
+  movements: z.array(dailyCashMovementSchema),
 });
 
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type DailyCashMethodSummary = z.infer<typeof dailyCashMethodSummarySchema>;
+export type DailyCashMovement = z.infer<typeof dailyCashMovementSchema>;
 export type DailyCashSummary = z.infer<typeof dailyCashSummarySchema>;

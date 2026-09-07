@@ -22,6 +22,7 @@ Use Node.js 22 or newer and pnpm. Run project commands through the scripts defin
 - Preserve user changes and all existing comments unless the user explicitly asks to change them.
 - For multi-step work, briefly report the completed step and the next step before continuing.
 - Deliver product development in small, independently useful chunks. Complete and verify one clearly bounded behavior before starting the next; do not bundle an entire roadmap into one change.
+- After completing each code or documentation change, include a concise Conventional Commit message for the completed work in the final response, even when the user does not explicitly request one.
 - Treat red boxes or red markings in user screenshots as the primary area of focus.
 - Never print, commit, or expose secrets from environment files or runtime configuration.
 

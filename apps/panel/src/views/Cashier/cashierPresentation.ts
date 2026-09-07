@@ -26,3 +26,10 @@ export const formatCashierBusinessWindow = (date: string, cutoff: string) => {
   const time = cutoff.slice(0, 5);
   return `${dateFormatter.format(start)} ${time} – ${dateFormatter.format(end)} ${time}`;
 };
+
+export const formatCashierMovementTime = (createdAt: string, timezone: string) => new Intl.DateTimeFormat("tr-TR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: timezone,
+}).format(new Date(createdAt));

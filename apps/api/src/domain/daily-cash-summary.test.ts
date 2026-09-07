@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getDailyCashTotals } from "./daily-cash-summary.js";
+import { getDailyCashTotals, normalizeCashierPaymentMethod } from "./daily-cash-summary.js";
 
 describe("daily cash summary", () => {
   it("totals payments and refunds by method", () => {
@@ -19,5 +19,6 @@ describe("daily cash summary", () => {
   it("keeps legacy movements without a recognized method under other", () => {
     const summary = getDailyCashTotals([{ type: "payment", amountMinor: 750n, paymentMethod: null }]);
     expect(summary.methods.find((item) => item.method === "other")?.netMinor).toBe(750n);
+    expect(normalizeCashierPaymentMethod("legacy_method")).toBe("other");
   });
 });

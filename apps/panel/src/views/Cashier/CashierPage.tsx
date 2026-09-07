@@ -7,7 +7,7 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
-import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney } from "./cashierPresentation.js";
+import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime } from "./cashierPresentation.js";
 
 const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
   cash: Banknote,
@@ -85,6 +85,34 @@ export function CashierPage() {
               </article>;
             })}
           </div>
+        </section>
+
+        <section className="mt-4 rounded-xl border border-slate-200 bg-white">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <div>
+              <h2 className="m-0 text-base font-semibold text-slate-900">Günlük kasa hareketleri</h2>
+              <p className="mb-0 mt-1 text-xs text-slate-500">Yukarıdaki toplamları oluşturan tahsilat ve ödeme iadeleri.</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{summary.movements.length} işlem</span>
+          </div>
+          {summary.movements.length > 0 ? <div className="divide-y divide-slate-100">
+            {summary.movements.map((movement) => {
+              const isPayment = movement.type === "payment";
+              const MovementIcon = isPayment ? ArrowDownToLine : ArrowUpFromLine;
+              return <article key={movement.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_minmax(180px,auto)_auto]">
+                <span className={`row-span-2 grid size-9 place-items-center rounded-full sm:row-span-1 ${isPayment ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}><MovementIcon size={16} /></span>
+                <div className="min-w-0">
+                  <p className="m-0 truncate text-sm font-medium text-slate-900">{movement.primaryGuestName ?? "Misafir bilgisi yok"}</p>
+                  <p className="mb-0 mt-1 truncate text-xs text-slate-500">{movement.confirmationCode} · {movement.description}</p>
+                </div>
+                <div className="col-span-2 col-start-2 min-w-0 text-xs text-slate-500 sm:col-auto sm:text-right">
+                  <p className="m-0 truncate"><span className="font-medium text-slate-700">{isPayment ? "Tahsilat" : "Ödeme iadesi"}</span> · {cashierPaymentMethodLabels[movement.paymentMethod]}</p>
+                  <p className="mb-0 mt-1 truncate">{formatCashierMovementTime(movement.createdAt, summary.timezone)} · {movement.createdByName}</p>
+                </div>
+                <p className={`m-0 text-right text-sm font-semibold tabular-nums ${isPayment ? "text-emerald-700" : "text-rose-700"}`}>{isPayment ? "+" : "−"}{formatCashierMoney(movement.amountMinor, summary.currency)}</p>
+              </article>;
+            })}
+          </div> : <div className="px-5 py-10 text-center"><WalletCards className="mx-auto text-slate-300" size={26} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Bu işletme gününde kasa hareketi yok</p><p className="mb-0 mt-1 text-xs text-slate-500">Tahsilat veya ödeme iadesi kaydedildiğinde burada gösterilir.</p></div>}
         </section>
       </>}
     </PageContainer>
