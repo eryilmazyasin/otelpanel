@@ -18,7 +18,7 @@ const navItems = [
 ];
 
 const customerNavItems = [
-  { to: "/customers", label: "Müşteriler", icon: UsersRound },
+  { to: "/guests", label: "Misafirler", icon: UsersRound },
 ];
 
 const operationsNavItems = [

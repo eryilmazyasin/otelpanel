@@ -238,25 +238,25 @@ Manuel test:
 
 Beklenen sonuç: Onaylı rezervasyonun bütün düzenlenebilir alanları değiştirilebilir; check-in sonrasında yalnızca misafir ve not bilgileri değiştirilebilir; son durumlardan sonra düzenleme yapılamaz.
 
-## Müşteri kayıtları
+## Misafir kayıtları
 
-### CS-MUS-001 — Müşteri arşivleme
+### CS-MUS-001 — Misafir arşivleme
 
 Mevcut davranış:
 
-- Müşteri arşivleme ve geri yükleme işlemlerini yalnızca tesis sahibi rolü yapabilir.
-- Aktif veya yaklaşan rezervasyonu bulunan müşteri arşivlenemez.
-- Arşivlenmiş müşteri düzenlenemez ve arşivlenmiş müşteriyle yeni rezervasyon oluşturulamaz.
-- Arşivlenmiş müşteri geri yüklenebilir.
+- Misafir arşivleme ve geri yükleme işlemlerini yalnızca tesis sahibi rolü yapabilir.
+- Aktif veya yaklaşan rezervasyonu bulunan misafir arşivlenemez.
+- Arşivlenmiş misafir düzenlenemez ve arşivlenmiş misafirle yeni rezervasyon oluşturulamaz.
+- Arşivlenmiş misafir geri yüklenebilir.
 
 Manuel test:
 
-1. Yaklaşan rezervasyonu bulunan müşteriyi arşivlemeyi deneyin.
-2. Aktif rezervasyonu kalmayan müşteriyi arşivleyin.
-3. Arşivlenmiş müşteriyi düzenlemeyi ve rezervasyona eklemeyi deneyin.
-4. Müşteriyi geri yükleyip işlemleri tekrar deneyin.
+1. Yaklaşan rezervasyonu bulunan misafiri arşivlemeyi deneyin.
+2. Aktif rezervasyonu kalmayan misafiri arşivleyin.
+3. Arşivlenmiş misafiri düzenlemeyi ve rezervasyona eklemeyi deneyin.
+4. Misafiri geri yükleyip işlemleri tekrar deneyin.
 
-Beklenen sonuç: Aktif/gelecek rezervasyon varken arşivleme; arşivliyken düzenleme ve rezervasyona ekleme engellenir. Geri yüklemeden sonra müşteri yeniden kullanılabilir.
+Beklenen sonuç: Aktif/gelecek rezervasyon varken arşivleme; arşivliyken düzenleme ve rezervasyona ekleme engellenir. Geri yüklemeden sonra misafir yeniden kullanılabilir.
 
 ## Folyo ve finansal hareketler
 

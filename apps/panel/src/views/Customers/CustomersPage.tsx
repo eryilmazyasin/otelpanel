@@ -34,7 +34,7 @@ export function CustomersPage() {
     queryKey: ["customers", propertyId, deferredSearch, filter, page],
     queryFn: () => {
       const params = new URLSearchParams({ propertyId, search: deferredSearch, status: filter, limit: String(pageSize), offset: String(page * pageSize) });
-      return apiRequest<CustomerListResponse>(`/customers?${params.toString()}`);
+      return apiRequest<CustomerListResponse>(`/guests?${params.toString()}`);
     },
     enabled: Boolean(propertyId),
   });
@@ -54,8 +54,8 @@ export function CustomersPage() {
   return (
     <PageContainer className="pb-24 lg:pb-0">
       <div className="mb-5 flex items-start justify-between gap-4">
-        <div><p className="mb-1 text-sm font-medium text-teal-700">Misafir ilişkileri</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Müşteriler</h1><p className="mb-0 mt-2 text-sm text-slate-500">İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın.</p></div>
-        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni müşteri</Button>
+        <div><p className="mb-1 text-sm font-medium text-teal-700">Misafir ilişkileri</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Misafirler</h1><p className="mb-0 mt-2 text-sm text-slate-500">İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın.</p></div>
+        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni misafir</Button>
       </div>
 
       <div className="mb-4">
@@ -65,18 +65,18 @@ export function CustomersPage() {
           onValueChange={changeFilter}
           searchValue={search}
           onSearchChange={changeSearch}
-          searchLabel="Müşteri ara"
+          searchLabel="Misafir ara"
           searchPlaceholder="Ad, telefon veya e-posta ara"
         />
       </div>
 
-      {customersQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Müşteriler yükleniyor…</div>}
+      {customersQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Misafirler yükleniyor…</div>}
       {customersQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{customersQuery.error.message}</div>}
 
       {!customersQuery.isLoading && !customersQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
           <table className="w-full border-collapse text-left">
-            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Müşteri</th><th className="px-4 py-3">İletişim</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">İlgili konaklama</th><th className="px-4 py-3 text-right">Kayıt</th></tr></thead>
+            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Misafir</th><th className="px-4 py-3">İletişim</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">İlgili konaklama</th><th className="px-4 py-3 text-right">Kayıt</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((customer) => <tr key={customer.id} tabIndex={0} onClick={() => selectCustomer(customer)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") selectCustomer(customer); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
                 <td className="px-4 py-3"><span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700"><UserRound size={16} /></span><span><strong className="block font-medium text-slate-900">{customer.firstName} {customer.lastName}</strong><span className="mt-0.5 block text-xs text-slate-400">{customer.completedStayCount} tamamlanan konaklama</span></span></span></td>
@@ -98,12 +98,12 @@ export function CustomersPage() {
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3 text-xs text-slate-500">
-          <span>{result?.total ?? 0} müşteri</span>
+          <span>{result?.total ?? 0} misafir</span>
           <div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPage((current) => current - 1)}><ChevronLeft size={14} /> Önceki</Button><Button size="sm" variant="secondary" disabled={(page + 1) * pageSize >= (result?.total ?? 0)} onClick={() => setPage((current) => current + 1)}>Sonraki <ChevronRight size={14} /></Button></div>
         </div>
       </>}
 
-      {!customersQuery.isLoading && !customersQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><UserRound className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Müşteri bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama veya filtre seçiminizi değiştirin.</p></div>}
+      {!customersQuery.isLoading && !customersQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><UserRound className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Misafir bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama veya filtre seçiminizi değiştirin.</p></div>}
 
       <CustomerDrawer customer={selectedCustomer} propertyId={propertyId} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <CustomerCreateDrawer propertyId={propertyId} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />

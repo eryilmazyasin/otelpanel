@@ -14,8 +14,8 @@ export function CustomerCreateDrawer({ propertyId, open, onOpenChange }: Custome
   const [isDirty, setIsDirty] = useState(false);
   const closeSafely = async (nextOpen: boolean) => {
     if (!nextOpen && isDirty && !await confirm({
-      title: "Yeni müşteriden çık",
-      description: "Kaydedilmemiş müşteri bilgileri silinecektir.",
+      title: "Yeni misafirden çık",
+      description: "Kaydedilmemiş misafir bilgileri silinecektir.",
       confirmLabel: "Değişiklikleri sil",
       variant: "danger",
     })) return;
@@ -26,7 +26,7 @@ export function CustomerCreateDrawer({ propertyId, open, onOpenChange }: Custome
     onOpenChange(nextOpen);
   };
   const mutation = useMutation({
-    mutationFn: (values: CustomerFormValues) => apiRequest("/customers", {
+    mutationFn: (values: CustomerFormValues) => apiRequest("/guests", {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({
@@ -46,12 +46,12 @@ export function CustomerCreateDrawer({ propertyId, open, onOpenChange }: Custome
   });
 
   return (
-    <Drawer title="Yeni müşteri" description="Rezervasyon oluşturmadan önce müşteri profili hazırlayın." open={open} onOpenChange={closeSafely}>
+    <Drawer title="Yeni misafir" description="Rezervasyon oluşturmadan önce misafir profili hazırlayın." open={open} onOpenChange={closeSafely}>
       <CustomerProfileForm
         defaultValues={{ firstName: "", lastName: "", phone: "", email: "", identityType: "national_id", identityNumber: "" }}
         hasStoredIdentity={false}
         schema={createCustomerFormSchema}
-        submitLabel="Müşteriyi kaydet"
+        submitLabel="Misafiri kaydet"
         isPending={mutation.isPending}
         errorMessage={mutation.error?.message}
         onCancel={() => { setIsDirty(false); mutation.reset(); onOpenChange(false); }}

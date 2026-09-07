@@ -8,7 +8,7 @@ import { customerFormSchema } from "./customerForm.js";
 export function CustomerEditForm({ customer, propertyId, onCancel, onDirtyChange, onSaved }: CustomerEditFormProps) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (values: CustomerFormValues) => apiRequest(`/customers/${customer.id}?propertyId=${propertyId}`, {
+    mutationFn: (values: CustomerFormValues) => apiRequest(`/guests/${customer.id}?propertyId=${propertyId}`, {
       method: "PATCH",
       body: JSON.stringify({
         version: customer.version,
@@ -39,7 +39,7 @@ export function CustomerEditForm({ customer, propertyId, onCancel, onDirtyChange
         identityNumber: "",
       }}
       hasStoredIdentity={customer.hasIdentityNumber}
-      identityRevealPath={`/customers/${customer.id}/identity/reveal?propertyId=${propertyId}`}
+      identityRevealPath={`/guests/${customer.id}/identity/reveal?propertyId=${propertyId}`}
       schema={customerFormSchema}
       submitLabel="Değişiklikleri kaydet"
       isPending={mutation.isPending}

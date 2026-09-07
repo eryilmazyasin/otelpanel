@@ -41,8 +41,8 @@ export function CustomerProfileForm({
 
   const cancelSafely = async () => {
     if (isDirty && !await confirm({
-      title: "Müşteri düzenlemesini iptal et",
-      description: "Kaydedilmemiş müşteri değişiklikleri silinecektir.",
+      title: "Misafir düzenlemesini iptal et",
+      description: "Kaydedilmemiş misafir değişiklikleri silinecektir.",
       confirmLabel: "Değişiklikleri sil",
       variant: "danger",
     })) return;

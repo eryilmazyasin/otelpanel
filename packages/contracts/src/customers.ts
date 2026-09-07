@@ -16,7 +16,7 @@ export const customerListQuerySchema = z.object({
 export const customerDetailQuerySchema = z.object({ propertyId: uuidSchema });
 export const customerSuggestionQuerySchema = z.object({
   propertyId: uuidSchema,
-  q: z.string().trim().min(2, "Müşteri aramak için en az 2 karakter girin.").max(100),
+  q: z.string().trim().min(2, "Misafir aramak için en az 2 karakter girin.").max(100),
   limit: z.coerce.number().int().min(1).max(10).default(8),
 });
 export const createCustomerSchema = guestInputSchema.extend({ propertyId: uuidSchema }).refine(

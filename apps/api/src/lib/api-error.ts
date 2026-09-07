@@ -81,12 +81,12 @@ export const errorHandler = (error: Error, request: FastifyRequest, reply: Fasti
     const constraint = findDatabaseErrorConstraint(error);
     if (constraint === "customers_tenant_email_uidx") {
       return reply.status(409).send({
-        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu e-posta adresiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.", requestId: request.id },
+        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu e-posta adresiyle kayıtlı bir misafir zaten var. Mevcut misafiri seçin veya farklı bir e-posta kullanın.", requestId: request.id },
       });
     }
     if (constraint === "customers_tenant_identity_uidx") {
       return reply.status(409).send({
-        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu kimlik bilgisiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçerek devam edin.", requestId: request.id },
+        error: { code: "CUSTOMER_ALREADY_EXISTS", message: "Bu kimlik bilgisiyle kayıtlı bir misafir zaten var. Mevcut misafiri seçerek devam edin.", requestId: request.id },
       });
     }
     return reply.status(409).send({

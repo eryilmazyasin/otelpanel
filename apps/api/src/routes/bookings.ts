@@ -485,8 +485,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             eq(customerProperties.propertyId, input.propertyId),
             eq(customers.id, input.primaryGuest.customerId),
           )).limit(1);
-        if (!customer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Seçilen müşteri bu tesiste bulunamadı.");
-        if (customer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteriyle rezervasyon oluşturulamaz.");
+        if (!customer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Seçilen misafir bu tesiste bulunamadı.");
+        if (customer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş misafirle rezervasyon oluşturulamaz.");
       } else {
         if (requestedNormalizedEmail) {
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, requestedNormalizedEmail)}, 0))`);
@@ -494,7 +494,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             eq(customers.tenantId, request.auth.tenantId),
             eq(customers.normalizedEmail, requestedNormalizedEmail),
           )).limit(1);
-          if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı müşteri zaten var. Kayıtlı müşterilerden seçim yaparak devam edin.");
+          if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı misafir zaten var. Kayıtlı misafirlerden seçim yaparak devam edin.");
         }
         if (requestedIdentityHash) {
           const identityType = input.primaryGuest.identityType ?? "national_id";
@@ -505,7 +505,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             eq(customers.identityType, identityType),
             eq(customers.identityHash, requestedIdentityHash),
           )).limit(1);
-          if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı müşteri zaten var. Mevcut müşteriyi seçerek devam edin.");
+          if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı misafir zaten var. Mevcut misafiri seçerek devam edin.");
         }
         [customer] = await tx.insert(customers).values({
           tenantId: request.auth.tenantId,
@@ -521,7 +521,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           identityCiphertext: requestedIdentityCiphertext,
           identityHash: requestedIdentityHash,
         }).returning();
-        if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Müşteri kaydı oluşturulamadı.");
+        if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Misafir kaydı oluşturulamadı.");
         await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: customer.id });
       }
 
@@ -582,7 +582,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             .where(eq(customers.id, guest.customerId)).limit(1);
           guestCustomer = existingGuestCustomer?.customers;
           if (!guestCustomer) throw new AppError(404, "CUSTOMER_NOT_FOUND", "Eklenen konaklayan bu tesiste bulunamadı.");
-          if (guestCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş bir müşteri konaklayan olarak eklenemez.");
+          if (guestCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş bir misafir konaklayan olarak eklenemez.");
         } else {
           if (guestNormalizedEmail) {
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${getCustomerEmailLockKey(request.auth.tenantId, guestNormalizedEmail)}, 0))`);
@@ -590,7 +590,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
               eq(customers.tenantId, request.auth.tenantId),
               eq(customers.normalizedEmail, guestNormalizedEmail),
             )).limit(1);
-            if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın e-posta adresi kayıtlı bir müşteriye ait. Kayıtlı müşterilerden seçim yaparak devam edin.");
+            if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın e-posta adresi kayıtlı bir misafire ait. Kayıtlı misafirlerden seçim yaparak devam edin.");
           }
           if (guestIdentityHash) {
             const identityType = guest.identityType ?? "national_id";
@@ -601,7 +601,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
               eq(customers.identityType, identityType),
               eq(customers.identityHash, guestIdentityHash),
             )).limit(1);
-            if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın kimlik bilgisi kayıtlı bir müşteriye ait. Kayıtlı müşteriyi seçerek devam edin.");
+            if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Ek konaklayanın kimlik bilgisi kayıtlı bir misafire ait. Kayıtlı misafiri seçerek devam edin.");
           }
           [guestCustomer] = await tx.insert(customers).values({
             tenantId: request.auth.tenantId,
@@ -617,12 +617,12 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             identityCiphertext: guestIdentityCiphertext,
             identityHash: guestIdentityHash,
           }).returning();
-          if (!guestCustomer) throw new AppError(500, "INTERNAL_ERROR", "Ek konaklayan müşteri kaydı oluşturulamadı.");
+          if (!guestCustomer) throw new AppError(500, "INTERNAL_ERROR", "Ek konaklayan misafir kaydı oluşturulamadı.");
           await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: guestCustomer.id });
         }
 
         if (linkedCustomerIds.has(guestCustomer.id)) {
-          throw new AppError(400, "VALIDATION_ERROR", "Aynı müşteri bir rezervasyona birden fazla kez eklenemez.");
+          throw new AppError(400, "VALIDATION_ERROR", "Aynı misafir bir rezervasyona birden fazla kez eklenemez.");
         }
         linkedCustomerIds.add(guestCustomer.id);
         await tx.insert(bookingGuests).values({

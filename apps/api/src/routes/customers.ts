@@ -69,7 +69,7 @@ const groupBookings = (rows: Array<{
 const customerRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
 
-  app.get("/customers/suggestions", async (request) => {
+  app.get("/guests/suggestions", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerSuggestionQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -129,7 +129,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, result);
   });
 
-  app.get("/customers", async (request) => {
+  app.get("/guests", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerListQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -218,7 +218,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, result);
   });
 
-  app.post("/customers", async (request, reply) => {
+  app.post("/guests", async (request, reply) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const input = createCustomerSchema.parse(request.body);
     requireProperty(request, input.propertyId);
@@ -251,7 +251,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           eq(customers.tenantId, request.auth.tenantId),
           eq(customers.normalizedEmail, normalizedEmail),
         )).limit(1);
-        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı bir müşteri zaten var. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.");
+        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresiyle kayıtlı bir misafir zaten var. Mevcut misafiri seçin veya farklı bir e-posta kullanın.");
       }
       const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
       if (identityHash) {
@@ -263,7 +263,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           eq(customers.identityType, identityType),
           eq(customers.identityHash, identityHash),
         )).limit(1);
-        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı bir müşteri zaten bulunuyor.");
+        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisiyle kayıtlı bir misafir zaten bulunuyor.");
       }
       const [customer] = await tx.insert(customers).values({
         tenantId: request.auth.tenantId,
@@ -279,7 +279,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         identityCiphertext: input.identityNumber ? encryptSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null,
         identityHash,
       }).returning({ id: customers.id, version: customers.version });
-      if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Müşteri oluşturulamadı.");
+      if (!customer) throw new AppError(500, "INTERNAL_ERROR", "Misafir oluşturulamadı.");
       await tx.insert(customerProperties).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, customerId: customer.id });
       await tx.insert(auditLogs).values({
         tenantId: request.auth.tenantId,
@@ -296,7 +296,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(201).send(sendData(request, result));
   });
 
-  app.get("/customers/:customerId", async (request) => {
+  app.get("/guests/:customerId", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerDetailQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -319,7 +319,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
       }).from(customerProperties)
         .innerJoin(customers, eq(customers.id, customerProperties.customerId))
         .where(and(eq(customers.id, customerId), eq(customerProperties.propertyId, query.propertyId))).limit(1);
-      if (!customer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      if (!customer) throw new AppError(404, "NOT_FOUND", "Misafir bulunamadı.");
 
       const bookingRows = await tx.select({
         id: bookings.id,
@@ -355,7 +355,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, result);
   });
 
-  app.post("/customers/:customerId/identity/reveal", async (request, reply) => {
+  app.post("/guests/:customerId/identity/reveal", async (request, reply) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerDetailQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -373,8 +373,8 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           eq(customerProperties.propertyId, query.propertyId),
         ))
         .limit(1);
-      if (!customer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
-      if (!customer.identityCiphertext) throw new AppError(409, "CONFLICT", "Müşterinin kayıtlı kimlik veya pasaport numarası bulunmuyor.");
+      if (!customer) throw new AppError(404, "NOT_FOUND", "Misafir bulunamadı.");
+      if (!customer.identityCiphertext) throw new AppError(409, "CONFLICT", "Misafirin kayıtlı kimlik veya pasaport numarası bulunmuyor.");
 
       let identityNumber: string;
       try {
@@ -408,7 +408,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, revealed);
   });
 
-  app.patch("/customers/:customerId", async (request) => {
+  app.patch("/guests/:customerId", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = customerDetailQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -424,8 +424,8 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
       }).from(customerProperties)
         .innerJoin(customers, eq(customers.id, customerProperties.customerId))
         .where(and(eq(customers.id, customerId), eq(customerProperties.propertyId, query.propertyId))).limit(1);
-      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
-      if (accessibleCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş müşteri düzenlenemez. Önce kaydı geri yükleyin.");
+      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Misafir bulunamadı.");
+      if (accessibleCustomer.archivedAt) throw new AppError(409, "CUSTOMER_ARCHIVED", "Arşivlenmiş misafir düzenlenemez. Önce kaydı geri yükleyin.");
       if (accessibleCustomer.identityCiphertext && input.identityType && input.identityType !== accessibleCustomer.identityType && !input.identityNumber) {
         throw new AppError(400, "VALIDATION_ERROR", "Belge türü değiştirildiğinde yeni kimlik veya pasaport numarası da girilmelidir.");
       }
@@ -437,7 +437,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           ne(customers.id, customerId),
           eq(customers.normalizedEmail, normalizedEmail),
         )).limit(1);
-        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresi başka bir müşteride kayıtlı. Mevcut müşteriyi seçin veya farklı bir e-posta kullanın.");
+        if (duplicateEmail) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu e-posta adresi başka bir misafirde kayıtlı. Mevcut misafiri seçin veya farklı bir e-posta kullanın.");
       }
       const identityHash = input.identityNumber ? hashSensitiveValue(input.identityNumber, app.config.PII_ENCRYPTION_KEY) : null;
       if (identityHash) {
@@ -449,7 +449,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
           eq(customers.identityType, identityType),
           eq(customers.identityHash, identityHash),
         )).limit(1);
-        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisi başka bir müşteri kaydında kullanılıyor.");
+        if (duplicate) throw new AppError(409, "CUSTOMER_ALREADY_EXISTS", "Bu kimlik bilgisi başka bir misafir kaydında kullanılıyor.");
       }
       const [row] = await tx.update(customers).set({
         firstName: input.firstName,
@@ -465,7 +465,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         version: sql`${customers.version} + 1`,
         updatedAt: new Date(),
       }).where(and(eq(customers.id, customerId), eq(customers.version, input.version))).returning({ id: customers.id, version: customers.version });
-      if (!row) throw new AppError(409, "VERSION_CONFLICT", "Müşteri başka bir kullanıcı tarafından güncellendi. Sayfayı yenileyip tekrar deneyin.");
+      if (!row) throw new AppError(409, "VERSION_CONFLICT", "Misafir başka bir kullanıcı tarafından güncellendi. Sayfayı yenileyip tekrar deneyin.");
       await tx.insert(auditLogs).values({
         tenantId: request.auth.tenantId,
         propertyId: query.propertyId,
@@ -481,7 +481,7 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, updated);
   });
 
-  app.post("/customers/:customerId/archive", async (request) => {
+  app.post("/guests/:customerId/archive", async (request) => {
     requireRoles(request, ["owner"]);
     const query = customerDetailQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -493,26 +493,26 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         eq(customerProperties.propertyId, query.propertyId),
         eq(customerProperties.customerId, customerId),
       )).limit(1);
-      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Misafir bulunamadı.");
       const activeBookings = await tx.select({ id: bookings.id }).from(bookingGuests)
         .innerJoin(bookings, eq(bookings.id, bookingGuests.bookingId))
         .where(and(eq(bookingGuests.customerId, customerId), inArray(bookings.status, [...activeBookingStatuses])))
         .limit(1);
-      if (activeBookings.length > 0) throw new AppError(409, "CUSTOMER_HAS_ACTIVE_BOOKING", "Aktif veya yaklaşan rezervasyonu bulunan müşteri arşivlenemez.");
+      if (activeBookings.length > 0) throw new AppError(409, "CUSTOMER_HAS_ACTIVE_BOOKING", "Aktif veya yaklaşan rezervasyonu bulunan misafir arşivlenemez.");
       const [customer] = await tx.update(customers).set({
         archivedAt: new Date(),
         version: sql`${customers.version} + 1`,
         updatedAt: new Date(),
       }).where(and(eq(customers.id, customerId), eq(customers.version, input.version), isNull(customers.archivedAt)))
         .returning({ id: customers.id, version: customers.version });
-      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Müşteri kaydı değişti veya zaten arşivlendi.");
+      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Misafir kaydı değişti veya zaten arşivlendi.");
       await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: query.propertyId, actorUserId: request.auth.userId, action: "customer.archived", entityType: "customer", entityId: customerId, metadata: { previousVersion: input.version } });
       return customer;
     });
     return sendData(request, result);
   });
 
-  app.post("/customers/:customerId/restore", async (request) => {
+  app.post("/guests/:customerId/restore", async (request) => {
     requireRoles(request, ["owner"]);
     const query = customerDetailQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
@@ -524,14 +524,14 @@ const customerRoutes: FastifyPluginAsync = async (app) => {
         eq(customerProperties.propertyId, query.propertyId),
         eq(customerProperties.customerId, customerId),
       )).limit(1);
-      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Müşteri bulunamadı.");
+      if (!accessibleCustomer) throw new AppError(404, "NOT_FOUND", "Misafir bulunamadı.");
       const [customer] = await tx.update(customers).set({
         archivedAt: null,
         version: sql`${customers.version} + 1`,
         updatedAt: new Date(),
       }).where(and(eq(customers.id, customerId), eq(customers.version, input.version), isNotNull(customers.archivedAt)))
         .returning({ id: customers.id, version: customers.version });
-      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Müşteri kaydı değişti veya zaten aktif durumda.");
+      if (!customer) throw new AppError(409, "VERSION_CONFLICT", "Misafir kaydı değişti veya zaten aktif durumda.");
       await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: query.propertyId, actorUserId: request.auth.userId, action: "customer.restored", entityType: "customer", entityId: customerId, metadata: { previousVersion: input.version } });
       return customer;
     });
