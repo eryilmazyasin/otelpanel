@@ -21,6 +21,11 @@ export const addRefundSchema = folioMutationBaseSchema.extend({
   reference: z.string().trim().max(100).optional(),
 });
 
+export const reverseFolioEntrySchema = z.object({
+  reason: z.string().trim().min(3, "İptal nedeni en az 3 karakter olmalıdır.").max(200, "İptal nedeni en fazla 200 karakter olabilir."),
+});
+
 export type AddChargeInput = z.infer<typeof addChargeSchema>;
 export type AddPaymentInput = z.infer<typeof addPaymentSchema>;
 export type AddRefundInput = z.infer<typeof addRefundSchema>;
+export type ReverseFolioEntryInput = z.infer<typeof reverseFolioEntrySchema>;

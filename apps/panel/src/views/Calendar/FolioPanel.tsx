@@ -11,8 +11,10 @@ import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Folio, FolioPanelProps } from "../../types.js";
-import type { FolioChargeCategory, FolioEntryMode, FolioMutationInput, FolioPaymentMethod } from "./FolioPanel.types.js";
+import type { FolioChargeCategory, FolioEntryMode, FolioMutationInput, FolioPaymentMethod, FolioReversalInput } from "./FolioPanel.types.js";
+import { FolioReversalDialog } from "./FolioReversalDialog.js";
 import { folioChargeCategoryLabels, folioChargeCategoryOptions } from "./folioChargeCategory.js";
+import { canReverseFolioEntry } from "./folioEntryActions.js";
 import { folioPaymentMethodLabels, folioPaymentMethodOptions } from "./folioPaymentMethod.js";
 
 const formatMoney = (amount: string, currency: string) => new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(Number(amount) / 100);
@@ -26,6 +28,7 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
   const [entryMode, setEntryMode] = useState<FolioEntryMode>("charge");
   const [chargeCategory, setChargeCategory] = useState<FolioChargeCategory | "">("");
   const [paymentMethod, setPaymentMethod] = useState<FolioPaymentMethod | "">("");
+  const [reversalEntryId, setReversalEntryId] = useState<string | null>(null);
   const folioQuery = useQuery({ queryKey: ["folio", folioId], queryFn: () => apiRequest<Folio>(`/folios/${folioId}`) });
   const mutation = useMutation({
     mutationFn: (input: FolioMutationInput) => apiRequest(`/folios/${folioId}/${input.kind}`, {
@@ -47,14 +50,26 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
       await queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
     },
   });
+  const reversalMutation = useMutation({
+    mutationFn: ({ entryId, reason }: FolioReversalInput) => apiRequest(`/folios/${folioId}/entries/${entryId}/reverse`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ reason }),
+    }),
+    onSuccess: async () => {
+      setReversalEntryId(null);
+      await queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
+    },
+  });
   const folio = folioQuery.data;
 
   if (folioQuery.isLoading) return <p className="text-sm text-slate-500">Folyo yükleniyor…</p>;
   if (!folio) return <p className="text-sm text-red-600">Folyo görüntülenemedi.</p>;
-  const canRefund = role === "owner" || role === "manager";
-  const activeEntryMode = !canRefund && entryMode === "refund" ? "payment" : entryMode;
+  const canManageFinances = role === "owner" || role === "manager";
+  const activeEntryMode = !canManageFinances && entryMode === "refund" ? "payment" : entryMode;
   const amountMinor = BigInt(Math.round(Number(amount || 0) * 100));
   const refundExceedsAvailable = amountMinor > BigInt(folio.refundableMinor);
+  const reversalEntry = folio.entries.find((entry) => entry.id === reversalEntryId) ?? null;
 
   const submitRefund = async () => {
     if (!paymentMethod || !description || !amount || refundExceedsAvailable) return;
@@ -79,19 +94,25 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
             <span className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-500">{entry.type === "payment" ? <CreditCard size={14} /> : <Banknote size={14} />}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm text-slate-700">{entry.description}</span>
-              {(entry.type === "payment" || entry.type === "refund") && entry.paymentMethod && <span className="mt-0.5 block text-[11px] text-slate-400">{entry.type === "refund" ? "İade · " : ""}{folioPaymentMethodLabels[entry.paymentMethod]}</span>}
-              {entry.type === "extra" && entry.category && <span className="mt-0.5 block text-[11px] text-slate-400">{entry.category === "room" ? "Oda" : folioChargeCategoryLabels[entry.category]}</span>}
+              <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                {(entry.type === "payment" || entry.type === "refund") && entry.paymentMethod && <span>{entry.type === "refund" ? "İade · " : ""}{folioPaymentMethodLabels[entry.paymentMethod]}</span>}
+                {entry.type === "extra" && entry.category && <span>{entry.category === "room" ? "Oda" : folioChargeCategoryLabels[entry.category]}</span>}
+                {entry.isReversed && <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">İptal edildi</span>}
+              </span>
             </span>
-            <span className="text-sm font-medium text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              {canReverseFolioEntry(entry, canManageFinances, folio.isClosed) && <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0" aria-label={`${entry.description} ekstra ücretini iptal et`} title="Ekstra ücreti iptal et" onClick={() => { reversalMutation.reset(); setReversalEntryId(entry.id); }}><Undo2 size={14} /></Button>}
+              <span className="min-w-24 text-right text-sm font-medium tabular-nums text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
+            </span>
           </div>
         ))}
       </div>
       {!folio.isClosed && bookingStatus !== "cancelled" && (
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
-          <div className={cn("grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2", canRefund ? "grid-cols-3" : "grid-cols-2")} aria-label="Folyo hareket türü">
+          <div className={cn("grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2", canManageFinances ? "grid-cols-3" : "grid-cols-2")} aria-label="Folyo hareket türü">
             <button type="button" aria-pressed={activeEntryMode === "charge"} disabled={mutation.isPending} onClick={() => setEntryMode("charge")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "charge" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><ReceiptText size={15} /> Ekstra ekle</button>
             <button type="button" aria-pressed={activeEntryMode === "payment"} disabled={mutation.isPending} onClick={() => setEntryMode("payment")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "payment" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><CreditCard size={15} /> Tahsilat al</button>
-            {canRefund && <button type="button" aria-pressed={activeEntryMode === "refund"} disabled={mutation.isPending} onClick={() => setEntryMode("refund")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "refund" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><Undo2 size={15} /> İade yap</button>}
+            {canManageFinances && <button type="button" aria-pressed={activeEntryMode === "refund"} disabled={mutation.isPending} onClick={() => setEntryMode("refund")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "refund" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><Undo2 size={15} /> İade yap</button>}
           </div>
           <MoneyInput value={amount} onValueChange={setAmount} currency={folio.currency} aria-label="Tutar" placeholder="0,00" />
           <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={activeEntryMode === "charge" ? "Ekstra açıklaması" : activeEntryMode === "refund" ? "İade açıklaması" : "Açıklama (isteğe bağlı)"} className="focus-ring h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm" />
@@ -111,6 +132,15 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
         </div>
       )}
       {mutation.error && <p className="mt-2 text-xs text-red-600">{mutation.error.message}</p>}
+      <FolioReversalDialog
+        entry={reversalEntry}
+        currency={folio.currency}
+        open={Boolean(reversalEntry)}
+        isPending={reversalMutation.isPending}
+        errorMessage={reversalMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) { reversalMutation.reset(); setReversalEntryId(null); } }}
+        onConfirm={(reason) => { if (reversalEntry) reversalMutation.mutate({ entryId: reversalEntry.id, reason }); }}
+      />
     </section>
   );
 }

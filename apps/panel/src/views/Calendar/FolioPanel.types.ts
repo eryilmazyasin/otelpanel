@@ -6,3 +6,8 @@ export type FolioMutationInput =
   | { kind: "charges"; category: FolioChargeCategory }
   | { kind: "payments"; paymentMethod: FolioPaymentMethod }
   | { kind: "refunds"; paymentMethod: FolioPaymentMethod };
+
+export type FolioReversalInput = {
+  entryId: string;
+  reason: string;
+};

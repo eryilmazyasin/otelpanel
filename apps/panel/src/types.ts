@@ -74,6 +74,8 @@ export type FolioEntry = {
   description: string;
   category: "room" | "minibar" | "restaurant" | "other" | null;
   paymentMethod: "cash" | "credit_card" | "bank_transfer" | "other" | null;
+  reversesEntryId: string | null;
+  isReversed: boolean;
   createdAt: string;
 };
 

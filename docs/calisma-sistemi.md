@@ -295,3 +295,32 @@ Manuel test:
 13. Kapalı folyoya yeni hareket eklemeyi deneyin.
 
 Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; iade yalnızca yetkili rolde ve kalan tahsilat sınırı içinde kaydedilir; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
+
+### CS-FOL-002 — Manuel ekstra ücret iptali
+
+Mevcut davranış:
+
+- Finansal hareketler silinmez veya geçmişe dönük değiştirilmez.
+- Yalnızca açık folyodaki manuel `extra` hareketi kullanıcıya “Ekstra ücreti iptal et” olarak sunulan işlemle düzeltilebilir.
+- Bu işlem tüm rezervasyonu veya folyoyu geri almaz; yalnızca seçilen ekstra ücretin bakiyedeki etkisini tamamen sıfırlar.
+- Finansal iz korunur: orijinal hareket “İptal edildi” olarak kalır ve aynı tutarı bakiyeden düşüren bağlantılı teknik bir `reversal` hareketi oluşturulur.
+- Ekstra ücret iptalini yalnızca işletme sahibi veya yönetici yapabilir.
+- En az 3, en fazla 200 karakterlik iptal nedeni zorunludur.
+- Aynı ekstra ücret ikinci kez iptal edilemez; eş zamanlı istekler folyo satırı kilitlenerek sıralanır.
+- Otomatik oda ücretleri bu işlemle iptal edilemez; rezervasyon tarih veya fiyat düzenleme akışı kullanılır.
+- Yanlış tahsilat, ekstra ücret iptali yerine iade işlemiyle düzeltilir.
+- Kapalı folyodaki ekstra ücret iptal edilemez.
+- İptal nedeni, orijinal hareket, teknik ters kayıt ve işlemi yapan kullanıcı audit kaydında saklanır.
+
+Manuel test:
+
+1. Açık folyoya manuel minibar veya restoran ekstrası ekleyin.
+2. Resepsiyon rolünde ekstra satırında ücret iptal ikonunun görünmediğini kontrol edin.
+3. İşletme sahibi veya yönetici rolünde ücret iptal ikonunu seçin; üç karakterden kısa nedenle onaylamayı deneyin.
+4. Geçerli bir neden girip önce vazgeçin; folyo hareketlerinin ve bakiyenin değişmediğini kontrol edin.
+5. İşlemi yeniden açıp onaylayın; orijinal hareketin “İptal edildi” etiketini, ücret iptali satırını ve bakiyenin ekstra öncesindeki değere döndüğünü kontrol edin.
+6. Aynı ekstra ücreti yeniden iptal etmeye çalışın.
+7. Otomatik oda ücreti, tahsilat ve iade satırlarında ücret iptal ikonunun sunulmadığını kontrol edin.
+8. Check-out ile folyoyu kapatıp daha önce iptal edilmemiş bir ekstra üzerinde işlem yapmayı deneyin.
+
+Beklenen sonuç: Yalnızca yetkili kullanıcı açık folyodaki manuel ekstra ücreti bir kez iptal edebilir; ücretin bakiyedeki etkisi tamamen kaldırılır, orijinal finansal iz korunur ve diğer hareket türleri değişmez.

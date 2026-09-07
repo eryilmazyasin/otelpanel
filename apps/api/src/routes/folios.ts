@@ -3,10 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
-import { addChargeSchema, addPaymentSchema, addRefundSchema } from "@otelpanel/contracts";
+import { addChargeSchema, addPaymentSchema, addRefundSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
 import { auditLogs, folioEntries, folios, idempotencyKeys, withTenant } from "@otelpanel/db";
 
 import { getRefundableFolioAmount, getSignedFolioAmount } from "../domain/folio-balance.js";
+import { getFolioEntryReversalState, getReversedFolioEntryIds } from "../domain/folio-reversal.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireRoles } from "../lib/permissions.js";
 
@@ -40,11 +41,12 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
       const entries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
       const balanceMinor = entries.reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n);
+      const reversedEntryIds = getReversedFolioEntryIds(entries);
       return {
         ...folio,
         balanceMinor: balanceMinor.toString(),
         refundableMinor: getRefundableFolioAmount(entries).toString(),
-        entries: entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString() })),
+        entries: entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString(), isReversed: reversedEntryIds.has(entry.id) })),
       };
     });
     return sendData(request, result);
@@ -141,6 +143,75 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
     requireRoles(request, ["owner", "manager"]);
     const input = addRefundSchema.parse(request.body);
     const result = await addEntry(request, "refund", input);
+    return reply.status(201).send(sendData(request, result));
+  });
+
+  app.post("/folios/:folioId/entries/:entryId/reverse", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const params = request.params as { folioId: string; entryId: string };
+    const folioId = uuidSchema.parse(params.folioId);
+    const entryId = uuidSchema.parse(params.entryId);
+    const input = reverseFolioEntrySchema.parse(request.body);
+    const key = getIdempotencyKey(request);
+    const hash = createHash("sha256").update(JSON.stringify({ folioId, entryId, reason: input.reason })).digest("hex");
+    const idempotencyId = randomUUID();
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [existing] = await tx.select().from(idempotencyKeys).where(and(
+        eq(idempotencyKeys.tenantId, request.auth.tenantId),
+        eq(idempotencyKeys.key, key),
+      )).limit(1);
+      if (existing) {
+        if (existing.requestHash !== hash) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Bu anahtar farklı bir finansal işlem için kullanılmış.");
+        if (existing.responseBody) return existing.responseBody;
+        throw new AppError(409, "CONFLICT", "Aynı finansal işlem halen devam ediyor.");
+      }
+
+      const [folio] = await tx.select().from(folios).where(and(
+        eq(folios.id, folioId),
+        eq(folios.propertyId, request.auth.propertyId),
+      )).for("update").limit(1);
+      if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
+      if (folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı folyodaki ekstra ücret iptal edilemez.");
+
+      const entries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folioId));
+      const target = entries.find((entry) => entry.id === entryId);
+      if (!target) throw new AppError(404, "NOT_FOUND", "İptal edilecek ekstra ücret bulunamadı.");
+      const reversalState = getFolioEntryReversalState(target, entries);
+      if (reversalState === "unsupported") throw new AppError(409, "CONFLICT", "Yalnızca manuel eklenen ekstra ücretler iptal edilebilir.");
+      if (reversalState === "already_reversed") throw new AppError(409, "CONFLICT", "Bu ekstra ücret daha önce iptal edilmiş.");
+
+      await tx.insert(idempotencyKeys).values({
+        id: idempotencyId,
+        tenantId: request.auth.tenantId,
+        key,
+        requestHash: hash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      const [reversal] = await tx.insert(folioEntries).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        folioId,
+        type: "reversal",
+        amountMinor: target.amountMinor,
+        description: `Ücret iptali: ${input.reason}`,
+        reversesEntryId: target.id,
+        createdBy: request.auth.userId,
+      }).returning();
+      if (!reversal) throw new AppError(500, "INTERNAL_ERROR", "Ekstra ücret iptal kaydı oluşturulamadı.");
+      const response = { ...reversal, amountMinor: reversal.amountMinor.toString(), isReversed: false };
+      await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: response }).where(eq(idempotencyKeys.id, idempotencyId));
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: "folio.entry_reversed",
+        entityType: "folio",
+        entityId: folioId,
+        metadata: { entryId: target.id, reversalEntryId: reversal.id, reason: input.reason },
+      });
+      return response;
+    });
     return reply.status(201).send(sendData(request, result));
   });
 };
