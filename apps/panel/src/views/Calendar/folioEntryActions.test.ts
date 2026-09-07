@@ -12,6 +12,7 @@ const extra: FolioEntry = {
   paymentMethod: null,
   reversesEntryId: null,
   isReversed: false,
+  createdByName: "Demo Yönetici",
   createdAt: "2026-09-07T12:00:00.000Z",
 };
 

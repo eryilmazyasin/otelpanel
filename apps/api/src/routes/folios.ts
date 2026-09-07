@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
 import { addChargeSchema, addPaymentSchema, addRefundSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, folioEntries, folios, idempotencyKeys, withTenant } from "@otelpanel/db";
+import { auditLogs, folioEntries, folios, idempotencyKeys, properties, users, withTenant } from "@otelpanel/db";
 
 import { getRefundableFolioAmount, getSignedFolioAmount } from "../domain/folio-balance.js";
 import { getFolioEntryReversalState, getReversedFolioEntryIds } from "../domain/folio-reversal.js";
@@ -34,19 +34,28 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const folioId = (request.params as { folioId: string }).folioId;
     const result = await withTenant(app.db, request.auth, async (tx) => {
-      const [folio] = await tx.select().from(folios).where(and(
+      const [folioResult] = await tx.select({ folio: folios, timezone: properties.timezone }).from(folios).innerJoin(properties, and(
+        eq(properties.id, folios.propertyId),
+        eq(properties.tenantId, folios.tenantId),
+      )).where(and(
         eq(folios.id, folioId),
         eq(folios.propertyId, request.auth.propertyId),
       )).limit(1);
-      if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
-      const entries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
+      if (!folioResult) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
+      const { folio, timezone } = folioResult;
+      const entryRows = await tx.select({ entry: folioEntries, createdByName: users.name }).from(folioEntries).innerJoin(
+        users,
+        eq(users.id, folioEntries.createdBy),
+      ).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
+      const entries = entryRows.map(({ entry }) => entry);
       const balanceMinor = entries.reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n);
       const reversedEntryIds = getReversedFolioEntryIds(entries);
       return {
         ...folio,
+        timezone,
         balanceMinor: balanceMinor.toString(),
         refundableMinor: getRefundableFolioAmount(entries).toString(),
-        entries: entries.map((entry) => ({ ...entry, amountMinor: entry.amountMinor.toString(), isReversed: reversedEntryIds.has(entry.id) })),
+        entries: entryRows.map(({ entry, createdByName }) => ({ ...entry, amountMinor: entry.amountMinor.toString(), createdByName, isReversed: reversedEntryIds.has(entry.id) })),
       };
     });
     return sendData(request, result);

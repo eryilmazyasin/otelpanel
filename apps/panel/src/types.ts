@@ -76,12 +76,14 @@ export type FolioEntry = {
   paymentMethod: "cash" | "credit_card" | "bank_transfer" | "other" | null;
   reversesEntryId: string | null;
   isReversed: boolean;
+  createdByName: string;
   createdAt: string;
 };
 
 export type Folio = {
   id: string;
   currency: string;
+  timezone: string;
   isClosed: boolean;
   balanceMinor: string;
   refundableMinor: string;

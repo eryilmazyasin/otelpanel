@@ -277,6 +277,8 @@ Mevcut davranış:
 - Folyo bakiyesinin sıfır olması check-out için zorunlu değildir.
 - Sıfır olmayan bakiyeyle Takvim rezervasyon detayından veya Operasyon sayfasından check-out yapılırken bakiye türü ve tutarı gösterilir; kullanıcıya kapanıştan sonra yeni tahsilat veya iade eklenemeyeceği bildirilir.
 - Kapalı folyoya ek ücret, ödeme veya iade hareketi eklenemez.
+- Her folyo hareketinde hareket türü, işlem tarihi ve saati ile işlemi yapan kullanıcının adı gösterilir. Tarih ve saat tesisin kayıtlı saat dilimine göre biçimlendirilir.
+- Bir ekstra ücret iptal kaydı, bağlı olduğu orijinal ekstra ücretin açıklamasını gösterir.
 
 Manuel test:
 
@@ -293,6 +295,7 @@ Manuel test:
 11. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
 12. Uyarıyı onaylayarak check-out yapın.
 13. Kapalı folyoya yeni hareket eklemeyi deneyin.
+14. Farklı kullanıcılarla folyo hareketi oluşturup hareket türü, işlem zamanı ve kullanıcı adının doğru gösterildiğini kontrol edin.
 
 Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; iade yalnızca yetkili rolde ve kalan tahsilat sınırı içinde kaydedilir; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
 

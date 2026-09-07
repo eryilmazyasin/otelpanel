@@ -13,8 +13,9 @@ import { useAuthStore } from "../../store/auth.js";
 import type { Folio, FolioPanelProps } from "../../types.js";
 import type { FolioChargeCategory, FolioEntryMode, FolioMutationInput, FolioPaymentMethod, FolioReversalInput } from "./FolioPanel.types.js";
 import { FolioReversalDialog } from "./FolioReversalDialog.js";
-import { folioChargeCategoryLabels, folioChargeCategoryOptions } from "./folioChargeCategory.js";
+import { folioChargeCategoryOptions } from "./folioChargeCategory.js";
 import { canReverseFolioEntry } from "./folioEntryActions.js";
+import { getFolioEntryAuditLabel } from "./folioEntryPresentation.js";
 import { folioPaymentMethodLabels, folioPaymentMethodOptions } from "./folioPaymentMethod.js";
 
 const formatMoney = (amount: string, currency: string) => new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(Number(amount) / 100);
@@ -89,23 +90,23 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
         <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
       </div>
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-        {folio.entries.map((entry) => (
-          <div key={entry.id} className="flex items-center gap-3 px-3 py-3">
+        {folio.entries.map((entry) => {
+          const auditLabel = getFolioEntryAuditLabel(entry, folio.entries, folio.timezone);
+          return <div key={entry.id} className="flex min-h-16 items-center gap-3 px-3 py-3">
             <span className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-500">{entry.type === "payment" ? <CreditCard size={14} /> : <Banknote size={14} />}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm text-slate-700">{entry.description}</span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                {(entry.type === "payment" || entry.type === "refund") && entry.paymentMethod && <span>{entry.type === "refund" ? "İade · " : ""}{folioPaymentMethodLabels[entry.paymentMethod]}</span>}
-                {entry.type === "extra" && entry.category && <span>{entry.category === "room" ? "Oda" : folioChargeCategoryLabels[entry.category]}</span>}
-                {entry.isReversed && <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">İptal edildi</span>}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm text-slate-700">{entry.description}</span>
+                {entry.isReversed && <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">İptal edildi</span>}
               </span>
+              <span className="mt-0.5 block truncate text-[11px] text-slate-400" title={auditLabel}>{auditLabel}</span>
             </span>
-            <span className="flex shrink-0 items-center gap-2">
+            <span className="flex shrink-0 items-center justify-end gap-1">
               {canReverseFolioEntry(entry, canManageFinances, folio.isClosed) && <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0" aria-label={`${entry.description} ekstra ücretini iptal et`} title="Ekstra ücreti iptal et" onClick={() => { reversalMutation.reset(); setReversalEntryId(entry.id); }}><Undo2 size={14} /></Button>}
-              <span className="min-w-24 text-right text-sm font-medium tabular-nums text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
+              <span className="text-right text-sm font-medium tabular-nums text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
             </span>
-          </div>
-        ))}
+          </div>;
+        })}
       </div>
       {!folio.isClosed && bookingStatus !== "cancelled" && (
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
