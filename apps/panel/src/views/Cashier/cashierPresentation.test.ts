@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime } from "./cashierPresentation.js";
+import { formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus } from "./cashierPresentation.js";
 
 describe("cashier presentation", () => {
   it("formats money in the property's currency", () => {
@@ -12,5 +12,10 @@ describe("cashier presentation", () => {
     expect(formatCashierBusinessDate("2026-09-08")).toBe("8 Eylül 2026");
     expect(formatCashierBusinessWindow("2026-09-08", "04:00:00")).toBe("8 Eylül 04:00 – 9 Eylül 04:00");
     expect(formatCashierMovementTime("2026-09-08T12:30:00.000Z", "Europe/Istanbul")).toBe("15:30");
+  });
+
+  it("marks only the current business day as active", () => {
+    expect(getCashierBusinessDayStatus("2026-09-08", "2026-09-08")).toBe("active");
+    expect(getCashierBusinessDayStatus("2026-09-07", "2026-09-08")).toBe("completed");
   });
 });

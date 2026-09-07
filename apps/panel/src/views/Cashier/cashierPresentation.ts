@@ -33,3 +33,7 @@ export const formatCashierMovementTime = (createdAt: string, timezone: string) =
   hourCycle: "h23",
   timeZone: timezone,
 }).format(new Date(createdAt));
+
+export const getCashierBusinessDayStatus = (businessDate: string, currentBusinessDate: string) => (
+  businessDate === currentBusinessDate ? "active" : "completed"
+);

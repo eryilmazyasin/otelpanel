@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Banknote, ChevronLeft, ChevronRight, CreditCard, Info, Landmark, RotateCcw, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, Info, Landmark, RotateCcw, WalletCards } from "lucide-react";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -11,7 +11,7 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
-import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime } from "./cashierPresentation.js";
+import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus } from "./cashierPresentation.js";
 
 const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
   cash: Banknote,
@@ -41,6 +41,7 @@ export function CashierPage() {
 
   if (!property) return null;
   const summary = summaryQuery.data;
+  const businessDayStatus = getCashierBusinessDayStatus(businessDate, currentBusinessDate);
   const setBusinessDate = (date: string) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("date", resolveCashierBusinessDate(date, currentBusinessDate));
@@ -54,13 +55,18 @@ export function CashierPage() {
         <div>
           <p className="mb-1 text-sm font-medium text-teal-700">Finans</p>
           <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Kasa</h1>
-          <p className="mb-0 mt-2 text-sm text-slate-500">Güncel işletme günündeki tahsilat ve ödeme iadelerini takip edin.</p>
+          <p className="mb-0 mt-2 text-sm text-slate-500">Seçilen işletme günündeki tahsilat ve ödeme iadelerini takip edin.</p>
         </div>
       </div>
 
       <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="m-0 text-sm font-medium text-slate-800">{formatCashierBusinessDate(businessDate)} işletme günü</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="m-0 text-sm font-medium text-slate-800">{formatCashierBusinessDate(businessDate)} işletme günü</p>
+            {businessDayStatus === "active"
+              ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"><Clock3 size={12} />Devam ediyor</span>
+              : <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"><CheckCircle2 size={12} />Tamamlandı</span>}
+          </div>
           <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, property.businessDayCutoff)} · {property.timezone}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

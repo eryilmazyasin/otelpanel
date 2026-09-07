@@ -386,6 +386,8 @@ Mevcut davranış:
 - Güncel işletme gününden sonraki tarihler seçilemez; geçersiz veya gelecek tarih içeren bağlantılar güncel işletme gününe yönlendirilir.
 - Seçilen işletme günü URL'deki `date` parametresinde saklanır; sayfa yenilendiğinde veya bağlantı paylaşıldığında aynı gün korunur.
 - Özet kartları, ödeme yöntemi dağılımı ve hareket listesi seçilen işletme gününe göre birlikte yenilenir.
+- Tesisin kapanış saatine göre hesaplanan güncel işletme günü `Devam ediyor`, geçmiş işletme günleri otomatik olarak `Tamamlandı` etiketiyle gösterilir.
+- `Tamamlandı` etiketi manuel kasa mutabakatı veya fiziksel para sayımı yapıldığı anlamına gelmez; yalnızca ilgili işletme günü zaman aralığının sona erdiğini belirtir.
 - Bu aşamada kasa vardiyası kapatma işlemi bulunmaz.
 
 Manuel test:
@@ -403,5 +405,6 @@ Manuel test:
 11. Tarih seçiciden geçmiş bir gün seçin; sayfayı yenileyip aynı tarihin URL'de ve ekranda korunduğunu kontrol edin.
 12. Sonraki gün düğmesiyle güncel işletme gününü aşmayı ve URL'ye gelecek veya geçersiz bir tarih yazmayı deneyin.
 13. `Bugün` düğmesiyle güncel işletme gününe dönün.
+14. Güncel işletme gününde `Devam ediyor`, geçmiş bir işletme gününde `Tamamlandı` etiketinin gösterildiğini kontrol edin.
 
-Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez ve kat hizmetleri rolü finansal özete erişemez.
+Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez, işletme gününün devam veya tamamlanma durumu otomatik anlaşılır ve kat hizmetleri rolü finansal özete erişemez.
