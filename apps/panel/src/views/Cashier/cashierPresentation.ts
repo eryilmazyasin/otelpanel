@@ -37,3 +37,7 @@ export const formatCashierMovementTime = (createdAt: string, timezone: string) =
 export const getCashierBusinessDayStatus = (businessDate: string, currentBusinessDate: string) => (
   businessDate === currentBusinessDate ? "active" : "completed"
 );
+
+export const resolveCashierBusinessDayCutoff = (summaryCutoff: string | undefined, currentPropertyCutoff: string) => (
+  summaryCutoff ?? currentPropertyCutoff
+);

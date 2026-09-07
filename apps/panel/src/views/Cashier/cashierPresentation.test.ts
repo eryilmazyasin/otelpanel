@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus } from "./cashierPresentation.js";
+import { formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus, resolveCashierBusinessDayCutoff } from "./cashierPresentation.js";
 
 describe("cashier presentation", () => {
   it("formats money in the property's currency", () => {
@@ -17,5 +17,10 @@ describe("cashier presentation", () => {
   it("marks only the current business day as active", () => {
     expect(getCashierBusinessDayStatus("2026-09-08", "2026-09-08")).toBe("active");
     expect(getCashierBusinessDayStatus("2026-09-07", "2026-09-08")).toBe("completed");
+  });
+
+  it("prefers the selected day's recorded cutoff over the current property setting", () => {
+    expect(resolveCashierBusinessDayCutoff("04:00:00", "01:48:00")).toBe("04:00:00");
+    expect(resolveCashierBusinessDayCutoff(undefined, "01:48:00")).toBe("01:48:00");
   });
 });

@@ -11,7 +11,7 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
-import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus } from "./cashierPresentation.js";
+import { cashierPaymentMethodLabels, formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney, formatCashierMovementTime, getCashierBusinessDayStatus, resolveCashierBusinessDayCutoff } from "./cashierPresentation.js";
 
 const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
   cash: Banknote,
@@ -42,6 +42,7 @@ export function CashierPage() {
   if (!property) return null;
   const summary = summaryQuery.data;
   const businessDayStatus = getCashierBusinessDayStatus(businessDate, currentBusinessDate);
+  const displayedBusinessDayCutoff = resolveCashierBusinessDayCutoff(summary?.businessDayCutoff, property.businessDayCutoff);
   const setBusinessDate = (date: string) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("date", resolveCashierBusinessDate(date, currentBusinessDate));
@@ -67,7 +68,7 @@ export function CashierPage() {
               ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"><Clock3 size={12} />Devam ediyor</span>
               : <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"><CheckCircle2 size={12} />Tamamlandı</span>}
           </div>
-          <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, property.businessDayCutoff)} · {property.timezone}</p>
+          <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, displayedBusinessDayCutoff)} · {property.timezone}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1">
