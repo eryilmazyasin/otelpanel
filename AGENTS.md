@@ -63,8 +63,10 @@ Use Node.js 22 or newer and pnpm. Run project commands through the scripts defin
 ## Browser and Playwright Usage
 
 - Do not run Playwright for routine UI changes, visual spot checks, or changes that can be verified through code inspection, focused tests, and type checking.
-- Use Playwright only when a specific UI problem cannot be confidently diagnosed or verified with lighter methods, or when the user explicitly requests browser automation.
-- Before using Playwright, state the unresolved UI question it is intended to answer.
+- If the root cause is identified from the code and the fix directly addresses that cause, do not use Playwright merely to confirm the UI behavior.
+- Use Playwright only for highly specific UI problems that remain unresolved after code inspection and lighter verification methods, or when the user explicitly requests browser automation.
+- Before using Playwright, state the exact unresolved browser behavior it is intended to investigate. If there is no unresolved question, do not run it.
+- Always obtain the user's explicit approval immediately before every Playwright run. Earlier approval, implied approval, or general permission does not carry over to a later run.
 - Keep any browser run narrowly scoped, avoid mutating real user data, and remove generated browser artifacts after verification.
 
 ## Common Commands

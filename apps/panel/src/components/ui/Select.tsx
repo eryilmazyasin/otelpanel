@@ -44,7 +44,7 @@ export function Select({
           position="popper"
           sideOffset={5}
           collisionPadding={8}
-          className="z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+          className="z-[100] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
         >
           <SelectPrimitive.Viewport>
             {options.map((option) => (
