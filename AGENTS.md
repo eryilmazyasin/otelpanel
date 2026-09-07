@@ -1,0 +1,82 @@
+# OtelPanel Agent Guide
+
+These instructions apply to the entire repository. A nested `AGENTS.md` may add more specific rules for its directory.
+
+## Project Overview
+
+OtelPanel is a multi-tenant hotel PMS MVP built as a TypeScript pnpm monorepo.
+
+- `apps/panel`: React, Vite, TanStack Query, React Hook Form, Tailwind CSS
+- `apps/api`: Fastify API
+- `packages/contracts`: Shared Zod schemas and API contracts
+- `packages/db`: Drizzle ORM schema, migrations, tenant isolation, and seed data
+- `docs/calisma-sistemi.md`: Verified product behavior and manual acceptance scenarios
+
+Use Node.js 22 or newer and pnpm. Run project commands through the scripts defined in `package.json`.
+
+## Working Principles
+
+- Inspect the relevant code, sibling names, and existing patterns before making changes.
+- Search for an existing helper, component, contract, or convention before creating a new one.
+- Keep changes focused on the requested behavior. Do not perform unrelated refactors or cleanup.
+- Preserve user changes and all existing comments unless the user explicitly asks to change them.
+- For multi-step work, briefly report the completed step and the next step before continuing.
+- Treat red boxes or red markings in user screenshots as the primary area of focus.
+- Never print, commit, or expose secrets from environment files or runtime configuration.
+
+## Code Conventions
+
+- Do not declare `type` or `interface` definitions inside React component files. Put them in `types.ts` or `{ComponentName}.types.ts`, depending on scope.
+- Use `PascalCase` for React components and UI or feature folders under `src/components` and `src/views`.
+- Use `camelCase` for regular functions and helpers, and `usePascalCase` for custom hooks.
+- Keep infrastructure folders lowercase.
+- Match the casing and naming style of sibling files before creating a file, function, or folder.
+- Prefer clear names and small focused units over explanatory comments.
+- Add concise comments when the intent is not obvious, especially for business rules, invariants, exceptions, workarounds, and edge cases.
+- Do not remove, rewrite, or tidy existing comments unless explicitly requested.
+- Keep shared request and response validation in `packages/contracts`; do not duplicate API schemas in the panel and API.
+
+## Product Behavior Documentation
+
+- `docs/calisma-sistemi.md` is the source of truth for verified OtelPanel business rules and manual acceptance scenarios.
+- Review that document whenever a change affects observable PMS behavior. Add, update, or remove the relevant scenario in the same change.
+- Document only behavior that is implemented in code or verified in the running system. Do not present planned or assumed behavior as current behavior.
+- When a business rule changes, update its manual test steps and expected result as well.
+- Purely visual changes that do not alter behavior do not require a scenario update.
+
+## Database Changes
+
+- Change the Drizzle schema first, then generate migrations with `pnpm db:generate`.
+- Inspect generated SQL before applying it. Do not hand-edit generated migration metadata.
+- Preserve existing data unless the requested behavior explicitly requires a data migration.
+- Use the existing tenant-scoped access patterns and keep database constraints as the final concurrency-safe guard where applicable.
+
+## Verification
+
+- Husky and pre-commit hooks already enforce lint and type checks. Write code expected to pass them, but do not repeatedly run repository-wide lint or typecheck commands after every edit.
+- Prefer the narrowest useful check: test the changed file or affected package, then run that package's typecheck when appropriate.
+- Use repository scripts such as `pnpm --filter <package> test` and `pnpm --filter <package> typecheck` instead of invoking tool binaries directly.
+- Add or update focused tests for business rules, validation, and non-trivial logic.
+- Run `git diff --check` before handing off code changes.
+- Investigate test failures related to the changed area; never hide or silently ignore them.
+
+## Browser and Playwright Usage
+
+- Do not run Playwright for routine UI changes, visual spot checks, or changes that can be verified through code inspection, focused tests, and type checking.
+- Use Playwright only when a specific UI problem cannot be confidently diagnosed or verified with lighter methods, or when the user explicitly requests browser automation.
+- Before using Playwright, state the unresolved UI question it is intended to answer.
+- Keep any browser run narrowly scoped, avoid mutating real user data, and remove generated browser artifacts after verification.
+
+## Common Commands
+
+```bash
+pnpm dev
+pnpm --filter @otelpanel/panel test
+pnpm --filter @otelpanel/panel typecheck
+pnpm --filter @otelpanel/api test
+pnpm --filter @otelpanel/api typecheck
+pnpm --filter @otelpanel/contracts test
+pnpm --filter @otelpanel/db typecheck
+pnpm db:generate
+pnpm db:migrate
+```

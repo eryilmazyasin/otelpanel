@@ -10,6 +10,14 @@ export const bookingStatusSchema = z.enum([
   "no_show",
 ]);
 
+export const cancellationReasonSchema = z.enum([
+  "guest_request",
+  "duplicate",
+  "payment_failed",
+  "date_change",
+  "other",
+]);
+
 export const guestInputSchema = z.object({
   customerId: uuidSchema.optional(),
   roomId: uuidSchema,
@@ -81,6 +89,11 @@ export const bookingActionSchema = z.object({
   version: z.number().int().positive(),
 });
 
+export const cancelBookingActionSchema = bookingActionSchema.extend({
+  cancellationReason: cancellationReasonSchema,
+  cancellationNote: z.string().trim().max(500, "İptal açıklaması en fazla 500 karakter olabilir.").optional(),
+});
+
 export const bookingListQuerySchema = z.object({
   propertyId: uuidSchema,
   from: dateSchema,
@@ -88,5 +101,6 @@ export const bookingListQuerySchema = z.object({
 }).refine((value) => value.to > value.from, { message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.", path: ["to"] });
 
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;
+export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;

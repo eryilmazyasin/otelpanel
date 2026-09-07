@@ -168,6 +168,10 @@ export const bookings = pgTable("bookings", {
   currency: varchar("currency", { length: 3 }).default("TRY").notNull(),
   source: varchar("source", { length: 50 }).default("direct").notNull(),
   notes: text("notes"),
+  cancellationReason: varchar("cancellation_reason", { length: 50 }),
+  cancellationNote: varchar("cancellation_note", { length: 500 }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
   version: integer("version").default(1).notNull(),
   ...timestamps,
 }, (table) => [

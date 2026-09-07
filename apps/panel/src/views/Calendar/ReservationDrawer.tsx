@@ -22,10 +22,12 @@ import { useAuthStore } from "../../store/auth.js";
 import type { ReservationDrawerProps } from "../../types.js";
 import { CustomerCombobox } from "../Customers/CustomerCombobox.js";
 import type { CustomerSuggestion } from "../Customers/Customers.types.js";
-import type { ReservationFormValues } from "./Calendar.types.js";
+import type { BookingActionInput, ReservationFormValues } from "./Calendar.types.js";
 import { BookingStayEditor } from "./BookingStayEditor.js";
+import { CancellationDialog } from "./CancellationDialog.js";
 import { FolioPanel } from "./FolioPanel.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
+import { cancellationReasonLabels } from "./cancellationReason.js";
 import { reservationFormSchema } from "./reservationForm.js";
 
 const statusLabels = {
@@ -43,6 +45,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const queryClient = useQueryClient();
   const [isEditingStay, setIsEditingStay] = useState(false);
   const [isStayEditorDirty, setIsStayEditorDirty] = useState(false);
+  const [cancellationDialogOpen, setCancellationDialogOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -158,16 +161,23 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   });
 
   const actionMutation = useMutation({
-    mutationFn: (action: "check-in" | "check-out" | "cancel") => apiRequest(`/bookings/${booking?.id}/${action}`, {
+    mutationFn: (input: BookingActionInput) => apiRequest(`/bookings/${booking?.id}/${input.action}`, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ version: booking?.version }),
+      body: JSON.stringify({
+        version: booking?.version,
+        ...(input.action === "cancel" ? {
+          cancellationReason: input.cancellationReason,
+          cancellationNote: input.cancellationNote,
+        } : {}),
+      }),
     }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
       ]);
+      setCancellationDialogOpen(false);
       onOpenChange(false);
     },
   });
@@ -213,10 +223,10 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     const isEarlyCheckout = booking.rooms.some((room) => room.checkOut > businessDate);
     const checkout = () => {
       if (isEarlyCheckout && !window.confirm("Planlanan çıkış tarihi henüz gelmedi. Erken check-out yapılsın mı? Oda kirli durumuna geçirilecek ve folyo kapatılacaktır.")) return;
-      actionMutation.mutate("check-out");
+      actionMutation.mutate({ action: "check-out" });
     };
 
-    return (
+    return (<>
       <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]}`} open={open} onOpenChange={closeExistingSafely}>
         {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onDirtyChange={setIsStayEditorDirty} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
         <div className="space-y-2">
@@ -250,11 +260,17 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           </ul>
         </section>}
         {booking.notes && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{booking.notes}</p>}
+        {booking.status === "cancelled" && <section className="mt-4 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-900">
+          <p className="m-0 font-semibold">İptal bilgisi</p>
+          <p className="mb-0 mt-1 text-xs leading-5">Neden: {booking.cancellationReason ? cancellationReasonLabels[booking.cancellationReason] : "Kaydedilmemiş"}</p>
+          {booking.cancellationNote && <p className="mb-0 mt-1 text-xs leading-5">Açıklama: {booking.cancellationNote}</p>}
+          {booking.cancelledAt && <p className="mb-0 mt-1 text-xs leading-5">İptal zamanı: {format(new Date(booking.cancelledAt), "d MMM yyyy, HH:mm", { locale: tr })}</p>}
+        </section>}
         <div className="mt-5 flex flex-wrap gap-2">
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
-          {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate("check-in")}>Check-in yap</Button>}
+          {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button onClick={checkout}>Check-out yap</Button>}
-          {booking.status === "confirmed" && <Button variant="danger" onClick={() => window.confirm("Rezervasyon iptal edilsin mi?") && actionMutation.mutate("cancel")}>İptal et</Button>}
+          {booking.status === "confirmed" && <Button variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
         </div>
         {hasFutureArrival && booking.status === "confirmed" && <p className="mt-2 text-xs text-amber-700">Planlanan giriş tarihinden önce check-in yapılamaz.</p>}
         {booking.status === "confirmed" && guestsWithoutIdentity.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Check-in öncesinde kimlik bilgisi tamamlanmalı: {guestsWithoutIdentity.map((guest) => `${guest.firstName} ${guest.lastName}`).join(", ")}. “Rezervasyonu düzenle” ile bilgileri girebilirsiniz.</p>}
@@ -262,7 +278,15 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         {booking.folioId && <FolioPanel folioId={booking.folioId} bookingStatus={booking.status} />}
         </>}
       </Drawer>
-    );
+      <CancellationDialog
+        booking={booking}
+        open={cancellationDialogOpen}
+        isPending={actionMutation.isPending}
+        errorMessage={actionMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setCancellationDialogOpen(nextOpen); }}
+        onConfirm={(input) => actionMutation.mutate({ action: "cancel", ...input })}
+      />
+    </>);
   }
 
   return (

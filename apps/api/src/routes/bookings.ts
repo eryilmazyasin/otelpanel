@@ -6,6 +6,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   bookingActionSchema,
   bookingListQuerySchema,
+  cancelBookingActionSchema,
+  cancellationReasonSchema,
   createBookingSchema,
   getBusinessDate,
   updateBookingSchema,
@@ -68,6 +70,10 @@ const buildBookingViews = (
   currency: booking.currency,
   source: booking.source,
   notes: booking.notes,
+  cancellationReason: booking.cancellationReason ? cancellationReasonSchema.parse(booking.cancellationReason) : null,
+  cancellationNote: booking.cancellationNote,
+  cancelledAt: booking.cancelledAt,
+  cancelledBy: booking.cancelledBy,
   version: booking.version,
   primaryGuest: (() => {
     const guest = guestRows.find((item) => item.bookingId === booking.id && item.isPrimary);
@@ -124,6 +130,10 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         currency: bookings.currency,
         source: bookings.source,
         notes: bookings.notes,
+        cancellationReason: bookings.cancellationReason,
+        cancellationNote: bookings.cancellationNote,
+        cancelledAt: bookings.cancelledAt,
+        cancelledBy: bookings.cancelledBy,
         version: bookings.version,
         createdAt: bookings.createdAt,
         updatedAt: bookings.updatedAt,
@@ -788,10 +798,11 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
   const registerAction = (path: string, targetStatus: BookingStatus) => {
     app.post(path, async (request) => {
       requireRoles(request, ["owner", "manager", "reception"]);
-      const input = bookingActionSchema.parse(request.body);
+      const cancellationInput = targetStatus === "cancelled" ? cancelBookingActionSchema.parse(request.body) : null;
+      const input = cancellationInput ?? bookingActionSchema.parse(request.body);
       const bookingId = (request.params as { bookingId: string }).bookingId;
       const idempotencyKey = requireIdempotencyKey(request);
-      const hash = createRequestHash({ bookingId, targetStatus, version: input.version });
+      const hash = createRequestHash({ bookingId, targetStatus, ...input });
       const idempotencyId = randomUUID();
       const updated = await withTenant(app.db, request.auth, async (tx) => {
         const [existing] = await tx.select().from(idempotencyKeys).where(and(
@@ -833,7 +844,17 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
         assertBookingActionDate(targetStatus, bookingRoomDates, getBusinessDate(new Date(), property.timezone, property.businessDayCutoff));
 
-        const [row] = await tx.update(bookings).set({ status: targetStatus, version: current.version + 1, updatedAt: new Date() })
+        const [row] = await tx.update(bookings).set({
+          status: targetStatus,
+          version: current.version + 1,
+          updatedAt: new Date(),
+          ...(cancellationInput ? {
+            cancellationReason: cancellationInput.cancellationReason,
+            cancellationNote: cancellationInput.cancellationNote || null,
+            cancelledAt: new Date(),
+            cancelledBy: request.auth.userId,
+          } : {}),
+        })
           .where(and(eq(bookings.id, bookingId), eq(bookings.version, input.version))).returning();
         if (!row) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         await tx.update(bookingRooms).set({ occupancyStatus: targetStatus, updatedAt: new Date() }).where(eq(bookingRooms.bookingId, bookingId));
@@ -865,6 +886,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           action: `booking.${targetStatus}`,
           entityType: "booking",
           entityId: bookingId,
+          metadata: cancellationInput ? { cancellationReason: cancellationInput.cancellationReason } : undefined,
         });
         await tx.insert(outboxEvents).values({
           tenantId: request.auth.tenantId,

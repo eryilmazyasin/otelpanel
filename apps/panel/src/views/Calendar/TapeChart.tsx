@@ -75,6 +75,7 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
                     className={cn(
                       "focus-ring absolute top-2.5 z-10 h-[52px] overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
                       bookingStatusStyles[booking.status].tape,
+                      booking.status === "cancelled" && "opacity-60",
                     )}
                   >
                     <span className="flex items-center gap-1.5 leading-5">

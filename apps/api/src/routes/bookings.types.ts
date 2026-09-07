@@ -1,4 +1,4 @@
-import type { BookingStatus } from "@otelpanel/contracts";
+import type { BookingStatus, CancellationReason } from "@otelpanel/contracts";
 
 export type BookingRoomView = {
   id: string;
@@ -32,6 +32,10 @@ export type BookingView = {
   currency: string;
   source: string;
   notes: string | null;
+  cancellationReason: CancellationReason | null;
+  cancellationNote: string | null;
+  cancelledAt: Date | null;
+  cancelledBy: string | null;
   version: number;
   primaryGuest: {
     id: string;

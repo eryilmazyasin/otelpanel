@@ -12,6 +12,10 @@ Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 
 Demo kullanıcısı seed işlemi sonrasında `demo@otelpanel.local` / `Demo1234!` bilgileridir.
 
+## Ürün davranışları
+
+Doğrulanmış iş kuralları ve manuel kabul senaryoları için [OtelPanel Çalışma Sistemi](docs/calisma-sistemi.md) belgesine bakın.
+
 ## Mimari ilkeler
 
 - PostgreSQL RLS, uygulama katmanındaki tenant kontrollerinin arkasında ikinci güvenlik sınırıdır.

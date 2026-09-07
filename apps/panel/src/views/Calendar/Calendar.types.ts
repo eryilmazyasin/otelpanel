@@ -1,7 +1,13 @@
 import type { z } from "zod";
 
+import type { CancellationReason } from "@otelpanel/contracts";
+
 import type { Booking, CalendarSelection, CalendarView, Room } from "../../types.js";
 import type { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
+
+export type BookingActionInput =
+  | { action: "check-in" | "check-out" }
+  | { action: "cancel"; cancellationReason: CancellationReason; cancellationNote?: string };
 
 export type CalendarHeaderProps = {
   from: Date;

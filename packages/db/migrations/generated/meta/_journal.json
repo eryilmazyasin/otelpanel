@@ -43,6 +43,13 @@
       "when": 1788649358002,
       "tag": "0005_petite_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788773374865,
+      "tag": "0006_serious_stellaris",
+      "breakpoints": true
     }
   ]
 }
