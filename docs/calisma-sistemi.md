@@ -64,16 +64,21 @@ Mevcut davranış:
 - Zamanında çıkış ve sıfır bakiye birlikteyse işlem doğrudan tamamlanır.
 - Erken çıkış veya sıfır olmayan bakiye varsa kullanıcıdan onay alınır; iki koşul birlikteyse tek pencerede hem erken çıkış hem bakiye bilgisi gösterilir.
 - Check-out sonrasında rezervasyona bağlı odalar `dirty` durumuna geçirilir.
-- Rezervasyonun folyosu kapatılır ve kapalı folyoya yeni finansal hareket eklenemez.
+- Sıfır bakiyeli folyo check-out ile kapanır.
+- Borç veya fazla ödeme bakiyesi bulunan folyo check-out sonrasında tahsilat ya da ödeme iadesi yapılabilmesi için açık kalır.
+- Check-out yapılmış rezervasyona yeni ekstra ücret eklenemez.
+- Check-out sonrasında açık kalan folyo, tahsilat, ödeme iadesi veya mevcut ekstra ücret iptaliyle sıfır bakiyeye ulaştığında otomatik kapanır.
 
 Manuel test:
 
 1. Çıkış tarihi gelecekte olan, check-in yapılmış bir rezervasyonda check-out seçin.
 2. Sıfır olmayan folyo bakiyesiyle Takvim rezervasyon detayından check-out seçin; erken çıkış ve bakiye bilgilerinin tek pencerede gösterildiğini kontrol edin.
 3. Uyarıdan vazgeçip rezervasyonun değişmediğini kontrol edin; işlemi yeniden açıp onaylayın.
-4. Rezervasyon durumunu, oda temizlik durumunu ve folyo durumunu kontrol edin.
+4. Rezervasyon durumunu, oda temizlik durumunu ve bakiyeli folyonun açık kaldığını kontrol edin.
+5. Check-out sonrasında yeni ekstra ücret eklenemediğini ve tahsilat alınabildiğini kontrol edin.
+6. Kalan bakiyenin tamamını tahsil edip folyonun otomatik kapandığını kontrol edin.
 
-Beklenen sonuç: Rezervasyon “Çıkış yaptı”, oda “Kirli” ve folyo kapalı olur.
+Beklenen sonuç: Rezervasyon “Çıkış yaptı” ve oda “Kirli” olur; folyo sıfır bakiyede kapanır, bakiye varsa finansal işlemler için açık kalır ve bakiye sıfırlandığında otomatik kapanır.
 
 ### CS-RES-004 — Gelmedi işlemi
 
@@ -114,7 +119,7 @@ Mevcut davranış:
 - Geliş kartındaki “Gelmedi” işlemi, rezervasyona bağlı tüm odaları belirten geri alınamaz işlem onayı alındıktan sonra uygulanır.
 - Çıkış kartından hızlı check-out yapılabilir.
 - Çıkış kartında folyo durumu “Ödeme tamamlandı”, “Tahsil edilecek”, “Fazla ödeme/iade” veya “Bakiye bilgisi yok” olarak gösterilir.
-- Folyo bakiyesinin sıfır olmaması check-out işlemini engellemez; kullanıcıya folyonun kapanacağı ve sonradan yeni finansal hareket eklenemeyeceği açıklanarak onay alınır.
+- Folyo bakiyesinin sıfır olmaması check-out işlemini engellemez; kullanıcıya konaklamanın tamamlanacağı ve folyonun bakiye işlemleri için açık kalacağı açıklanarak onay alınır.
 - Hızlı işlemler kartın taşıdığı güncel rezervasyon sürümüyle gönderilir; arada değişmiş bir rezervasyon eski veriyle güncellenmez.
 - Hızlı işlem tamamlandığında rezervasyon operasyon listesinden çıkar ve takvim ile oda verileri yenilenir.
 
@@ -273,9 +278,11 @@ Mevcut davranış:
 - Yeni iade kalan iade edilebilir tutarı aşamaz; bu sınır arayüzde gösterilir ve API tarafından da kontrol edilir.
 - İade yöntemi folyo hareket listesinde gösterilir ve iade tutarı folyo bakiyesini artırır.
 - Finansal hareketler doğrudan değiştirilmez; düzeltmeler ters kayıt veya iade hareketiyle yapılır.
-- Check-out folyonun kapanmasına neden olur.
+- Check-out sırasında yalnızca sıfır bakiyeli folyo kapanır; borçlu veya fazla ödemeli folyo açık kalır.
 - Folyo bakiyesinin sıfır olması check-out için zorunlu değildir.
-- Sıfır olmayan bakiyeyle Takvim rezervasyon detayından veya Operasyon sayfasından check-out yapılırken bakiye türü ve tutarı gösterilir; kullanıcıya kapanıştan sonra yeni tahsilat veya iade eklenemeyeceği bildirilir.
+- Sıfır olmayan bakiyeyle Takvim rezervasyon detayından veya Operasyon sayfasından check-out yapılırken bakiye türü ve tutarı gösterilir; kullanıcıya folyonun tahsilat veya ödeme iadesi için açık kalacağı bildirilir.
+- Check-out yapılmış rezervasyonun açık folyosuna yeni ekstra ücret eklenemez; yalnızca bakiyeyi sonuçlandıran tahsilat, ödeme iadesi ve mevcut ekstra ücret iptali işlemleri yapılabilir.
+- Check-out sonrasında açık kalan folyo bakiyesi sıfırlandığında otomatik kapanır.
 - Kapalı folyoya ek ücret, ödeme veya iade hareketi eklenemez.
 - Her folyo hareketinde hareket türü, işlem tarihi ve saati ile işlemi yapan kullanıcının adı gösterilir. Tarih ve saat tesisin kayıtlı saat dilimine göre biçimlendirilir.
 - Bir ekstra ücret iptal kaydı, bağlı olduğu orijinal ekstra ücretin açıklamasını gösterir.
@@ -294,10 +301,11 @@ Manuel test:
 10. İadeden sonra kalan iade edilebilir tutarın ve folyo bakiyesinin güncellendiğini kontrol edin.
 11. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
 12. Uyarıyı onaylayarak check-out yapın.
-13. Kapalı folyoya yeni hareket eklemeyi deneyin.
-14. Farklı kullanıcılarla folyo hareketi oluşturup hareket türü, işlem zamanı ve kullanıcı adının doğru gösterildiğini kontrol edin.
+13. Bakiyeli check-out sonrasında yeni ekstra eklemeyi ve tahsilat almayı ayrı ayrı deneyin.
+14. Son tahsilatla bakiyeyi sıfırlayıp folyonun kapandığını, ardından yeni hareket eklenemediğini kontrol edin.
+15. Farklı kullanıcılarla folyo hareketi oluşturup hareket türü, işlem zamanı ve kullanıcı adının doğru gösterildiğini kontrol edin.
 
-Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; iade yalnızca yetkili rolde ve kalan tahsilat sınırı içinde kaydedilir; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
+Beklenen sonuç: Form yalnızca seçilen işlem alanlarını gösterir; kategorisiz veya açıklamasız ekstra ve yöntemsiz tahsilat eklenemez; seçilen kategori veya yöntem hareket satırında doğru görünür; iade yalnızca yetkili rolde ve kalan tahsilat sınırı içinde kaydedilir; hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; ayrılmış rezervasyona yeni ekstra eklenemez ve folyo bakiye sıfırlandığında kapanır.
 
 ### CS-FOL-002 — Manuel ekstra ücret iptali
 
@@ -327,3 +335,31 @@ Manuel test:
 8. Check-out ile folyoyu kapatıp daha önce iptal edilmemiş bir ekstra üzerinde işlem yapmayı deneyin.
 
 Beklenen sonuç: Yalnızca yetkili kullanıcı açık folyodaki manuel ekstra ücreti bir kez iptal edebilir; ücretin bakiyedeki etkisi tamamen kaldırılır, orijinal finansal iz korunur ve diğer hareket türleri değişmez.
+
+## Kasa ve günlük tahsilat
+
+### CS-KASA-001 — Günlük kasa özeti
+
+Mevcut davranış:
+
+- Kasa sayfasını işletme sahibi, yönetici ve resepsiyon rolleri görüntüleyebilir; kat hizmetleri rolüne sayfa ve menü bağlantısı sunulmaz.
+- Sayfa, tesisin saat dilimi ve iş günü kapanış saati kullanılarak hesaplanan güncel işletme gününü gösterir.
+- İşletme günü, seçili tarihteki kapanış saatinden ertesi tarihteki aynı saate kadar olan zaman aralığıdır.
+- Toplam tahsilat yalnızca folyo `payment` hareketlerinden; toplam iade yalnızca folyo `refund` hareketlerinden hesaplanır.
+- Manuel ekstra ücret iptalinde misafire para çıkışı olmadığı için oluşan `reversal` hareketi ödeme iadesi toplamına eklenmez.
+- Net tahsilat, toplam tahsilattan toplam iadenin düşülmesiyle hesaplanır.
+- Oda ücreti, ekstra ücret, indirim ve ekstra ücret iptali kasa hareketi sayılmaz.
+- Tahsilat ve iadeler `Nakit`, `Kredi / banka kartı`, `Banka havalesi` ve `Diğer` yöntemlerine göre ayrı ayrı gösterilir.
+- Yöntem bilgisi bulunmayan eski tahsilat veya iade kayıtları toplamdan kaybolmaması için `Diğer` yöntemi altında değerlendirilir.
+- Bu aşamada yalnızca güncel işletme günü görüntülenir; geçmiş tarih seçimi ve kasa vardiyası kapatma işlemi bulunmaz.
+
+Manuel test:
+
+1. Açık bir folyoya her ödeme yöntemiyle ayrı tahsilatlar ekleyin.
+2. Kasa sayfasını açıp toplam tahsilatı, net tahsilatı ve yöntem dağılımını kontrol edin.
+3. Yetkili kullanıcıyla tahsilatlardan birine iade ekleyip toplam iade, net tahsilat ve ilgili yöntem değerini yeniden kontrol edin.
+4. Folyoya oda ücreti ve manuel ekstra ekleyip Kasa sayfasını yenileyin.
+5. İşletme günü kapanış saatinden önce ve sonra oluşturulan test tahsilatlarının doğru işletme gününe dahil edildiğini kontrol edin.
+6. Kat hizmetleri rolüyle Kasa menüsünü ve `/cashier` adresini açmayı deneyin.
+
+Beklenen sonuç: Yalnızca gerçek tahsilat ve iade hareketleri doğru işletme günü ile ödeme yöntemi altında toplanır; ücret hareketleri kasa toplamlarını değiştirmez ve kat hizmetleri rolü finansal özete erişemez.

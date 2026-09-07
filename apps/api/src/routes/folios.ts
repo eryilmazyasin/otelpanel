@@ -4,9 +4,9 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
 import { addChargeSchema, addPaymentSchema, addRefundSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, folioEntries, folios, idempotencyKeys, properties, users, withTenant } from "@otelpanel/db";
+import { auditLogs, bookings, folioEntries, folios, idempotencyKeys, properties, users, withTenant } from "@otelpanel/db";
 
-import { getRefundableFolioAmount, getSignedFolioAmount } from "../domain/folio-balance.js";
+import { getFolioBalance, getRefundableFolioAmount, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { getFolioEntryReversalState, getReversedFolioEntryIds } from "../domain/folio-reversal.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireRoles } from "../lib/permissions.js";
@@ -48,7 +48,7 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         eq(users.id, folioEntries.createdBy),
       ).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
       const entries = entryRows.map(({ entry }) => entry);
-      const balanceMinor = entries.reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n);
+      const balanceMinor = getFolioBalance(entries);
       const reversedEntryIds = getReversedFolioEntryIds(entries);
       return {
         ...folio,
@@ -88,6 +88,11 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       )).for("update").limit(1);
       if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
       if (folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı folyoya yeni hareket eklenemez.");
+      const [booking] = await tx.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, folio.bookingId)).limit(1);
+      if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
+      if (type === "extra" && booking.status !== "confirmed" && booking.status !== "checked_in") {
+        throw new AppError(409, "CONFLICT", "Tamamlanmış rezervasyona yeni ekstra ücret eklenemez.");
+      }
 
       if (type === "refund") {
         const entries = await tx.select({
@@ -119,6 +124,15 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         createdBy: request.auth.userId,
       }).returning();
       if (!entry) throw new AppError(500, "INTERNAL_ERROR", "Folyo hareketi oluşturulamadı.");
+      if (booking.status === "checked_out") {
+        const updatedEntries = await tx.select({
+          type: folioEntries.type,
+          amountMinor: folioEntries.amountMinor,
+        }).from(folioEntries).where(eq(folioEntries.folioId, folioId));
+        if (shouldCloseDepartedFolio(updatedEntries)) {
+          await tx.update(folios).set({ isClosed: true, updatedAt: new Date() }).where(eq(folios.id, folioId));
+        }
+      }
       const response = { ...entry, amountMinor: entry.amountMinor.toString() };
       await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: response }).where(eq(idempotencyKeys.id, idempotencyId));
       await tx.insert(auditLogs).values({
@@ -208,6 +222,11 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         createdBy: request.auth.userId,
       }).returning();
       if (!reversal) throw new AppError(500, "INTERNAL_ERROR", "Ekstra ücret iptal kaydı oluşturulamadı.");
+      const [booking] = await tx.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, folio.bookingId)).limit(1);
+      if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
+      if (booking.status === "checked_out" && shouldCloseDepartedFolio([...entries, reversal])) {
+        await tx.update(folios).set({ isClosed: true, updatedAt: new Date() }).where(eq(folios.id, folioId));
+      }
       const response = { ...reversal, amountMinor: reversal.amountMinor.toString(), isReversed: false };
       await tx.update(idempotencyKeys).set({ responseStatus: 201, responseBody: response }).where(eq(idempotencyKeys.id, idempotencyId));
       await tx.insert(auditLogs).values({

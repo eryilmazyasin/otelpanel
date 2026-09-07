@@ -37,7 +37,7 @@ import {
 } from "@otelpanel/db";
 
 import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights, getBookingOperation } from "../domain/booking-state.js";
-import { getSignedFolioAmount } from "../domain/folio-balance.js";
+import { getFolioBalance, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { AppError, sendData } from "../lib/api-error.js";
@@ -180,9 +180,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         const primaryGuest = bookingGuestRows.find((guest) => guest.isPrimary);
         const bookingFolio = operationFolioRows.find((folio) => folio.bookingId === booking.id);
         const folioBalanceMinor = bookingFolio
-          ? operationFolioEntryRows
-            .filter((entry) => entry.folioId === bookingFolio.id)
-            .reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n)
+          ? getFolioBalance(operationFolioEntryRows.filter((entry) => entry.folioId === bookingFolio.id))
           : null;
         // Oda hazırlığı bilgilendiricidir; mevcut check-in engeli yalnızca tarih ve kimlik kurallarından gelir.
         const unreadyRoomNames = bookingRoomRows
@@ -960,6 +958,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!current) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
         if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         assertBookingTransition(current.status, targetStatus);
+        let checkoutFolioMetadata: Record<string, string | boolean> | undefined;
 
         if (targetStatus === "checked_in") {
           const stayingGuests = await tx.select({
@@ -1008,7 +1007,19 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
               changedBy: request.auth.userId,
             });
           }
-          await tx.update(folios).set({ isClosed: true, updatedAt: new Date() }).where(eq(folios.bookingId, bookingId));
+          const [checkoutFolio] = await tx.select().from(folios).where(eq(folios.bookingId, bookingId)).for("update").limit(1);
+          if (!checkoutFolio) throw new AppError(404, "NOT_FOUND", "Rezervasyon folyosu bulunamadı.");
+          const checkoutFolioEntries = await tx.select({
+            type: folioEntries.type,
+            amountMinor: folioEntries.amountMinor,
+          }).from(folioEntries).where(eq(folioEntries.folioId, checkoutFolio.id));
+          const checkoutFolioBalance = getFolioBalance(checkoutFolioEntries);
+          const isFolioClosed = shouldCloseDepartedFolio(checkoutFolioEntries);
+          await tx.update(folios).set({
+            isClosed: isFolioClosed,
+            updatedAt: new Date(),
+          }).where(eq(folios.id, checkoutFolio.id));
+          checkoutFolioMetadata = { folioBalanceMinor: checkoutFolioBalance.toString(), folioClosed: isFolioClosed };
         }
 
         await tx.insert(auditLogs).values({
@@ -1018,7 +1029,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           action: `booking.${targetStatus}`,
           entityType: "booking",
           entityId: bookingId,
-          metadata: cancellationInput ? { cancellationReason: cancellationInput.cancellationReason } : undefined,
+          metadata: cancellationInput ? { cancellationReason: cancellationInput.cancellationReason } : checkoutFolioMetadata,
         });
         await tx.insert(outboxEvents).values({
           tenantId: request.auth.tenantId,

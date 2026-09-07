@@ -48,7 +48,10 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
       setDescription("");
       setChargeCategory("");
       setPaymentMethod("");
-      await queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["daily-cash-summary"] }),
+      ]);
     },
   });
   const reversalMutation = useMutation({
@@ -67,7 +70,10 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
   if (folioQuery.isLoading) return <p className="text-sm text-slate-500">Folyo yükleniyor…</p>;
   if (!folio) return <p className="text-sm text-red-600">Folyo görüntülenemedi.</p>;
   const canManageFinances = role === "owner" || role === "manager";
-  const activeEntryMode = !canManageFinances && entryMode === "refund" ? "payment" : entryMode;
+  const canAddCharges = bookingStatus === "confirmed" || bookingStatus === "checked_in";
+  const activeEntryMode = !canAddCharges && entryMode === "charge"
+    ? "payment"
+    : !canManageFinances && entryMode === "refund" ? "payment" : entryMode;
   const amountMinor = BigInt(Math.round(Number(amount || 0) * 100));
   const refundExceedsAvailable = amountMinor > BigInt(folio.refundableMinor);
   const reversalEntry = folio.entries.find((entry) => entry.id === reversalEntryId) ?? null;
@@ -89,6 +95,7 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
         <h3 className="m-0 text-sm font-semibold text-slate-900">Folyo hareketleri</h3>
         <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
       </div>
+      {!folio.isClosed && bookingStatus === "checked_out" && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Konaklama tamamlandı. Folyo, bakiye sıfırlanana kadar tahsilat veya ödeme iadesi işlemlerine açık kalacaktır.</p>}
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
         {folio.entries.map((entry) => {
           const auditLabel = getFolioEntryAuditLabel(entry, folio.entries, folio.timezone);
@@ -110,8 +117,11 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
       </div>
       {!folio.isClosed && bookingStatus !== "cancelled" && (
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
-          <div className={cn("grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2", canManageFinances ? "grid-cols-3" : "grid-cols-2")} aria-label="Folyo hareket türü">
-            <button type="button" aria-pressed={activeEntryMode === "charge"} disabled={mutation.isPending} onClick={() => setEntryMode("charge")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "charge" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><ReceiptText size={15} /> Ekstra ekle</button>
+          <div className={cn(
+            "grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2",
+            canAddCharges ? canManageFinances ? "grid-cols-3" : "grid-cols-2" : canManageFinances ? "grid-cols-2" : "grid-cols-1",
+          )} aria-label="Folyo hareket türü">
+            {canAddCharges && <button type="button" aria-pressed={activeEntryMode === "charge"} disabled={mutation.isPending} onClick={() => setEntryMode("charge")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "charge" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><ReceiptText size={15} /> Ekstra ekle</button>}
             <button type="button" aria-pressed={activeEntryMode === "payment"} disabled={mutation.isPending} onClick={() => setEntryMode("payment")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "payment" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><CreditCard size={15} /> Tahsilat al</button>
             {canManageFinances && <button type="button" aria-pressed={activeEntryMode === "refund"} disabled={mutation.isPending} onClick={() => setEntryMode("refund")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "refund" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><Undo2 size={15} /> İade yap</button>}
           </div>

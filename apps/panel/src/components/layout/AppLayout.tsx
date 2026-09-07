@@ -1,4 +1,4 @@
-import { BedDouble, Building2, CalendarCheck2, CalendarDays, DoorOpen, LogOut, Sparkles, UsersRound } from "lucide-react";
+import { BedDouble, Building2, CalendarCheck2, CalendarDays, DoorOpen, LogOut, Sparkles, UsersRound, WalletCards } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
@@ -23,6 +23,7 @@ const customerNavItems = [
 
 const operationsNavItems = [
   { to: "/operations", label: "Operasyon", icon: CalendarCheck2 },
+  { to: "/cashier", label: "Kasa", icon: WalletCards },
 ];
 
 const housekeepingNavItems = [
@@ -100,10 +101,10 @@ export function AppLayout() {
           </div>
         </header>
         <main className="p-4 md:p-7"><Outlet /></main>
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white p-2 lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white p-2 lg:hidden">
           {visibleNavItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
-              "focus-ring flex flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs",
+              "focus-ring flex min-w-20 flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs",
               isActive ? "bg-teal-50 text-teal-800" : "text-slate-500",
             )}><item.icon size={18} />{item.label}</NavLink>
           ))}

@@ -50,6 +50,13 @@
       "when": 1788773374865,
       "tag": "0006_serious_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1788817326722,
+      "tag": "0007_reconcile_departed_folios",
+      "breakpoints": true
     }
   ]
 }

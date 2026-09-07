@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+
+import { formatCashierBusinessDate, formatCashierBusinessWindow, formatCashierMoney } from "./cashierPresentation.js";
+
+describe("cashier presentation", () => {
+  it("formats money in the property's currency", () => {
+    expect(formatCashierMoney("125050", "TRY")).toBe("₺1.250,50");
+    expect(formatCashierMoney("-5000", "TRY")).toBe("-₺50,00");
+  });
+
+  it("formats a business date without timezone drift", () => {
+    expect(formatCashierBusinessDate("2026-09-08")).toBe("8 Eylül 2026");
+    expect(formatCashierBusinessWindow("2026-09-08", "04:00:00")).toBe("8 Eylül 04:00 – 9 Eylül 04:00");
+  });
+});

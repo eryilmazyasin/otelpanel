@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { paymentMethodSchema } from "./cashier.js";
+
 export const folioEntryTypeSchema = z.enum(["room_charge", "extra", "discount", "payment", "refund", "reversal"]);
 
 const folioMutationBaseSchema = z.object({
@@ -12,12 +14,12 @@ export const addChargeSchema = folioMutationBaseSchema.extend({
 });
 
 export const addPaymentSchema = folioMutationBaseSchema.extend({
-  method: z.enum(["cash", "credit_card", "bank_transfer", "other"]),
+  method: paymentMethodSchema,
   reference: z.string().trim().max(100).optional(),
 });
 
 export const addRefundSchema = folioMutationBaseSchema.extend({
-  method: z.enum(["cash", "credit_card", "bank_transfer", "other"]),
+  method: paymentMethodSchema,
   reference: z.string().trim().max(100).optional(),
 });
 

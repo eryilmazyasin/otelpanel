@@ -27,7 +27,7 @@ export function CheckoutConfirmationDialog({ guestName, isEarlyCheckout, folioSu
             <CircleAlert size={18} className="mt-0.5 shrink-0" />
             <div className="space-y-3 text-sm leading-5">
               {isEarlyCheckout && <p className="m-0"><strong className="block">Planlanan çıkış tarihi henüz gelmedi.</strong>Check-out sonrasında oda kirli durumuna geçirilecektir.</p>}
-              {hasBalanceWarning && <p className="m-0"><strong className="block">{folioSummary.label}</strong>Folyo kapanacak ve yeni {folioSummary.kind === "due" ? "tahsilat" : "iade"} hareketi eklenemeyecektir. Bakiye check-out işlemine engel değildir.</p>}
+              {hasBalanceWarning && <p className="m-0"><strong className="block">{folioSummary.label}</strong>Konaklama tamamlanacak; folyo {folioSummary.kind === "due" ? "sonradan tahsilat alınabilmesi" : "ödeme iadesi yapılabilmesi"} için açık kalacaktır. Bakiye check-out işlemine engel değildir.</p>}
             </div>
           </div>
 
