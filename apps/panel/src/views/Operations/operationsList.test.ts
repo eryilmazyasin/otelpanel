@@ -5,8 +5,8 @@ import type { BookingOperation } from "@otelpanel/contracts";
 import { getOperationsList } from "./operationsList.js";
 
 const operations: BookingOperation[] = [
-  { bookingId: "00000000-0000-4000-8000-000000000001", version: 1, confirmationCode: "OP-AYSE", status: "confirmed", kind: "arrival_today", scheduledDate: "2026-09-07", primaryGuestName: "Ayşe Yılmaz", roomNames: ["101"], missingIdentityGuestCount: 0, unreadyRoomNames: [] },
-  { bookingId: "00000000-0000-4000-8000-000000000002", version: 1, confirmationCode: "OP-MERT", status: "checked_in", kind: "departure_overdue", scheduledDate: "2026-09-06", primaryGuestName: "Mert Kaya", roomNames: ["205"], missingIdentityGuestCount: 0, unreadyRoomNames: [] },
+  { bookingId: "00000000-0000-4000-8000-000000000001", version: 1, confirmationCode: "OP-AYSE", status: "confirmed", kind: "arrival_today", scheduledDate: "2026-09-07", primaryGuestName: "Ayşe Yılmaz", roomNames: ["101"], currency: "TRY", folioBalanceMinor: "0", missingIdentityGuestCount: 0, unreadyRoomNames: [] },
+  { bookingId: "00000000-0000-4000-8000-000000000002", version: 1, confirmationCode: "OP-MERT", status: "checked_in", kind: "departure_overdue", scheduledDate: "2026-09-06", primaryGuestName: "Mert Kaya", roomNames: ["205"], currency: "TRY", folioBalanceMinor: "0", missingIdentityGuestCount: 0, unreadyRoomNames: [] },
 ];
 
 describe("operations list", () => {

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Drawer } from "../../components/ui/Drawer.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { CustomerProfileForm } from "./CustomerProfileForm.js";
 import type { CustomerCreateDrawerProps, CustomerFormValues } from "./Customers.types.js";
@@ -9,9 +10,15 @@ import { createCustomerFormSchema } from "./customerForm.js";
 
 export function CustomerCreateDrawer({ propertyId, open, onOpenChange }: CustomerCreateDrawerProps) {
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const [isDirty, setIsDirty] = useState(false);
-  const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isDirty && !window.confirm("Kaydedilmemiş müşteri bilgileri silinsin mi?")) return;
+  const closeSafely = async (nextOpen: boolean) => {
+    if (!nextOpen && isDirty && !await confirm({
+      title: "Yeni müşteriden çık",
+      description: "Kaydedilmemiş müşteri bilgileri silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     if (!nextOpen) {
       setIsDirty(false);
       mutation.reset();

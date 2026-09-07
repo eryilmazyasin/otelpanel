@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -16,6 +17,7 @@ export function RoomsPage() {
   const property = useAuthStore((state) => state.session?.property);
   const propertyId = property?.id;
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
@@ -64,8 +66,13 @@ export function RoomsPage() {
     setSelectedRoomType(roomType);
     setRoomTypeDrawerOpen(true);
   };
-  const changeRoomStatus = (room: Room) => {
-    if (room.isActive && !window.confirm(`${room.name} odası pasife alınsın mı? Aktif rezervasyonu varsa işlem reddedilir.`)) return;
+  const changeRoomStatus = async (room: Room) => {
+    if (room.isActive && !await confirm({
+      title: `${room.name} odasını pasife al`,
+      description: "Oda yeni rezervasyonlarda gösterilmeyecektir. Aktif rezervasyonu varsa işlem reddedilir.",
+      confirmLabel: "Pasife al",
+      variant: "danger",
+    })) return;
     statusMutation.mutate({ roomId: room.id, isActive: !room.isActive });
   };
 

@@ -6,6 +6,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { addChargeSchema, addPaymentSchema, addRefundSchema } from "@otelpanel/contracts";
 import { auditLogs, folioEntries, folios, idempotencyKeys, withTenant } from "@otelpanel/db";
 
+import { getSignedFolioAmount } from "../domain/folio-balance.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireRoles } from "../lib/permissions.js";
 
@@ -15,11 +16,6 @@ type EntryInput = {
   category?: string | undefined;
   method?: string | undefined;
   reference?: string | undefined;
-};
-
-const signedAmount = (type: typeof folioEntries.$inferSelect.type, amount: bigint) => {
-  if (type === "payment" || type === "discount" || type === "reversal") return -amount;
-  return amount;
 };
 
 const getIdempotencyKey = (request: FastifyRequest) => {
@@ -43,7 +39,7 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
       const entries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, folioId)).orderBy(folioEntries.createdAt);
-      const balanceMinor = entries.reduce((balance, entry) => balance + signedAmount(entry.type, entry.amountMinor), 0n);
+      const balanceMinor = entries.reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n);
       return {
         ...folio,
         balanceMinor: balanceMinor.toString(),

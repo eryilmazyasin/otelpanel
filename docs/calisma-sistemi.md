@@ -59,15 +59,19 @@ Beklenen sonuç: İlk iki işlem engellenir; tarih ve kimlik koşulları sağlan
 Mevcut davranış:
 
 - Check-in yapılmış rezervasyonda planlanan çıkış tarihinden önce de check-out yapılabilir.
-- Erken check-out sırasında kullanıcıdan onay istenir.
+- Erken check-out sırasında tarayıcı uyarısı yerine uygulama içi onay penceresi gösterilir.
+- Check-out onayı Takvim rezervasyon detayı ve Operasyon sayfasında aynı folyo bakiye kuralını kullanır.
+- Zamanında çıkış ve sıfır bakiye birlikteyse işlem doğrudan tamamlanır.
+- Erken çıkış veya sıfır olmayan bakiye varsa kullanıcıdan onay alınır; iki koşul birlikteyse tek pencerede hem erken çıkış hem bakiye bilgisi gösterilir.
 - Check-out sonrasında rezervasyona bağlı odalar `dirty` durumuna geçirilir.
 - Rezervasyonun folyosu kapatılır ve kapalı folyoya yeni finansal hareket eklenemez.
 
 Manuel test:
 
 1. Çıkış tarihi gelecekte olan, check-in yapılmış bir rezervasyonda check-out seçin.
-2. Erken çıkış uyarısını onaylayın.
-3. Rezervasyon durumunu, oda temizlik durumunu ve folyo durumunu kontrol edin.
+2. Sıfır olmayan folyo bakiyesiyle Takvim rezervasyon detayından check-out seçin; erken çıkış ve bakiye bilgilerinin tek pencerede gösterildiğini kontrol edin.
+3. Uyarıdan vazgeçip rezervasyonun değişmediğini kontrol edin; işlemi yeniden açıp onaylayın.
+4. Rezervasyon durumunu, oda temizlik durumunu ve folyo durumunu kontrol edin.
 
 Beklenen sonuç: Rezervasyon “Çıkış yaptı”, oda “Kirli” ve folyo kapalı olur.
 
@@ -109,6 +113,8 @@ Mevcut davranış:
 - Geliş kartından hızlı check-in yapılabilir; kimliği eksik konaklayan varsa bu buton kullanılamaz.
 - Geliş kartındaki “Gelmedi” işlemi, rezervasyona bağlı tüm odaları belirten geri alınamaz işlem onayı alındıktan sonra uygulanır.
 - Çıkış kartından hızlı check-out yapılabilir.
+- Çıkış kartında folyo durumu “Ödeme tamamlandı”, “Tahsil edilecek”, “Fazla ödeme/iade” veya “Bakiye bilgisi yok” olarak gösterilir.
+- Folyo bakiyesinin sıfır olmaması check-out işlemini engellemez; kullanıcıya folyonun kapanacağı ve sonradan yeni finansal hareket eklenemeyeceği açıklanarak onay alınır.
 - Hızlı işlemler kartın taşıdığı güncel rezervasyon sürümüyle gönderilir; arada değişmiş bir rezervasyon eski veriyle güncellenmez.
 - Hızlı işlem tamamlandığında rezervasyon operasyon listesinden çıkar ve takvim ile oda verileri yenilenir.
 
@@ -128,6 +134,8 @@ Manuel test:
 12. Kimlikleri tamamlanmış geliş kaydında hızlı check-in yapıp kaydın operasyon listesinden çıktığını kontrol edin.
 13. Geliş kartında “Gelmedi” seçeneğini açın; önce vazgeçerek kaydın değişmediğini, ardından onaylayarak rezervasyonun ve bağlı odaların listeden çıktığını kontrol edin.
 14. Çıkış kartından hızlı check-out yapıp kaydın operasyon listesinden çıktığını kontrol edin.
+15. Sıfır, pozitif ve negatif folyolu çıkış kayıtlarında sırasıyla ödeme tamamlandı, tahsil edilecek ve fazla ödeme/iade göstergelerini kontrol edin.
+16. Sıfır bakiyeli kaydın doğrudan çıkış yaptığını; sıfır olmayan bakiyede uyarının açıldığını ve onay verildiğinde check-out'un yine tamamlandığını kontrol edin.
 
 Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar.
 
@@ -255,13 +263,16 @@ Mevcut davranış:
 - Oda ücretleri folyo hareketi olarak kaydedilir.
 - Finansal hareketler doğrudan değiştirilmez; düzeltmeler ters kayıt veya iade hareketiyle yapılır.
 - Check-out folyonun kapanmasına neden olur.
+- Folyo bakiyesinin sıfır olması check-out için zorunlu değildir.
+- Sıfır olmayan bakiyeyle Takvim rezervasyon detayından veya Operasyon sayfasından check-out yapılırken bakiye türü ve tutarı gösterilir; kullanıcıya kapanıştan sonra yeni tahsilat veya iade eklenemeyeceği bildirilir.
 - Kapalı folyoya ek ücret, ödeme veya iade hareketi eklenemez.
 
 Manuel test:
 
 1. Ücretli bir rezervasyon oluşturup folyosundaki oda ücretini kontrol edin.
 2. Folyoya ek ücret ve ödeme ekleyin.
-3. Rezervasyona check-out yapın.
-4. Kapalı folyoya yeni hareket eklemeyi deneyin.
+3. Bakiyeyi sıfırda bırakmadan Operasyon sayfasından check-out'u başlatın ve bakiye uyarısını kontrol edin.
+4. Uyarıyı onaylayarak check-out yapın.
+5. Kapalı folyoya yeni hareket eklemeyi deneyin.
 
-Beklenen sonuç: Hareketler bakiyeye doğru işaretle yansır; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.
+Beklenen sonuç: Hareketler bakiyeye doğru işaretle yansır; sıfır olmayan bakiye kullanıcıya bildirilir ancak check-out'u engellemez; check-out sonrasında folyo kapanır ve yeni hareket reddedilir.

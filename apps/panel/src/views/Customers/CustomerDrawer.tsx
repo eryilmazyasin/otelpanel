@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
 import { IdentityReveal } from "../../components/ui/IdentityReveal.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -19,6 +20,7 @@ const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM
 export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: CustomerDrawerProps) {
   const role = useAuthStore((state) => state.session?.role);
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const [isEditing, setIsEditing] = useState(false);
   const [isEditDirty, setIsEditDirty] = useState(false);
   const detailQuery = useQuery({
@@ -37,8 +39,13 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
       onOpenChange(false);
     },
   });
-  const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isEditing && isEditDirty && !window.confirm("Kaydedilmemiş müşteri değişiklikleri silinsin mi?")) return;
+  const closeSafely = async (nextOpen: boolean) => {
+    if (!nextOpen && isEditing && isEditDirty && !await confirm({
+      title: "Müşteri düzenlemesinden çık",
+      description: "Kaydedilmemiş müşteri değişiklikleri silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     if (!nextOpen) {
       setIsEditing(false);
       setIsEditDirty(false);
@@ -94,7 +101,15 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
             {detail.isArchived ? (
               <Button size="sm" variant="secondary" disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate("restore")}><RotateCcw size={14} /> Müşteriyi geri yükle</Button>
             ) : (
-              <Button size="sm" variant="danger" disabled={archiveMutation.isPending} onClick={() => window.confirm("Müşteri arşivlensin mi? Geçmiş rezervasyonları korunacak ve müşteri yeni rezervasyon seçimlerinde gösterilmeyecek.") && archiveMutation.mutate("archive")}><Archive size={14} /> Müşteriyi arşivle</Button>
+              <Button size="sm" variant="danger" disabled={archiveMutation.isPending} onClick={async () => {
+                const confirmed = await confirm({
+                  title: "Müşteriyi arşivle",
+                  description: "Geçmiş rezervasyonlar korunacak ve müşteri yeni rezervasyon seçimlerinde gösterilmeyecektir.",
+                  confirmLabel: "Arşivle",
+                  variant: "danger",
+                });
+                if (confirmed) archiveMutation.mutate("archive");
+              }}><Archive size={14} /> Müşteriyi arşivle</Button>
             )}
             {archiveMutation.error && <p className="mb-0 mt-2 text-xs text-red-600">{archiveMutation.error.message}</p>}
           </section>}

@@ -13,6 +13,8 @@ const operation = (bookingId: string, kind: BookingOperation["kind"], scheduledD
   scheduledDate,
   primaryGuestName: "Test Misafir",
   roomNames: ["101"],
+  currency: "TRY",
+  folioBalanceMinor: "0",
   missingIdentityGuestCount: 0,
   unreadyRoomNames: [],
 });

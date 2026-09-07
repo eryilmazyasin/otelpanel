@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { RoomTypeFormDrawerProps, RoomTypeFormValues } from "./Rooms.types.js";
@@ -15,6 +16,7 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
   const property = useAuthStore((state) => state.session?.property);
   const propertyId = property?.id;
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const form = useForm<RoomTypeFormValues>({
     resolver: zodResolver(roomTypeFormSchema),
     defaultValues: { name: "", capacityAdults: 2, capacityChildren: 0, defaultNightlyRate: 0 },
@@ -31,8 +33,13 @@ export function RoomTypeFormDrawer({ roomType, open, onOpenChange }: RoomTypeFor
     } : { name: "", capacityAdults: 2, capacityChildren: 0, defaultNightlyRate: 0 });
   }, [form, open, roomType]);
 
-  const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+  const closeSafely = async (nextOpen: boolean) => {
+    if (!nextOpen && isDirty && !await confirm({
+      title: "Oda tipi düzenlemesinden çık",
+      description: "Kaydedilmemiş oda tipi değişiklikleri silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     onOpenChange(nextOpen);
   };
 

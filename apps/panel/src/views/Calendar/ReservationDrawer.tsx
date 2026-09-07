@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -16,19 +16,22 @@ import { IdentityInput } from "../../components/ui/IdentityInput.js";
 import { IdentityReveal } from "../../components/ui/IdentityReveal.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import { Select } from "../../components/ui/Select.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
-import type { ReservationDrawerProps } from "../../types.js";
+import type { Folio, ReservationDrawerProps } from "../../types.js";
 import { CustomerCombobox } from "../Customers/CustomerCombobox.js";
 import type { CustomerSuggestion } from "../Customers/Customers.types.js";
 import type { BookingActionInput, ReservationFormValues } from "./Calendar.types.js";
 import { BookingStayEditor } from "./BookingStayEditor.js";
 import { CancellationDialog } from "./CancellationDialog.js";
+import { CheckoutConfirmationDialog } from "./CheckoutConfirmationDialog.js";
 import { FolioPanel } from "./FolioPanel.js";
 import { NoShowDialog } from "./NoShowDialog.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
+import { getFolioBalanceSummary, hasNonZeroFolioBalance } from "./folioBalance.js";
 import { reservationFormSchema } from "./reservationForm.js";
 
 const statusLabels = {
@@ -44,10 +47,12 @@ const formatStayDate = (date: string) => format(new Date(`${date}T12:00:00`), "d
 export function ReservationDrawer({ booking, selection, rooms, open, onOpenChange }: ReservationDrawerProps) {
   const session = useAuthStore((state) => state.session);
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const [isEditingStay, setIsEditingStay] = useState(false);
   const [isStayEditorDirty, setIsStayEditorDirty] = useState(false);
   const [cancellationDialogOpen, setCancellationDialogOpen] = useState(false);
   const [noShowDialogOpen, setNoShowDialogOpen] = useState(false);
+  const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -75,6 +80,11 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const isCreateDirty = form.formState.isDirty;
   const defaultRoomId = selection?.roomId ?? "";
   const defaultNightlyRate = Number(rooms.find((room) => room.id === defaultRoomId)?.defaultNightlyRateMinor ?? 0) / 100;
+  const folioQuery = useQuery({
+    queryKey: ["folio", booking?.folioId],
+    queryFn: () => apiRequest<Folio>(`/folios/${booking?.folioId}`),
+    enabled: Boolean(booking?.folioId),
+  });
 
   useEffect(() => {
     if (!open || booking) return;
@@ -101,12 +111,22 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     setSelectedAdditionalCustomers({});
   }, [booking, defaultNightlyRate, defaultRoomId, form, open, selection, today]);
 
-  const closeSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isCreateDirty && !booking && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+  const closeSafely = async (nextOpen: boolean) => {
+    if (!nextOpen && isCreateDirty && !booking && !await confirm({
+      title: "Yeni rezervasyondan çık",
+      description: "Kaydedilmemiş rezervasyon bilgileri silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     onOpenChange(nextOpen);
   };
-  const closeExistingSafely = (nextOpen: boolean) => {
-    if (!nextOpen && isEditingStay && isStayEditorDirty && !window.confirm("Rezervasyondaki kaydedilmemiş değişiklikler silinsin mi?")) return;
+  const closeExistingSafely = async (nextOpen: boolean) => {
+    if (!nextOpen && isEditingStay && isStayEditorDirty && !await confirm({
+      title: "Düzenlemeden çık",
+      description: "Rezervasyondaki kaydedilmemiş değişiklikler silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     if (!nextOpen) {
       setIsEditingStay(false);
       setIsStayEditorDirty(false);
@@ -185,6 +205,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       ]);
       setCancellationDialogOpen(false);
       setNoShowDialogOpen(false);
+      setCheckoutDialogOpen(false);
       onOpenChange(false);
     },
   });
@@ -228,8 +249,13 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     const guestsWithoutIdentity = booking.guests.filter((guest) => !guest.hasIdentityNumber);
     const checkInBlocked = hasFutureArrival || guestsWithoutIdentity.length > 0;
     const isEarlyCheckout = booking.rooms.some((room) => room.checkOut > businessDate);
+    const folioSummary = getFolioBalanceSummary(folioQuery.data?.balanceMinor ?? null, booking.currency);
     const checkout = () => {
-      if (isEarlyCheckout && !window.confirm("Planlanan çıkış tarihi henüz gelmedi. Erken check-out yapılsın mı? Oda kirli durumuna geçirilecek ve folyo kapatılacaktır.")) return;
+      actionMutation.reset();
+      if (isEarlyCheckout || hasNonZeroFolioBalance(folioQuery.data?.balanceMinor ?? null)) {
+        setCheckoutDialogOpen(true);
+        return;
+      }
       actionMutation.mutate({ action: "check-out" });
     };
 
@@ -276,7 +302,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         <div className="mt-5 flex flex-wrap gap-2">
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
           {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
-          {booking.status === "checked_in" && <Button onClick={checkout}>Check-out yap</Button>}
+          {booking.status === "checked_in" && <Button disabled={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>{folioQuery.isFetching ? "Bakiye kontrol ediliyor…" : "Check-out yap"}</Button>}
           {booking.status === "confirmed" && !hasFutureArrival && <Button variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
           {booking.status === "confirmed" && <Button variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
         </div>
@@ -301,6 +327,16 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setNoShowDialogOpen(nextOpen); }}
         onConfirm={() => actionMutation.mutate({ action: "no-show" })}
+      />
+      <CheckoutConfirmationDialog
+        guestName={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode}
+        isEarlyCheckout={isEarlyCheckout}
+        folioSummary={folioSummary}
+        open={checkoutDialogOpen}
+        isPending={actionMutation.isPending}
+        errorMessage={actionMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setCheckoutDialogOpen(nextOpen); }}
+        onConfirm={() => actionMutation.mutate({ action: "check-out" })}
       />
     </>);
   }

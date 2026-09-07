@@ -9,12 +9,14 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { IdentityInput } from "../../components/ui/IdentityInput.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import { Select } from "../../components/ui/Select.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import type { BookingStayEditorProps, BookingStayFormValues } from "./Calendar.types.js";
 import { bookingStayFormSchema } from "./reservationForm.js";
 
 export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onSaved }: BookingStayEditorProps) {
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const canEditStay = booking.status === "confirmed";
   const primaryBookingGuest = booking.guests.find((guest) => guest.isPrimary);
   const form = useForm<BookingStayFormValues>({
@@ -97,8 +99,13 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
       onSaved();
     },
   });
-  const cancelSafely = () => {
-    if (isDirty && !window.confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+  const cancelSafely = async () => {
+    if (isDirty && !await confirm({
+      title: "Düzenlemeyi iptal et",
+      description: "Rezervasyondaki kaydedilmemiş değişiklikler silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     onCancel();
   };
 

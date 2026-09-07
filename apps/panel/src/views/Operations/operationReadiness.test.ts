@@ -13,6 +13,8 @@ const arrival = (overrides: Partial<BookingOperation> = {}): BookingOperation =>
   scheduledDate: "2026-09-07",
   primaryGuestName: "Hazır Misafir",
   roomNames: ["101"],
+  currency: "TRY",
+  folioBalanceMinor: "0",
   missingIdentityGuestCount: 0,
   unreadyRoomNames: [],
   ...overrides,

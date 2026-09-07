@@ -113,6 +113,8 @@ export const bookingOperationSchema = z.object({
   scheduledDate: dateSchema,
   primaryGuestName: z.string().nullable(),
   roomNames: z.array(z.string()),
+  currency: currencySchema,
+  folioBalanceMinor: z.string().regex(/^-?\d+$/).nullable(),
   missingIdentityGuestCount: z.number().int().nonnegative(),
   unreadyRoomNames: z.array(z.string()),
 });

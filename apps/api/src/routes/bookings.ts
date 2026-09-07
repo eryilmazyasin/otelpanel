@@ -37,6 +37,7 @@ import {
 } from "@otelpanel/db";
 
 import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights, getBookingOperation } from "../domain/booking-state.js";
+import { getSignedFolioAmount } from "../domain/folio-balance.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { AppError, sendData } from "../lib/api-error.js";
@@ -128,6 +129,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         version: bookings.version,
         confirmationCode: bookings.confirmationCode,
         status: bookings.status,
+        currency: bookings.currency,
       }).from(bookings).where(and(
         eq(bookings.propertyId, query.propertyId),
         inArray(bookings.status, activeStatuses),
@@ -156,6 +158,18 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         lastName: bookingGuests.lastName,
         identityCiphertext: bookingGuests.identityCiphertext,
       }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds));
+      const operationFolioRows = await tx.select({
+        id: folios.id,
+        bookingId: folios.bookingId,
+      }).from(folios).where(inArray(folios.bookingId, bookingIds));
+      const operationFolioIds = operationFolioRows.map((folio) => folio.id);
+      const operationFolioEntryRows = operationFolioIds.length > 0
+        ? await tx.select({
+          folioId: folioEntries.folioId,
+          type: folioEntries.type,
+          amountMinor: folioEntries.amountMinor,
+        }).from(folioEntries).where(inArray(folioEntries.folioId, operationFolioIds))
+        : [];
 
       const operations: BookingOperation[] = [];
       for (const booking of bookingRows) {
@@ -164,6 +178,12 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!operation || (booking.status !== "confirmed" && booking.status !== "checked_in")) continue;
         const bookingGuestRows = guestRows.filter((guest) => guest.bookingId === booking.id);
         const primaryGuest = bookingGuestRows.find((guest) => guest.isPrimary);
+        const bookingFolio = operationFolioRows.find((folio) => folio.bookingId === booking.id);
+        const folioBalanceMinor = bookingFolio
+          ? operationFolioEntryRows
+            .filter((entry) => entry.folioId === bookingFolio.id)
+            .reduce((balance, entry) => balance + getSignedFolioAmount(entry.type, entry.amountMinor), 0n)
+          : null;
         // Oda hazırlığı bilgilendiricidir; mevcut check-in engeli yalnızca tarih ve kimlik kurallarından gelir.
         const unreadyRoomNames = bookingRoomRows
           .filter((room) => room.housekeepingStatus !== "clean" && room.housekeepingStatus !== "inspected")
@@ -176,6 +196,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           ...operation,
           primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
           roomNames: bookingRoomRows.map((room) => room.roomName),
+          currency: booking.currency,
+          folioBalanceMinor: folioBalanceMinor?.toString() ?? null,
           missingIdentityGuestCount: bookingGuestRows.filter((guest) => !guest.identityCiphertext).length,
           unreadyRoomNames,
         });

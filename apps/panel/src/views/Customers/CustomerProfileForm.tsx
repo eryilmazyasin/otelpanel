@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Button } from "../../components/ui/Button.js";
 import { IdentityInput } from "../../components/ui/IdentityInput.js";
 import { Select } from "../../components/ui/Select.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import type { CustomerFormValues, CustomerProfileFormProps } from "./Customers.types.js";
 import { requiresIdentityReplacement } from "./customerForm.js";
 
@@ -26,6 +27,7 @@ export function CustomerProfileForm({
   onDirtyChange,
   onSubmit,
 }: CustomerProfileFormProps) {
+  const confirm = useConfirmDialog();
   const form = useForm<CustomerFormValues>({ resolver: zodResolver(schema), defaultValues });
   const isDirty = form.formState.isDirty;
   const selectedIdentityType = form.watch("identityType");
@@ -37,8 +39,13 @@ export function CustomerProfileForm({
     return () => onDirtyChange(false);
   }, [isDirty, onDirtyChange]);
 
-  const cancelSafely = () => {
-    if (isDirty && !window.confirm("Kaydedilmemiş müşteri değişiklikleri silinsin mi?")) return;
+  const cancelSafely = async () => {
+    if (isDirty && !await confirm({
+      title: "Müşteri düzenlemesini iptal et",
+      description: "Kaydedilmemiş müşteri değişiklikleri silinecektir.",
+      confirmLabel: "Değişiklikleri sil",
+      variant: "danger",
+    })) return;
     onCancel();
   };
 

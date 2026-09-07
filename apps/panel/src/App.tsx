@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthBootstrap } from "./components/AuthBootstrap.js";
 import { AppLayout } from "./components/layout/AppLayout.js";
+import { ConfirmationProvider } from "./components/ui/ConfirmationProvider.js";
 import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
 
@@ -51,8 +52,10 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AuthBootstrap />
-        <AppRoutes />
+        <ConfirmationProvider>
+          <AuthBootstrap />
+          <AppRoutes />
+        </ConfirmationProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );
