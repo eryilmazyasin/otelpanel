@@ -24,7 +24,7 @@ Sistemdeki rezervasyon durumları şunlardır:
 Mevcut davranış:
 
 - Onaylanmış rezervasyon panelden check-in yapılabilir veya iptal edilebilir.
-- Backend iş akışı onaylanmış rezervasyonun `no_show` durumuna geçirilmesini destekler; panelde bu işlem için henüz bir buton bulunmaz.
+- Onaylanmış ve planlanan giriş tarihi gelmiş rezervasyon panelden `no_show` durumuna geçirilebilir.
 - Check-in yapılmış rezervasyon yalnızca check-out yapılabilir.
 - Çıkış yapılmış, iptal edilmiş veya gelmedi olarak işaretlenmiş rezervasyonlar son durumdadır; başka bir duruma geçirilemez.
 
@@ -70,6 +70,53 @@ Manuel test:
 3. Rezervasyon durumunu, oda temizlik durumunu ve folyo durumunu kontrol edin.
 
 Beklenen sonuç: Rezervasyon “Çıkış yaptı”, oda “Kirli” ve folyo kapalı olur.
+
+### CS-RES-004 — Gelmedi işlemi
+
+Mevcut davranış:
+
+- Yalnızca onaylanmış ve rezervasyona bağlı bütün odaların planlanan giriş tarihi gelmiş rezervasyonlar “Gelmedi” olarak işaretlenebilir.
+- Gelecek giriş tarihli rezervasyonda işlem panelde sunulmaz; backend de doğrudan işlem isteğini reddeder.
+- İşlem öncesinde etkilenecek oda sayısı ve oda adları gösterilir.
+- İşlem rezervasyonun tamamını `no_show` durumuna geçirir ve bağlı odaları yeni rezervasyonlar için müsaitliğe açar.
+- `no_show` son durumdur ve işlem geri alınamaz.
+
+Manuel test:
+
+1. Gelecek giriş tarihli onaylı bir rezervasyonu açın ve “Gelmedi” işleminin sunulmadığını kontrol edin.
+2. Giriş tarihi bugün veya geçmişte olan, birden fazla odalı onaylı rezervasyonu açın.
+3. “Gelmedi” seçeneğini açıp onay ekranındaki oda sayısını ve adlarını kontrol edin.
+4. İşlemi onaylayıp rezervasyon durumunu ve aynı tarihlerdeki oda müsaitliğini kontrol edin.
+
+Beklenen sonuç: Gelecek rezervasyon değişmez; giriş tarihi gelmiş rezervasyonun tamamı “Gelmedi” olur ve bütün odaları müsaitliğe açılır.
+
+### CS-RES-005 — Günlük operasyon özeti
+
+Mevcut davranış:
+
+- Takvim ekranı, işlem bekleyen aktif rezervasyonları “Günlük operasyon” alanında birlikte gösterir.
+- Giriş tarihi bugün olan onaylı rezervasyon “Bugün giriş”, geçmiş olan onaylı rezervasyon “Gecikmiş giriş” olarak gösterilir.
+- Çıkış tarihi bugün olan konaklayan rezervasyon “Bugün çıkış”, geçmiş olan konaklayan rezervasyon “Gecikmiş çıkış” olarak gösterilir.
+- Çok odalı rezervasyonda işlem rezervasyonun tamamına uygulandığı için operasyon tarihi odalar arasındaki en geç giriş veya çıkış tarihine göre belirlenir.
+- Gelecek tarihli ve son duruma ulaşmış rezervasyonlar günlük operasyon listesine girmez.
+- Takvim üzerindeki özet dört işlem türünün toplam rezervasyon sayısını gösterir ve sayfanın sınırsız büyümemesi için yalnızca öncelikli ilk üç rezervasyonu listeler.
+- Önizlemede gecikmiş çıkışlar, gecikmiş girişler ve bugünkü işlemler sırasıyla önceliklendirilir; kalan işlem sayısı ayrıca gösterilir.
+- Takvim özetindeki “Tümünü gör” bağlantısı ayrı Operasyon sayfasını açar.
+- Operasyon sayfasında kayıtlar tümü, gecikmiş, geliş ve çıkış olarak filtrelenebilir; misafir adı, oda veya rezervasyon koduyla aranabilir.
+- Operasyon kaydı seçildiğinde ilgili rezervasyon detayı açılır.
+
+Manuel test:
+
+1. Bugün ve geçmiş giriş tarihli iki onaylı rezervasyon oluşturun.
+2. Bugün ve geçmiş çıkış tarihli iki check-in yapılmış rezervasyon hazırlayın.
+3. Takvim ekranındaki “Günlük operasyon” alanını kontrol edin.
+4. Kayıtlarda misafir adını, oda adlarını, rezervasyon kodunu ve planlanan tarihi kontrol edin.
+5. Rezervasyonlardan birini check-in, check-out, iptal veya “Gelmedi” işlemiyle sonlandırıp listeyi yeniden kontrol edin.
+6. Üçten fazla bekleyen işlem oluşturarak özetin yalnızca üç kayıt gösterdiğini, toplam sayaçların ve kalan işlem sayısının bütün kayıtları kapsadığını kontrol edin.
+7. “Tümünü gör” ile Operasyon sayfasını açıp filtreleri ve aramayı deneyin.
+8. Bir operasyon kaydını seçerek doğru rezervasyon detayının açıldığını kontrol edin.
+
+Beklenen sonuç: Aktif işlemler doğru sayaç ve uyarı türünde gösterilir; önizleme üç kayıtla sınırlı kalır; tüm kayıtlar Operasyon sayfasında bulunabilir ve tamamlanan işlem listeden çıkar.
 
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 

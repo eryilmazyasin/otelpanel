@@ -10,6 +10,7 @@ import { LoginPage } from "./views/Login/LoginPage.js";
 const CalendarPage = lazy(() => import("./views/Calendar/CalendarPage.js").then((module) => ({ default: module.CalendarPage })));
 const CustomersPage = lazy(() => import("./views/Customers/CustomersPage.js").then((module) => ({ default: module.CustomersPage })));
 const HousekeepingPage = lazy(() => import("./views/Housekeeping/HousekeepingPage.js").then((module) => ({ default: module.HousekeepingPage })));
+const OperationsPage = lazy(() => import("./views/Operations/OperationsPage.js").then((module) => ({ default: module.OperationsPage })));
 const PropertiesPage = lazy(() => import("./views/Properties/PropertiesPage.js").then((module) => ({ default: module.PropertiesPage })));
 const RoomsPage = lazy(() => import("./views/Rooms/RoomsPage.js").then((module) => ({ default: module.RoomsPage })));
 
@@ -34,6 +35,7 @@ function AppRoutes() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/operations" element={session.role !== "housekeeping" ? <OperationsPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/customers" element={session.role !== "housekeeping" ? <CustomersPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/housekeeping" element={<HousekeepingPage />} />
           <Route path="/settings/rooms" element={["owner", "manager"].includes(session.role) ? <RoomsPage /> : <Navigate to="/calendar" replace />} />

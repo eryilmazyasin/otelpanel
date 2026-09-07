@@ -6,12 +6,14 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   bookingActionSchema,
   bookingListQuerySchema,
+  bookingOperationsQuerySchema,
   cancelBookingActionSchema,
   cancellationReasonSchema,
   createBookingSchema,
   getBusinessDate,
   updateBookingSchema,
   uuidSchema,
+  type BookingOperation,
   type BookingStatus,
 } from "@otelpanel/contracts";
 import {
@@ -34,7 +36,7 @@ import {
   withTenant,
 } from "@otelpanel/db";
 
-import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights } from "../domain/booking-state.js";
+import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights, getBookingOperation } from "../domain/booking-state.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { AppError, sendData } from "../lib/api-error.js";
@@ -116,6 +118,61 @@ const buildBookingViews = (
 const bookingRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
 
+  app.get("/bookings/operations", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = bookingOperationsQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const bookingRows = await tx.select({
+        id: bookings.id,
+        confirmationCode: bookings.confirmationCode,
+        status: bookings.status,
+      }).from(bookings).where(and(
+        eq(bookings.propertyId, query.propertyId),
+        inArray(bookings.status, activeStatuses),
+      )).orderBy(bookings.createdAt);
+      const bookingIds = bookingRows.map((booking) => booking.id);
+      if (bookingIds.length === 0) return [];
+
+      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
+        .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+      const roomRows = await tx.select({
+        bookingId: bookingRooms.bookingId,
+        roomName: rooms.name,
+        checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
+      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(inArray(bookingRooms.bookingId, bookingIds));
+      const primaryGuests = await tx.select({
+        bookingId: bookingGuests.bookingId,
+        firstName: bookingGuests.firstName,
+        lastName: bookingGuests.lastName,
+      }).from(bookingGuests).where(and(
+        inArray(bookingGuests.bookingId, bookingIds),
+        eq(bookingGuests.isPrimary, true),
+      ));
+
+      const operations: BookingOperation[] = [];
+      for (const booking of bookingRows) {
+        const bookingRoomRows = roomRows.filter((room) => room.bookingId === booking.id);
+        const operation = getBookingOperation(booking.status, bookingRoomRows, businessDate);
+        if (!operation || (booking.status !== "confirmed" && booking.status !== "checked_in")) continue;
+        const primaryGuest = primaryGuests.find((guest) => guest.bookingId === booking.id);
+        operations.push({
+          bookingId: booking.id,
+          confirmationCode: booking.confirmationCode,
+          status: booking.status,
+          ...operation,
+          primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
+          roomNames: bookingRoomRows.map((room) => room.roomName),
+        });
+      }
+      return operations;
+    });
+    return sendData(request, data);
+  });
+
   app.get("/bookings", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
     const query = bookingListQuerySchema.parse(request.query);
@@ -172,6 +229,47 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }).from(bookingGuests).where(inArray(bookingGuests.bookingId, ids));
       const folioRows = await tx.select({ bookingId: folios.bookingId, folioId: folios.id }).from(folios).where(inArray(folios.bookingId, ids));
       return buildBookingViews(bookingRows, roomRows, guestRows, folioRows);
+    });
+    return sendData(request, data);
+  });
+
+  app.get("/bookings/:bookingId", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const bookingId = uuidSchema.parse((request.params as { bookingId: string }).bookingId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const bookingRows = await tx.select().from(bookings).where(and(
+        eq(bookings.id, bookingId),
+        eq(bookings.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (bookingRows.length === 0) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
+
+      const roomRows = await tx.select({
+        id: bookingRooms.id,
+        bookingId: bookingRooms.bookingId,
+        roomId: rooms.id,
+        roomName: rooms.name,
+        checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
+        nightlyRateMinor: bookingRooms.nightlyRateMinor,
+        baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
+        rateSource: bookingRooms.rateSource,
+      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(eq(bookingRooms.bookingId, bookingId));
+      const guestRows = await tx.select({
+        id: bookingGuests.id,
+        bookingId: bookingGuests.bookingId,
+        roomId: bookingGuests.roomId,
+        customerId: bookingGuests.customerId,
+        isPrimary: bookingGuests.isPrimary,
+        occupancyType: bookingGuests.occupancyType,
+        firstName: bookingGuests.firstName,
+        lastName: bookingGuests.lastName,
+        email: bookingGuests.email,
+        phone: bookingGuests.phone,
+        identityType: bookingGuests.identityType,
+        identityCiphertext: bookingGuests.identityCiphertext,
+      }).from(bookingGuests).where(eq(bookingGuests.bookingId, bookingId));
+      const folioRows = await tx.select({ bookingId: folios.bookingId, folioId: folios.id }).from(folios).where(eq(folios.bookingId, bookingId));
+      return buildBookingViews(bookingRows, roomRows, guestRows, folioRows)[0]!;
     });
     return sendData(request, data);
   });

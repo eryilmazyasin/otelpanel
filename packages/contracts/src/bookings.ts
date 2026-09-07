@@ -100,7 +100,22 @@ export const bookingListQuerySchema = z.object({
   to: dateSchema,
 }).refine((value) => value.to > value.from, { message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.", path: ["to"] });
 
+export const bookingOperationsQuerySchema = z.object({
+  propertyId: uuidSchema,
+});
+
+export const bookingOperationSchema = z.object({
+  bookingId: uuidSchema,
+  confirmationCode: z.string(),
+  status: z.enum(["confirmed", "checked_in"]),
+  kind: z.enum(["arrival_today", "arrival_overdue", "departure_today", "departure_overdue"]),
+  scheduledDate: dateSchema,
+  primaryGuestName: z.string().nullable(),
+  roomNames: z.array(z.string()),
+});
+
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
+export type BookingOperation = z.infer<typeof bookingOperationSchema>;

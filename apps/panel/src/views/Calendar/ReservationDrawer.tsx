@@ -26,6 +26,7 @@ import type { BookingActionInput, ReservationFormValues } from "./Calendar.types
 import { BookingStayEditor } from "./BookingStayEditor.js";
 import { CancellationDialog } from "./CancellationDialog.js";
 import { FolioPanel } from "./FolioPanel.js";
+import { NoShowDialog } from "./NoShowDialog.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { reservationFormSchema } from "./reservationForm.js";
@@ -46,6 +47,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [isEditingStay, setIsEditingStay] = useState(false);
   const [isStayEditorDirty, setIsStayEditorDirty] = useState(false);
   const [cancellationDialogOpen, setCancellationDialogOpen] = useState(false);
+  const [noShowDialogOpen, setNoShowDialogOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -152,7 +154,10 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       }),
     }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+      ]);
       form.reset();
       setSelectedCustomer(null);
       setSelectedAdditionalCustomers({});
@@ -175,9 +180,11 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
       ]);
       setCancellationDialogOpen(false);
+      setNoShowDialogOpen(false);
       onOpenChange(false);
     },
   });
@@ -270,6 +277,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
           {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button onClick={checkout}>Check-out yap</Button>}
+          {booking.status === "confirmed" && !hasFutureArrival && <Button variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
           {booking.status === "confirmed" && <Button variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
         </div>
         {hasFutureArrival && booking.status === "confirmed" && <p className="mt-2 text-xs text-amber-700">Planlanan giriş tarihinden önce check-in yapılamaz.</p>}
@@ -285,6 +293,14 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setCancellationDialogOpen(nextOpen); }}
         onConfirm={(input) => actionMutation.mutate({ action: "cancel", ...input })}
+      />
+      <NoShowDialog
+        booking={booking}
+        open={noShowDialogOpen}
+        isPending={actionMutation.isPending}
+        errorMessage={actionMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setNoShowDialogOpen(nextOpen); }}
+        onConfirm={() => actionMutation.mutate({ action: "no-show" })}
       />
     </>);
   }

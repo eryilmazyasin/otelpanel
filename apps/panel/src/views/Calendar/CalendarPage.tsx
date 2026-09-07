@@ -3,6 +3,7 @@ import { addDays, format, startOfDay, subDays } from "date-fns";
 import { useMemo, useState } from "react";
 
 import { getBusinessDate } from "@otelpanel/contracts";
+import type { BookingOperation } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { apiRequest } from "../../lib/api.js";
@@ -10,6 +11,7 @@ import { useAuthStore } from "../../store/auth.js";
 import { useCalendarStore } from "../../store/calendar.js";
 import type { Booking, CalendarSelection, Room } from "../../types.js";
 import { CalendarHeader } from "./CalendarHeader.js";
+import { DailyOperations } from "./DailyOperations.js";
 import { ReservationDrawer } from "./ReservationDrawer.js";
 import { RoomStatusBoard } from "./RoomStatusBoard.js";
 import { TapeChart } from "./TapeChart.js";
@@ -47,6 +49,12 @@ export function CalendarPage() {
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
+  const operationsQuery = useQuery({
+    queryKey: ["booking-operations", propertyId],
+    queryFn: () => apiRequest<BookingOperation[]>(`/bookings/operations?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
+  });
 
   const openBooking = (booking: Booking) => { setSelectedBooking(booking); setSelection(null); setDrawerOpen(true); };
   const openSelection = (nextSelection: Exclude<CalendarSelection, null>) => { setSelectedBooking(null); setSelection(nextSelection); setDrawerOpen(true); };
@@ -55,6 +63,7 @@ export function CalendarPage() {
   return (
     <PageContainer className="pb-20 lg:pb-0">
       <CalendarHeader from={from} view={view} onViewChange={setView} onPrevious={() => setFromIso(format(subDays(from, 14), "yyyy-MM-dd"))} onNext={() => setFromIso(format(addDays(from, 14), "yyyy-MM-dd"))} onToday={() => setFromIso(format(startOfDay(new Date()), "yyyy-MM-dd"))} onNew={openNew} />
+      <DailyOperations operations={operationsQuery.data ?? []} isLoading={operationsQuery.isLoading} hasError={Boolean(operationsQuery.error)} />
       {view === "tape" && <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-sm shadow-slate-200/30">
         <span className="mr-1 font-medium text-slate-800">Rezervasyon durumu</span>
         <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-indigo-50 ${bookingStatusStyles.confirmed.dot}`} />Onaylandı</span>

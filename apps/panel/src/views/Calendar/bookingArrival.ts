@@ -2,7 +2,7 @@ import type { BookingArrivalAttention, BookingArrivalInput } from "./bookingArri
 
 export const getBookingArrivalAttention = (booking: BookingArrivalInput, businessDate: string): BookingArrivalAttention | null => {
   if (booking.status !== "confirmed") return null;
-  const checkIn = booking.rooms.map((room) => room.checkIn).sort()[0];
+  const checkIn = booking.rooms.map((room) => room.checkIn).sort().at(-1);
   if (!checkIn || checkIn > businessDate) return null;
 
   return checkIn === businessDate

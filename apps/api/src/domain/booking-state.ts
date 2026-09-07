@@ -1,4 +1,4 @@
-import type { BookingStatus } from "@otelpanel/contracts";
+import type { BookingOperation, BookingStatus } from "@otelpanel/contracts";
 
 import { AppError } from "../lib/api-error.js";
 
@@ -22,16 +22,39 @@ export const assertBookingActionDate = (
   businessDate: string,
 ) => {
   // checked_in durumu gerçek konaklamayı kanıtlar; erken ayrılış planlanan tarihten bağımsız olarak mümkün olmalıdır.
-  if (targetStatus !== "checked_in") return;
+  if (targetStatus !== "checked_in" && targetStatus !== "no_show") return;
 
   const futureRoom = rooms.find((room) => room.checkIn > businessDate);
   if (!futureRoom) return;
 
+  // No-show, planlanan giriş günü gelmeden envanteri serbest bırakacak şekilde kullanılamaz.
   throw new AppError(
     409,
     "CONFLICT",
-    `Check-in, planlanan giriş tarihi olan ${futureRoom.checkIn} öncesinde yapılamaz.`,
+    targetStatus === "checked_in"
+      ? `Check-in, planlanan giriş tarihi olan ${futureRoom.checkIn} öncesinde yapılamaz.`
+      : `Gelmedi işlemi, planlanan giriş tarihi olan ${futureRoom.checkIn} öncesinde yapılamaz.`,
   );
+};
+
+export const getBookingOperation = (
+  status: BookingStatus,
+  rooms: ReadonlyArray<{ checkIn: string; checkOut: string }>,
+  businessDate: string,
+): Pick<BookingOperation, "kind" | "scheduledDate"> | null => {
+  if (status !== "confirmed" && status !== "checked_in") return null;
+
+  // Rezervasyon seviyesindeki işlem tüm odaları etkilediği için görev tarihi en geç oda tarihine göre belirlenir.
+  const scheduledDate = rooms
+    .map((room) => status === "confirmed" ? room.checkIn : room.checkOut)
+    .sort()
+    .at(-1);
+  if (!scheduledDate || scheduledDate > businessDate) return null;
+
+  if (status === "confirmed") {
+    return { kind: scheduledDate === businessDate ? "arrival_today" : "arrival_overdue", scheduledDate };
+  }
+  return { kind: scheduledDate === businessDate ? "departure_today" : "departure_overdue", scheduledDate };
 };
 
 export const assertGuestIdentitiesComplete = (

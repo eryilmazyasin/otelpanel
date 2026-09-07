@@ -21,6 +21,7 @@ Use Node.js 22 or newer and pnpm. Run project commands through the scripts defin
 - Keep changes focused on the requested behavior. Do not perform unrelated refactors or cleanup.
 - Preserve user changes and all existing comments unless the user explicitly asks to change them.
 - For multi-step work, briefly report the completed step and the next step before continuing.
+- Deliver product development in small, independently useful chunks. Complete and verify one clearly bounded behavior before starting the next; do not bundle an entire roadmap into one change.
 - Treat red boxes or red markings in user screenshots as the primary area of focus.
 - Never print, commit, or expose secrets from environment files or runtime configuration.
 

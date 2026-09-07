@@ -1,4 +1,4 @@
-import { BedDouble, Building2, CalendarDays, DoorOpen, LogOut, Sparkles, UsersRound } from "lucide-react";
+import { BedDouble, Building2, CalendarCheck2, CalendarDays, DoorOpen, LogOut, Sparkles, UsersRound } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
@@ -21,6 +21,10 @@ const customerNavItems = [
   { to: "/customers", label: "Müşteriler", icon: UsersRound },
 ];
 
+const operationsNavItems = [
+  { to: "/operations", label: "Operasyon", icon: CalendarCheck2 },
+];
+
 const housekeepingNavItems = [
   { to: "/housekeeping", label: "Kat hizmetleri", icon: Sparkles },
 ];
@@ -41,6 +45,7 @@ export function AppLayout() {
 
   const visibleNavItems = [
     ...navItems,
+    ...(session.role !== "housekeeping" ? operationsNavItems : []),
     ...(session.role !== "housekeeping" ? customerNavItems : []),
     ...housekeepingNavItems,
     ...(["owner", "manager"].includes(session.role) ? managementNavItems : []),

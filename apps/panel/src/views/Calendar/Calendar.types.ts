@@ -6,7 +6,7 @@ import type { Booking, CalendarSelection, CalendarView, Room } from "../../types
 import type { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
 
 export type BookingActionInput =
-  | { action: "check-in" | "check-out" }
+  | { action: "check-in" | "check-out" | "no-show" }
   | { action: "cancel"; cancellationReason: CancellationReason; cancellationNote?: string };
 
 export type CalendarHeaderProps = {

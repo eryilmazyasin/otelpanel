@@ -91,6 +91,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         booking.folioId ? queryClient.invalidateQueries({ queryKey: ["folio", booking.folioId] }) : Promise.resolve(),
       ]);
       onSaved();
