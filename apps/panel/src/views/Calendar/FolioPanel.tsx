@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, CreditCard, Plus, ReceiptText, Undo2 } from "lucide-react";
+import { Banknote, CreditCard, Plus, Printer, ReceiptText, Undo2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
@@ -91,9 +92,12 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
 
   return (
     <section className="mt-6 border-t border-slate-200 pt-6">
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-slate-900">Folyo hareketleri</h3>
-        <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
+        <div className="flex items-center gap-2">
+          <Link to={`/folios/${folioId}/statement`} target="_blank" rel="noreferrer" className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><Printer size={14} />Hesap dökümü</Link>
+          <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
+        </div>
       </div>
       {!folio.isClosed && bookingStatus === "checked_out" && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Konaklama tamamlandı. Folyo, bakiye sıfırlanana kadar tahsilat veya ödeme iadesi işlemlerine açık kalacaktır.</p>}
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">

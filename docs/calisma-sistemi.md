@@ -336,6 +336,34 @@ Manuel test:
 
 Beklenen sonuç: Yalnızca yetkili kullanıcı açık folyodaki manuel ekstra ücreti bir kez iptal edebilir; ücretin bakiyedeki etkisi tamamen kaldırılır, orijinal finansal iz korunur ve diğer hareket türleri değişmez.
 
+### CS-FOL-003 — Yazdırılabilir hesap dökümü
+
+Mevcut davranış:
+
+- İşletme sahibi, yönetici ve resepsiyon rolleri folyo başlığındaki `Hesap dökümü` bağlantısıyla rezervasyona ait yazdırılabilir görünümü yeni sekmede açabilir.
+- Kat hizmetleri rolü hesap dökümü sayfasına erişemez.
+- Hesap dökümü; tesis adını, rezervasyon kodunu ve durumunu, folyo durumunu, ana misafiri, tahsis edilen odaları ve konaklama tarihlerini gösterir.
+- Tüm folyo hareketleri işlem tarihi ve saati, açıklama, hareket türü, işlemi yapan kullanıcı ve tutarla birlikte listelenir.
+- İptal edilen ekstra ücretin orijinal hareketi ve onu dengeleyen ücret iptali hareketi finansal izi korumak için dökümde birlikte görünür.
+- Toplam ücret, indirim ve ücret iptali, tahsilat, ödeme iadesi ile kalan veya fazla ödenen bakiye ayrı ayrı gösterilir.
+- Tarih ve saatler tesisin kayıtlı saat dilimine, tutarlar folyonun para birimine göre biçimlendirilir.
+- Yazdır düğmesi tarayıcının yazdırma ekranını açar; uygulama navigasyonu ve ekran düğmeleri basılı döküme dahil edilmez.
+- Bu çıktı fatura, e-arşiv veya mali makbuz değildir; belgede açıkça `Mali belge değildir` ifadesi yer alır.
+
+Manuel test:
+
+1. Oda ücreti, manuel ekstra, iptal edilmiş ekstra, tahsilat ve ödeme iadesi bulunan bir rezervasyonun folyosunu açın.
+2. `Hesap dökümü` bağlantısını seçip görünümün yeni sekmede açıldığını kontrol edin.
+3. Tesis, rezervasyon, ana misafir, oda ve konaklama bilgilerinin seçilen rezervasyonla eşleştiğini doğrulayın.
+4. Folyo panelindeki tüm hareketleri dökümle karşılaştırın; işlem zamanı, kullanıcı, açıklama, tür ve tutarların eksiksiz olduğunu kontrol edin.
+5. İptal edilmiş ekstra ücretin hem orijinal hem de dengeleyici hareketinin görünmeye devam ettiğini kontrol edin.
+6. Toplam ücret, indirim ve ücret iptali, tahsilat, ödeme iadesi ve bakiye değerlerini folyo hareketleriyle karşılaştırın.
+7. `Yazdır` düğmesini seçip yazdırma önizlemesinde uygulama navigasyonu ile ekran düğmelerinin bulunmadığını ve içeriğin A4 sayfaya uygun olduğunu kontrol edin.
+8. Belgede `Mali belge değildir` açıklamasının bulunduğunu doğrulayın.
+9. Kat hizmetleri rolüyle doğrudan hesap dökümü adresini açmayı deneyin.
+
+Beklenen sonuç: Yetkili kullanıcı seçilen rezervasyonun eksiksiz ve finansal izi koruyan folyo dökümünü ayrı bir yazdırma görünümünde açabilir; toplamlar folyo ile uyuşur, mali belge uyarısı görünür ve kat hizmetleri rolü döküme erişemez.
+
 ## Kasa ve günlük tahsilat
 
 ### CS-KASA-001 — Günlük kasa özeti

@@ -3,10 +3,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
-import { addChargeSchema, addPaymentSchema, addRefundSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, bookings, folioEntries, folios, idempotencyKeys, properties, users, withTenant } from "@otelpanel/db";
+import { addChargeSchema, addPaymentSchema, addRefundSchema, folioChargeCategorySchema, folioStatementSchema, paymentMethodSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, bookingGuests, bookingRooms, bookings, folioEntries, folios, idempotencyKeys, properties, rooms, users, withTenant } from "@otelpanel/db";
 
-import { getFolioBalance, getRefundableFolioAmount, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
+import { getFolioBalance, getFolioStatementTotals, getRefundableFolioAmount, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { getFolioEntryReversalState, getReversedFolioEntryIds } from "../domain/folio-reversal.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireRoles } from "../lib/permissions.js";
@@ -57,6 +57,85 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         refundableMinor: getRefundableFolioAmount(entries).toString(),
         entries: entryRows.map(({ entry, createdByName }) => ({ ...entry, amountMinor: entry.amountMinor.toString(), createdByName, isReversed: reversedEntryIds.has(entry.id) })),
       };
+    });
+    return sendData(request, result);
+  });
+
+  app.get("/folios/:folioId/statement", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const folioId = uuidSchema.parse((request.params as { folioId: string }).folioId);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [folioResult] = await tx.select({
+        folio: folios,
+        bookingStatus: bookings.status,
+        confirmationCode: bookings.confirmationCode,
+        propertyName: properties.name,
+        timezone: properties.timezone,
+      }).from(folios)
+        .innerJoin(bookings, eq(bookings.id, folios.bookingId))
+        .innerJoin(properties, eq(properties.id, folios.propertyId))
+        .where(and(
+          eq(folios.id, folioId),
+          eq(folios.propertyId, request.auth.propertyId),
+        )).limit(1);
+      if (!folioResult) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
+
+      const primaryGuestRows = await tx.select({
+        firstName: bookingGuests.firstName,
+        lastName: bookingGuests.lastName,
+      }).from(bookingGuests).where(and(
+        eq(bookingGuests.bookingId, folioResult.folio.bookingId),
+        eq(bookingGuests.isPrimary, true),
+      )).limit(1);
+      const statementRooms = await tx.select({
+        id: bookingRooms.id,
+        name: rooms.name,
+        checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
+      }).from(bookingRooms)
+        .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .where(eq(bookingRooms.bookingId, folioResult.folio.bookingId))
+        .orderBy(rooms.name);
+      const entryRows = await tx.select({ entry: folioEntries, createdByName: users.name })
+        .from(folioEntries)
+        .innerJoin(users, eq(users.id, folioEntries.createdBy))
+        .where(eq(folioEntries.folioId, folioId))
+        .orderBy(folioEntries.createdAt, folioEntries.id);
+      const entries = entryRows.map(({ entry }) => entry);
+      const totals = getFolioStatementTotals(entries);
+      const reversedEntryIds = getReversedFolioEntryIds(entries);
+      const primaryGuest = primaryGuestRows[0];
+
+      return folioStatementSchema.parse({
+        folioId: folioResult.folio.id,
+        bookingId: folioResult.folio.bookingId,
+        confirmationCode: folioResult.confirmationCode,
+        bookingStatus: folioResult.bookingStatus,
+        propertyName: folioResult.propertyName,
+        timezone: folioResult.timezone,
+        currency: folioResult.folio.currency,
+        primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
+        rooms: statementRooms,
+        entries: entryRows.map(({ entry, createdByName }) => ({
+          id: entry.id,
+          type: entry.type,
+          amountMinor: entry.amountMinor.toString(),
+          description: entry.description,
+          category: folioChargeCategorySchema.safeParse(entry.category).data ?? null,
+          paymentMethod: paymentMethodSchema.safeParse(entry.paymentMethod).data ?? null,
+          reversesEntryId: entry.reversesEntryId,
+          isReversed: reversedEntryIds.has(entry.id),
+          createdByName,
+          createdAt: entry.createdAt.toISOString(),
+        })),
+        totalChargesMinor: totals.totalChargesMinor.toString(),
+        totalAdjustmentsMinor: totals.totalAdjustmentsMinor.toString(),
+        totalPaymentsMinor: totals.totalPaymentsMinor.toString(),
+        totalRefundsMinor: totals.totalRefundsMinor.toString(),
+        balanceMinor: totals.balanceMinor.toString(),
+        isClosed: folioResult.folio.isClosed,
+        generatedAt: new Date().toISOString(),
+      });
     });
     return sendData(request, result);
   });

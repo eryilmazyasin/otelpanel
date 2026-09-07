@@ -49,3 +49,13 @@ button { cursor: pointer; }
   outline: 2px solid #0f766e;
   outline-offset: 2px;
 }
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  .print-hidden { display: none !important; }
+  .print-document { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

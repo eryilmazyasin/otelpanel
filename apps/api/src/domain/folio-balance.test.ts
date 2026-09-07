@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getFolioBalance, getRefundableFolioAmount, getSignedFolioAmount, shouldCloseDepartedFolio } from "./folio-balance.js";
+import { getFolioBalance, getFolioStatementTotals, getRefundableFolioAmount, getSignedFolioAmount, shouldCloseDepartedFolio } from "./folio-balance.js";
 
 describe("folio balance", () => {
   it("subtracts settlement entries and adds charge entries", () => {
@@ -28,5 +28,22 @@ describe("folio balance", () => {
     expect(shouldCloseDepartedFolio(charges)).toBe(false);
     expect(shouldCloseDepartedFolio([...charges, { type: "payment", amountMinor: 5_000n }])).toBe(true);
     expect(shouldCloseDepartedFolio([...charges, { type: "payment", amountMinor: 6_000n }])).toBe(false);
+  });
+
+  it("separates statement totals while preserving the signed balance", () => {
+    expect(getFolioStatementTotals([
+      { type: "room_charge", amountMinor: 10_000n },
+      { type: "extra", amountMinor: 2_000n },
+      { type: "reversal", amountMinor: 500n },
+      { type: "discount", amountMinor: 1_000n },
+      { type: "payment", amountMinor: 8_000n },
+      { type: "refund", amountMinor: 1_000n },
+    ])).toEqual({
+      totalChargesMinor: 12_000n,
+      totalAdjustmentsMinor: 1_500n,
+      totalPaymentsMinor: 8_000n,
+      totalRefundsMinor: 1_000n,
+      balanceMinor: 3_500n,
+    });
   });
 });
