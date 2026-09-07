@@ -374,6 +374,8 @@ Mevcut davranış:
 - Sayfa varsayılan olarak tesisin saat dilimi ve iş günü kapanış saati kullanılarak hesaplanan güncel işletme gününü gösterir.
 - İşletme günü, seçili tarihteki kapanış saatinden ertesi tarihteki aynı saate kadar olan zaman aralığıdır.
 - Toplam tahsilat yalnızca folyo `payment` hareketlerinden; toplam iade yalnızca folyo `refund` hareketlerinden hesaplanır.
+- Tahsilat ve ödeme iadesinin ait olduğu işletme tarihi ile işlem anında kullanılan tesis kapanış saati finansal hareket üzerinde sabitlenir.
+- Geçmiş kasa raporları hareketlerin sabitlenen işletme tarihini kullanır; tesis kapanış saatinde daha sonra yapılacak bir değişiklik mevcut para hareketlerini başka bir işletme gününe taşımaz.
 - Manuel ekstra ücret iptalinde misafire para çıkışı olmadığı için oluşan `reversal` hareketi ödeme iadesi toplamına eklenmez.
 - Net tahsilat, toplam tahsilattan toplam iadenin düşülmesiyle hesaplanır.
 - Oda ücreti, ekstra ücret, indirim ve ekstra ücret iptali kasa hareketi sayılmaz.

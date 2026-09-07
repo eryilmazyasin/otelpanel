@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { dailyCashSummaryQuerySchema, getBusinessDayWindow } from "@otelpanel/contracts";
+import { dailyCashSummaryQuerySchema } from "@otelpanel/contracts";
 import { bookingGuests, bookings, folioEntries, folios, properties, users, withTenant } from "@otelpanel/db";
 
 import { getDailyCashTotals, normalizeCashierPaymentMethod } from "../domain/daily-cash-summary.js";
@@ -27,12 +27,12 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
 
-      const window = getBusinessDayWindow(query.date, property.timezone, property.businessDayCutoff);
       const movements = await tx.select({
         id: folioEntries.id,
         type: folioEntries.type,
         amountMinor: folioEntries.amountMinor,
         paymentMethod: folioEntries.paymentMethod,
+        businessDayCutoff: folioEntries.businessDayCutoff,
         description: folioEntries.description,
         createdAt: folioEntries.createdAt,
         createdByName: users.name,
@@ -51,8 +51,7 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
         .where(and(
         eq(folioEntries.propertyId, query.propertyId),
         inArray(folioEntries.type, ["payment", "refund"]),
-        gte(folioEntries.createdAt, window.start),
-        lt(folioEntries.createdAt, window.end),
+        eq(folioEntries.businessDate, query.date),
         )).orderBy(desc(folioEntries.createdAt), desc(folioEntries.id));
       const totals = getDailyCashTotals(movements.map((movement) => ({
         ...movement,
@@ -62,7 +61,7 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
 
       return {
         businessDate: query.date,
-        businessDayCutoff: property.businessDayCutoff,
+        businessDayCutoff: movements[0]?.businessDayCutoff ?? property.businessDayCutoff,
         timezone: property.timezone,
         currency: property.currency,
         totalPaymentsMinor: totals.totalPaymentsMinor.toString(),

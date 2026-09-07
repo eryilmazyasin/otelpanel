@@ -259,11 +259,15 @@ export const folioEntries = pgTable("folio_entries", {
   paymentMethod: varchar("payment_method", { length: 50 }),
   reference: varchar("reference", { length: 100 }),
   reversesEntryId: uuid("reverses_entry_id"),
+  businessDate: date("business_date"),
+  businessDayCutoff: time("business_day_cutoff"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   foreignKey({ columns: [table.tenantId, table.propertyId, table.folioId], foreignColumns: [folios.tenantId, folios.propertyId, folios.id] }),
   index("folio_entries_folio_idx").on(table.folioId, table.createdAt),
+  index("folio_entries_cashier_idx").on(table.propertyId, table.businessDate, table.type, table.createdAt),
+  check("folio_entries_cash_business_day_check", sql`${table.type} not in ('payment', 'refund') or (${table.businessDate} is not null and ${table.businessDayCutoff} is not null)`),
 ]);
 
 export const roomHousekeeping = pgTable("room_housekeeping", {

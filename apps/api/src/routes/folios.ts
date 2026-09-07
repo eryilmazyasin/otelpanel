@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
-import { addChargeSchema, addPaymentSchema, addRefundSchema, folioChargeCategorySchema, folioStatementSchema, paymentMethodSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
+import { addChargeSchema, addPaymentSchema, addRefundSchema, folioChargeCategorySchema, folioStatementSchema, getBusinessDate, paymentMethodSchema, reverseFolioEntrySchema, uuidSchema } from "@otelpanel/contracts";
 import { auditLogs, bookingGuests, bookingRooms, bookings, folioEntries, folios, idempotencyKeys, properties, rooms, users, withTenant } from "@otelpanel/db";
 
 import { getFolioBalance, getFolioStatementTotals, getRefundableFolioAmount, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
@@ -167,6 +167,14 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       )).for("update").limit(1);
       if (!folio) throw new AppError(404, "NOT_FOUND", "Folyo bulunamadı.");
       if (folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı folyoya yeni hareket eklenemez.");
+      const entryCreatedAt = new Date();
+      const [property] = type === "payment" || type === "refund"
+        ? await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
+          .from(properties)
+          .where(eq(properties.id, folio.propertyId))
+          .limit(1)
+        : [];
+      if ((type === "payment" || type === "refund") && !property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
       const [booking] = await tx.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, folio.bookingId)).limit(1);
       if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
       if (type === "extra" && booking.status !== "confirmed" && booking.status !== "checked_in") {
@@ -200,7 +208,10 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         category: input.category,
         paymentMethod: input.method,
         reference: input.reference,
+        businessDate: property ? getBusinessDate(entryCreatedAt, property.timezone, property.businessDayCutoff) : null,
+        businessDayCutoff: property?.businessDayCutoff ?? null,
         createdBy: request.auth.userId,
+        createdAt: entryCreatedAt,
       }).returning();
       if (!entry) throw new AppError(500, "INTERNAL_ERROR", "Folyo hareketi oluşturulamadı.");
       if (booking.status === "checked_out") {
