@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { propertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
+import { createPropertyMemberSchema, propertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
 
 describe("updatePropertyOperationsSchema", () => {
   it("accepts a valid hour and minute", () => {
@@ -32,5 +32,21 @@ describe("propertyMemberSchema", () => {
       role: "admin",
       isActive: true,
     }).success).toBe(false);
+  });
+});
+
+describe("createPropertyMemberSchema", () => {
+  it("normalizes a valid staff account", () => {
+    expect(createPropertyMemberSchema.parse({
+      name: "  Ayşe Yılmaz  ",
+      email: "AYSE@EXAMPLE.COM",
+      role: "reception",
+      password: "Guvenli123",
+    })).toEqual({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "reception", password: "Guvenli123" });
+  });
+
+  it("rejects owner assignment and short passwords", () => {
+    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "owner", password: "Guvenli123" }).success).toBe(false);
+    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "reception", password: "kisa" }).success).toBe(false);
   });
 });

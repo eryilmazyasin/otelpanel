@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck, UsersRound } from "lucide-react";
+import { Plus, ShieldCheck, UsersRound } from "lucide-react";
+import { useState } from "react";
 
 import type { PropertyMember, Role } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { Button } from "../../components/ui/Button.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
+import { TeamMemberCreateDrawer } from "./TeamMemberCreateDrawer.js";
 
 const roleLabels: Record<Role, string> = {
   owner: "İşletme sahibi",
@@ -16,6 +19,7 @@ const roleLabels: Record<Role, string> = {
 
 export function TeamPage() {
   const session = useAuthStore((state) => state.session);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const membersQuery = useQuery({
     queryKey: ["property-members", session?.property.id],
     queryFn: () => apiRequest<PropertyMember[]>(`/properties/${session?.property.id}/members`),
@@ -26,10 +30,13 @@ export function TeamPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <div>
-        <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Ekip ve yetkiler</h1>
-        <p className="mb-0 mt-2 max-w-2xl text-sm leading-6 text-slate-600">Bu tesise erişimi bulunan kullanıcıları ve görevlerini görüntüleyin.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Ekip ve yetkiler</h1>
+          <p className="mb-0 mt-2 max-w-2xl text-sm leading-6 text-slate-600">Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin.</p>
+        </div>
+        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>
       </div>
 
       {membersQuery.error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Ekip bilgileri yüklenemedi: {membersQuery.error.message}</div>}
@@ -67,6 +74,7 @@ export function TeamPage() {
           </div>
         )}
       </section>
+      {session && <TeamMemberCreateDrawer propertyId={session.property.id} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />}
     </PageContainer>
   );
 }

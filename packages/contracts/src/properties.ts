@@ -25,6 +25,14 @@ export const propertyMemberSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const createPropertyMemberSchema = z.object({
+  name: z.string().trim().min(2, "Ad en az 2 karakter olmalıdır.").max(200, "Ad en fazla 200 karakter olabilir."),
+  email: z.email("Geçerli bir e-posta adresi girin.").transform((value) => value.toLowerCase()),
+  role: z.enum(["manager", "reception", "housekeeping"], { error: "Geçerli bir kullanıcı rolü seçin." }),
+  password: z.string().min(8, "Parola en az 8 karakter olmalıdır.").max(128, "Parola en fazla 128 karakter olabilir."),
+});
+
 export type UpdatePropertyOperationsInput = z.infer<typeof updatePropertyOperationsSchema>;
 export type PropertyOperationsSettings = z.infer<typeof propertyOperationsSettingsSchema>;
 export type PropertyMember = z.infer<typeof propertyMemberSchema>;
+export type CreatePropertyMemberInput = z.infer<typeof createPropertyMemberSchema>;

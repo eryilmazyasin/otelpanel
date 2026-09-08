@@ -636,7 +636,7 @@ Mevcut davranış:
 - Liste yalnızca oturumda seçili tesise üyeliği bulunan kullanıcıları gösterir; başka tesise ait üyelikler listeye dahil edilmez.
 - Her kullanıcı için ad, e-posta, tesisteki rol ve hesap durumu gösterilir. Oturumdaki kullanıcı `Siz` etiketiyle ayırt edilir.
 - Roller `İşletme sahibi`, `Yönetici`, `Resepsiyon` ve `Kat hizmetleri` adlarıyla gösterilir.
-- Bu ilk aşama salt okunurdur; kullanıcı ekleme, rol değiştirme veya erişimi kaldırma işlemi içermez.
+- Liste satırları salt okunurdur; rol değiştirme veya erişimi kaldırma işlemi içermez.
 
 Manuel test:
 
@@ -646,6 +646,28 @@ Manuel test:
 4. Yönetici, resepsiyon veya kat hizmetleri rolüyle `/settings/team` adresini açmayı deneyin.
 
 Beklenen sonuç: İşletme sahibi seçili tesisin kullanıcılarını görüntüler; diğer roller ekrana ve ilgili API verisine erişemez.
+
+### CS-YET-002 — Tesis kullanıcısı oluşturma
+
+Mevcut davranış:
+
+- Yalnızca işletme sahibi seçili tesise yeni kullanıcı hesabı oluşturabilir.
+- Kullanıcı için ad, benzersiz e-posta adresi, rol ve en az 8 karakterli parola zorunludur.
+- Yeni kullanıcıya bu akıştan yalnızca `Yönetici`, `Resepsiyon` veya `Kat hizmetleri` rolü verilebilir; `İşletme sahibi` rolü atanamaz.
+- E-posta küçük harfe dönüştürülerek kaydedilir. Sistemde kullanılan bir e-posta adresiyle ikinci hesap oluşturulamaz.
+- Parola açık metin olarak saklanmaz; hesap, işletme ve seçili tesis üyelikleriyle birlikte tek transaction içinde oluşturulur.
+- Kayıt tamamlandığında yeni kullanıcı ekip listesinde görünür ve oluşturulan bilgilerle seçili tesise giriş yapabilir.
+
+Manuel test:
+
+1. İşletme sahibi olarak `Ekip` ekranından `Kullanıcı ekle` formunu açın.
+2. Eksik alan, geçersiz e-posta ve 8 karakterden kısa parolayla kaydetmeyi deneyin.
+3. Rol seçeneklerinde `İşletme sahibi` bulunmadığını kontrol edin.
+4. Geçerli bilgilerle resepsiyon kullanıcısı oluşturun ve yeni kaydın ekip listesine eklendiğini doğrulayın.
+5. Aynı e-posta adresiyle yeniden kullanıcı oluşturmayı deneyin.
+6. Oturumu kapatıp yeni kullanıcının e-posta ve parolasıyla giriş yapın; yalnız rolüne izin verilen ekranlara erişebildiğini kontrol edin.
+
+Beklenen sonuç: Yalnız işletme sahibi geçerli ve benzersiz bilgilerle seçili tesise kullanıcı oluşturabilir; geçersiz veya tekrarlanan kayıt hiçbir kısmi üyelik bırakmadan reddedilir.
 
 ## Kasa ve günlük tahsilat
 

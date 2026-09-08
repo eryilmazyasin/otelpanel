@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { hash } from "@node-rs/argon2";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, users, withTenant } from "@otelpanel/db";
+import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, tenantMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
@@ -28,6 +29,51 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       ))
       .orderBy(users.name));
     return sendData(request, propertyMemberSchema.array().parse(members));
+  });
+
+  app.post("/properties/:propertyId/members", async (request, reply) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const input = createPropertyMemberSchema.parse(request.body);
+    const passwordHash = await hash(input.password);
+    const member = await withTenant(app.db, request.auth, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`property-member-email:${input.email}`}, 0))`);
+      const [existingUser] = await tx.select({ id: users.id }).from(users)
+        .where(sql`lower(${users.email}) = ${input.email}`)
+        .limit(1);
+      if (existingUser) throw new AppError(409, "CONFLICT", "Bu e-posta adresi kullanılamıyor. Farklı bir e-posta adresi girin.");
+
+      const [createdUser] = await tx.insert(users).values({
+        name: input.name,
+        email: input.email,
+        passwordHash,
+      }).returning({ id: users.id, name: users.name, email: users.email, isActive: users.isActive });
+      if (!createdUser) throw new AppError(500, "INTERNAL_ERROR", "Kullanıcı hesabı oluşturulamadı.");
+
+      await tx.insert(tenantMemberships).values({
+        tenantId: request.auth.tenantId,
+        userId: createdUser.id,
+        role: input.role,
+      });
+      await tx.insert(propertyMemberships).values({
+        tenantId: request.auth.tenantId,
+        propertyId,
+        userId: createdUser.id,
+        role: input.role,
+      });
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId,
+        actorUserId: request.auth.userId,
+        action: "property_member.created",
+        entityType: "user",
+        entityId: createdUser.id,
+        metadata: { role: input.role },
+      });
+      return propertyMemberSchema.parse({ ...createdUser, userId: createdUser.id, role: input.role });
+    });
+    return reply.status(201).send(sendData(request, member));
   });
 
   app.patch("/properties/:propertyId/operations", async (request) => {
