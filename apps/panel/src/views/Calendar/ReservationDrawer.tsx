@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { CalendarPlus, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 
@@ -29,6 +29,8 @@ import { CancellationDialog } from "./CancellationDialog.js";
 import { CheckoutConfirmationDialog } from "./CheckoutConfirmationDialog.js";
 import { FolioPanel } from "./FolioPanel.js";
 import { NoShowDialog } from "./NoShowDialog.js";
+import { StayExtensionDialog } from "./StayExtensionDialog.js";
+import type { StayExtensionRoomInput } from "./StayExtensionDialog.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { getFolioBalanceSummary, hasNonZeroFolioBalance } from "./folioBalance.js";
@@ -53,6 +55,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [cancellationDialogOpen, setCancellationDialogOpen] = useState(false);
   const [noShowDialogOpen, setNoShowDialogOpen] = useState(false);
   const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
+  const [stayExtensionDialogOpen, setStayExtensionDialogOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -210,6 +213,24 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     },
   });
 
+  const stayExtensionMutation = useMutation({
+    mutationFn: (extensionRooms: StayExtensionRoomInput[]) => apiRequest(`/bookings/${booking?.id}/extend`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ version: booking?.version, rooms: extensionRooms }),
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+        queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+        queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
+      ]);
+      setStayExtensionDialogOpen(false);
+      onOpenChange(false);
+    },
+  });
+
   const selectedRoomIds = form.watch("rooms").map((room) => room.roomId);
   const selectedRooms = rooms.filter((room) => selectedRoomIds.includes(room.id));
   const additionalGuests = form.watch("additionalGuests");
@@ -301,6 +322,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         </section>}
         <div className="mt-5 flex flex-wrap gap-2">
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
+          {booking.status === "checked_in" && <Button variant="secondary" onClick={() => { stayExtensionMutation.reset(); setStayExtensionDialogOpen(true); }}><CalendarPlus size={14} /> Konaklamayı uzat</Button>}
           {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button disabled={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>{folioQuery.isFetching ? "Bakiye kontrol ediliyor…" : "Check-out yap"}</Button>}
           {booking.status === "confirmed" && !hasFutureArrival && <Button variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
@@ -337,6 +359,14 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setCheckoutDialogOpen(nextOpen); }}
         onConfirm={() => actionMutation.mutate({ action: "check-out" })}
+      />
+      <StayExtensionDialog
+        booking={booking}
+        open={stayExtensionDialogOpen}
+        isPending={stayExtensionMutation.isPending}
+        errorMessage={stayExtensionMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) stayExtensionMutation.reset(); setStayExtensionDialogOpen(nextOpen); }}
+        onConfirm={(extensionRooms) => stayExtensionMutation.mutate(extensionRooms)}
       />
     </>);
   }

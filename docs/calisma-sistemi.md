@@ -227,7 +227,7 @@ Mevcut davranış:
 
 - Onaylanmış rezervasyonda misafir, not, oda, tarih ve fiyat bilgileri düzenlenebilir.
 - Check-in yapılmış rezervasyonda misafir bilgileri ve resepsiyon notu düzenlenebilir.
-- Check-in sonrasında oda ve konaklama tarihleri rezervasyon ekranından değiştirilemez.
+- Check-in sonrasında oda ve konaklama tarihleri genel rezervasyon düzenleme ekranından değiştirilemez; çıkış tarihi yalnızca ayrı “Konaklamayı uzat” akışından ileri alınabilir.
 - İptal edilmiş, gelmedi veya çıkış yaptı durumundaki rezervasyonlar düzenlenemez.
 
 Manuel test:
@@ -236,7 +236,34 @@ Manuel test:
 2. Check-in yaptıktan sonra düzenleme ekranında oda ve tarih alanlarının sunulmadığını; misafir ve not alanlarının kaydedilebildiğini kontrol edin.
 3. Check-out veya iptal sonrasında düzenleme işleminin sunulmadığını kontrol edin.
 
-Beklenen sonuç: Onaylı rezervasyonun bütün düzenlenebilir alanları değiştirilebilir; check-in sonrasında yalnızca misafir ve not bilgileri değiştirilebilir; son durumlardan sonra düzenleme yapılamaz.
+Beklenen sonuç: Onaylı rezervasyonun bütün düzenlenebilir alanları değiştirilebilir; check-in sonrasında genel düzenleme ekranında yalnızca misafir ve not bilgileri değiştirilebilir; son durumlardan sonra düzenleme yapılamaz.
+
+### CS-DUZ-002 — Konaklama uzatma
+
+Mevcut davranış:
+
+- Konaklama yalnızca check-in yapılmış rezervasyonda uzatılabilir.
+- Birden fazla odalı rezervasyonda uzatılacak odalar ayrı ayrı seçilebilir ve her oda için farklı yeni çıkış tarihi belirlenebilir.
+- Yeni çıkış tarihi ilgili odanın mevcut çıkış tarihinden sonra olmak zorundadır.
+- Seçilen oda, uzatma aralığında başka aktif rezervasyonla çakışıyorsa veya hizmet dışıysa işlem yapılmaz.
+- Ek geceler odanın rezervasyonda kayıtlı gecelik fiyatıyla hesaplanır.
+- Mevcut oda ücreti değiştirilmez veya silinmez; yalnızca ek geceler için yeni bir oda ücreti folyo hareketi oluşturulur.
+- Birden fazla oda birlikte uzatılırken kontrollerden biri başarısız olursa hiçbir oda veya folyo hareketi değiştirilmez.
+- Uzatma işlemi rezervasyon geçmişine etkilenen odalar, önceki/yeni çıkış tarihleri, ek gece ve ücret bilgileriyle kaydedilir.
+- Konaklamayı kısaltma ve oda değiştirme bu akışın kapsamında değildir.
+
+Manuel test:
+
+1. Check-in yapılmamış bir rezervasyonda “Konaklamayı uzat” işleminin sunulmadığını kontrol edin.
+2. Check-in yapılmış tek odalı rezervasyonu bir gece uzatın.
+3. Takvimde odanın yeni çıkış tarihine kadar dolu göründüğünü ve folyoda yalnızca ek gece için yeni oda ücreti oluştuğunu kontrol edin.
+4. Birden fazla odalı rezervasyonda yalnız bir odayı uzatın; diğer odanın çıkış tarihinin değişmediğini kontrol edin.
+5. Birden fazla oda seçerek odaları farklı çıkış tarihlerine uzatın.
+6. Başka aktif rezervasyonla çakışan veya hizmet dışı olan bir tarihe uzatmayı deneyin.
+7. Çakışan oda ile müsait odayı aynı işlemde uzatmayı deneyip ikisinin de değişmeden kaldığını kontrol edin.
+8. Mevcut çıkış tarihini veya daha erken bir tarihi seçmenin engellendiğini kontrol edin.
+
+Beklenen sonuç: Yalnız check-in yapılmış rezervasyon uzatılabilir; müsait odaların çıkış tarihi ileri alınır ve ek gecelerin ücreti ayrı folyo hareketi olarak kaydedilir. Çakışmalı toplu işlem bütünüyle reddedilir ve mevcut ücret hareketleri korunur.
 
 ## Misafir kayıtları
 

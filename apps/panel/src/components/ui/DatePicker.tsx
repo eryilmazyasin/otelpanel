@@ -10,14 +10,16 @@ import type { DatePickerProps } from "./DatePicker.types.js";
 
 const parseDate = (value?: string) => value ? new Date(`${value}T12:00:00`) : undefined;
 
-export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel, disabled, invalid, maxDate, showTodayShortcut = true, className, onValueChange }: DatePickerProps) {
+export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel, disabled, invalid, minDate, maxDate, showTodayShortcut = true, className, onValueChange }: DatePickerProps) {
   const selected = parseDate(value);
+  const minimum = parseDate(minDate);
   const maximum = parseDate(maxDate);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(selected ?? new Date());
   const selectDate = (date: Date | undefined) => {
     if (!date) return;
     const nextValue = format(date, "yyyy-MM-dd");
+    if (minDate && nextValue < minDate) return;
     if (maxDate && nextValue > maxDate) return;
     onValueChange(nextValue);
     setMonth(date);
@@ -46,14 +48,14 @@ export function DatePicker({ id, value, placeholder = "Tarih seçin", ariaLabel,
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content sideOffset={5} collisionPadding={8} align="start" className="z-50 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+        <Popover.Content sideOffset={5} collisionPadding={8} align="start" className="z-[80] rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
           <DayPicker
             mode="single"
             locale={tr}
             weekStartsOn={1}
             showOutsideDays
             selected={selected}
-            disabled={maximum ? { after: maximum } : undefined}
+            disabled={minimum && maximum ? [{ before: minimum }, { after: maximum }] : minimum ? { before: minimum } : maximum ? { after: maximum } : undefined}
             month={month}
             onMonthChange={setMonth}
             onSelect={selectDate}

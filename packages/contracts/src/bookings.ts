@@ -89,6 +89,25 @@ export const bookingActionSchema = z.object({
   version: z.number().int().positive(),
 });
 
+export const extendBookingStaySchema = bookingActionSchema.extend({
+  rooms: z.array(z.object({
+    bookingRoomId: uuidSchema,
+    checkOut: dateSchema,
+  })).min(1, "Uzatılacak en az bir oda seçilmelidir."),
+}).superRefine((value, context) => {
+  const seenRoomIds = new Set<string>();
+  value.rooms.forEach((room, index) => {
+    if (seenRoomIds.has(room.bookingRoomId)) {
+      context.addIssue({
+        code: "custom",
+        message: "Aynı oda birden fazla kez uzatılamaz.",
+        path: ["rooms", index, "bookingRoomId"],
+      });
+    }
+    seenRoomIds.add(room.bookingRoomId);
+  });
+});
+
 export const cancelBookingActionSchema = bookingActionSchema.extend({
   cancellationReason: cancellationReasonSchema,
   cancellationNote: z.string().trim().max(500, "İptal açıklaması en fazla 500 karakter olabilir.").optional(),
@@ -123,4 +142,5 @@ export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
+export type ExtendBookingStayInput = z.infer<typeof extendBookingStaySchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;

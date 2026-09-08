@@ -10,6 +10,7 @@ import {
   cancelBookingActionSchema,
   cancellationReasonSchema,
   createBookingSchema,
+  extendBookingStaySchema,
   getBusinessDate,
   updateBookingSchema,
   uuidSchema,
@@ -923,6 +924,166 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       return row;
     });
     return sendData(request, updated);
+  });
+
+  app.post("/bookings/:bookingId/extend", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const input = extendBookingStaySchema.parse(request.body);
+    const bookingId = uuidSchema.parse((request.params as { bookingId: string }).bookingId);
+    const idempotencyKey = requireIdempotencyKey(request);
+    const hash = createRequestHash({ bookingId, action: "extend", ...input });
+    const idempotencyId = randomUUID();
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [existing] = await tx.select().from(idempotencyKeys).where(and(
+        eq(idempotencyKeys.tenantId, request.auth.tenantId),
+        eq(idempotencyKeys.key, idempotencyKey),
+      )).limit(1);
+      if (existing) {
+        if (existing.requestHash !== hash) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Bu Idempotency-Key farklı bir işlem için kullanılmış.");
+        if (existing.responseBody) return existing.responseBody;
+        throw new AppError(409, "CONFLICT", "Aynı işlem halen devam ediyor.");
+      }
+      await tx.insert(idempotencyKeys).values({
+        id: idempotencyId,
+        tenantId: request.auth.tenantId,
+        key: idempotencyKey,
+        requestHash: hash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+
+      const [current] = await tx.select().from(bookings).where(and(
+        eq(bookings.id, bookingId),
+        eq(bookings.propertyId, request.auth.propertyId),
+      )).for("update").limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
+      if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
+      if (current.status !== "checked_in") {
+        throw new AppError(409, "CONFLICT", "Konaklama yalnızca check-in yapılmış rezervasyonlarda uzatılabilir.");
+      }
+
+      const requestedRoomIds = input.rooms.map((room) => room.bookingRoomId);
+      const assignedRooms = await tx.select({
+        id: bookingRooms.id,
+        roomId: bookingRooms.roomId,
+        roomName: rooms.name,
+        checkOut: bookingRooms.checkOut,
+        nightlyRateMinor: bookingRooms.nightlyRateMinor,
+      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(and(
+        eq(bookingRooms.bookingId, bookingId),
+        eq(bookingRooms.propertyId, current.propertyId),
+        inArray(bookingRooms.id, requestedRoomIds),
+      ));
+      if (assignedRooms.length !== requestedRoomIds.length) {
+        throw new AppError(400, "VALIDATION_ERROR", "Uzatılacak odalardan biri bu rezervasyona ait değil.");
+      }
+
+      const extensions = input.rooms.map((requestedRoom) => {
+        const assignedRoom = assignedRooms.find((room) => room.id === requestedRoom.bookingRoomId);
+        if (!assignedRoom) throw new AppError(400, "VALIDATION_ERROR", "Uzatılacak oda rezervasyonda bulunamadı.");
+        if (requestedRoom.checkOut <= assignedRoom.checkOut) {
+          throw new AppError(400, "VALIDATION_ERROR", `Oda ${assignedRoom.roomName} için yeni çıkış tarihi mevcut çıkış tarihinden sonra olmalıdır.`);
+        }
+        const addedNightCount = calculateNights(assignedRoom.checkOut, requestedRoom.checkOut);
+        return {
+          ...assignedRoom,
+          previousCheckOut: assignedRoom.checkOut,
+          checkOut: requestedRoom.checkOut,
+          addedNightCount,
+          addedChargeMinor: assignedRoom.nightlyRateMinor * BigInt(addedNightCount),
+        };
+      });
+
+      const bookingConflicts = await tx.selectDistinct({ roomId: bookingRooms.roomId }).from(bookingRooms).where(and(
+        inArray(bookingRooms.occupancyStatus, activeStatuses),
+        or(...extensions.map((room) => and(
+          eq(bookingRooms.roomId, room.roomId),
+          lt(bookingRooms.checkIn, room.checkOut),
+          gt(bookingRooms.checkOut, room.previousCheckOut),
+        ))),
+      ));
+      const outOfServiceConflicts = await tx.selectDistinct({ roomId: roomOutOfService.roomId }).from(roomOutOfService).where(
+        or(...extensions.map((room) => and(
+          eq(roomOutOfService.roomId, room.roomId),
+          lt(roomOutOfService.startsOn, room.checkOut),
+          gt(roomOutOfService.endsOn, room.previousCheckOut),
+        ))),
+      );
+      const unavailableRoomIds = new Set([
+        ...bookingConflicts.map((conflict) => conflict.roomId),
+        ...outOfServiceConflicts.map((conflict) => conflict.roomId),
+      ]);
+      if (unavailableRoomIds.size > 0) {
+        const unavailableRoomNames = extensions
+          .filter((room) => unavailableRoomIds.has(room.roomId))
+          .map((room) => `Oda ${room.roomName}`)
+          .join(", ");
+        // The database exclusion constraint remains the final guard against concurrent reservations.
+        throw new AppError(409, "CONFLICT", `${unavailableRoomNames} uzatılmak istenen tarihlerde müsait değil.`);
+      }
+
+      const [folio] = await tx.select().from(folios).where(eq(folios.bookingId, bookingId)).for("update").limit(1);
+      if (!folio || folio.isClosed) throw new AppError(409, "CONFLICT", "Kapalı veya bulunamayan folyo için konaklama uzatılamaz.");
+
+      for (const extension of extensions) {
+        await tx.update(bookingRooms).set({
+          checkOut: extension.checkOut,
+          updatedAt: new Date(),
+        }).where(eq(bookingRooms.id, extension.id));
+      }
+      const addedCharges = extensions.map((room) => ({
+        tenantId: request.auth.tenantId,
+        propertyId: current.propertyId,
+        folioId: folio.id,
+        type: "room_charge" as const,
+        amountMinor: room.addedChargeMinor,
+        description: `${room.previousCheckOut} – ${room.checkOut} konaklama uzatma ücreti`,
+        category: "room",
+        createdBy: request.auth.userId,
+      })).filter((entry) => entry.amountMinor > 0n);
+      if (addedCharges.length > 0) await tx.insert(folioEntries).values(addedCharges);
+
+      const [updatedBooking] = await tx.update(bookings).set({
+        version: current.version + 1,
+        updatedAt: new Date(),
+      }).where(and(eq(bookings.id, bookingId), eq(bookings.version, input.version))).returning();
+      if (!updatedBooking) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
+
+      const response = {
+        id: updatedBooking.id,
+        status: updatedBooking.status,
+        version: updatedBooking.version,
+        addedChargeMinor: extensions.reduce((total, room) => total + room.addedChargeMinor, 0n).toString(),
+        rooms: extensions.map((room) => ({
+          bookingRoomId: room.id,
+          roomId: room.roomId,
+          roomName: room.roomName,
+          previousCheckOut: room.previousCheckOut,
+          checkOut: room.checkOut,
+          addedNightCount: room.addedNightCount,
+          addedChargeMinor: room.addedChargeMinor.toString(),
+        })),
+      };
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: current.propertyId,
+        actorUserId: request.auth.userId,
+        action: "booking.stay_extended",
+        entityType: "booking",
+        entityId: bookingId,
+        metadata: { rooms: response.rooms, addedChargeMinor: response.addedChargeMinor },
+      });
+      await tx.insert(outboxEvents).values({
+        tenantId: request.auth.tenantId,
+        propertyId: current.propertyId,
+        topic: "booking.stay_extended",
+        aggregateId: bookingId,
+        payload: response,
+      });
+      await tx.update(idempotencyKeys).set({ responseStatus: 200, responseBody: response }).where(eq(idempotencyKeys.id, idempotencyId));
+      return response;
+    });
+    return sendData(request, result);
   });
 
   const registerAction = (path: string, targetStatus: BookingStatus) => {

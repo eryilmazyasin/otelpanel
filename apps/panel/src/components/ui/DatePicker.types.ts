@@ -5,6 +5,7 @@ export type DatePickerProps = {
   ariaLabel: string;
   disabled?: boolean;
   invalid?: boolean;
+  minDate?: string;
   maxDate?: string;
   showTodayShortcut?: boolean;
   className?: string;
