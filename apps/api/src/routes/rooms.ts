@@ -6,6 +6,7 @@ import {
   createRoomOutOfServiceSchema,
   createRoomSchema,
   createRoomTypeSchema,
+  getBusinessDate,
   inventoryRoomListQuerySchema,
   roomOutOfServiceListQuerySchema,
   roomListQuerySchema,
@@ -18,6 +19,7 @@ import {
   auditLogs,
   bookingRooms,
   housekeepingHistory,
+  properties,
   roomHousekeeping,
   roomOutOfService,
   rooms,
@@ -129,7 +131,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/rooms/out-of-service", async (request) => {
-    requireRoles(request, ["owner", "manager", "reception"]);
+    requireRoles(request, ["owner", "manager", "reception", "housekeeping"]);
     const query = roomOutOfServiceListQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
     const data = await withTenant(app.db, request.auth, async (tx) => {
@@ -167,6 +169,11 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       if (!room) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
       if (!room.isActive) throw new AppError(409, "CONFLICT", "Pasif oda ayrıca satış dışı bırakılamaz.");
+      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff }).from(properties)
+        .where(eq(properties.id, request.auth.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+      if (input.startsOn < businessDate) throw new AppError(400, "VALIDATION_ERROR", "Geçmiş bir işletme günü için satış dışı kaydı oluşturulamaz.");
 
       const [bookingConflict] = await tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
         eq(bookingRooms.roomId, roomId),
@@ -226,6 +233,11 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         .limit(1);
       if (!entry) throw new AppError(404, "NOT_FOUND", "Satış dışı kaydı bulunamadı.");
       if (entry.cancelledAt) return entry;
+      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff }).from(properties)
+        .where(eq(properties.id, request.auth.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+      if (entry.endsOn <= businessDate) throw new AppError(409, "CONFLICT", "Tamamlanmış satış dışı dönemi iptal edilemez.");
 
       const cancelledAt = new Date();
       await tx.update(roomOutOfService).set({ cancelledAt, cancelledBy: request.auth.userId, updatedAt: cancelledAt }).where(eq(roomOutOfService.id, entryId));
@@ -292,7 +304,13 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
           eq(bookingRooms.roomId, roomId),
           inArray(bookingRooms.occupancyStatus, ["confirmed", "checked_in"]),
         )).limit(1);
-        if (activeBooking) throw new AppError(409, "CONFLICT", "Aktif rezervasyonu bulunan oda pasife alınamaz.");
+        if (activeBooking) {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "Oda, onaylanmış veya devam eden bir rezervasyona bağlıyken pasife alınamaz. Önce rezervasyonu başka odaya taşıyın, iptal edin ya da konaklamayı tamamlayın.",
+          );
+        }
       }
 
       const [row] = await tx.update(rooms).set({ ...input, updatedAt: new Date() }).where(and(

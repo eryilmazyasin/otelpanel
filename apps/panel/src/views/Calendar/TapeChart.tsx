@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, format, isSameDay, isWeekend } from "date-fns";
-import { CircleAlert, Plus, UsersRound } from "lucide-react";
+import { CalendarOff, CircleAlert, Plus, UsersRound } from "lucide-react";
 import { tr } from "date-fns/locale";
 
 import { cn } from "../../lib/cn.js";
@@ -18,7 +18,7 @@ const formatNightlyRate = (amountMinor: string, currency: string) => new Intl.Nu
   maximumFractionDigits: 2,
 }).format(Number(amountMinor) / 100);
 
-export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBooking, onSelectCell }: CalendarBoardProps) {
+export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEntries, onSelectBooking, onSelectCell }: CalendarBoardProps) {
   const firstDate = dates[0];
   if (!firstDate) return null;
 
@@ -47,12 +47,22 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
             starts: differenceInCalendarDays(new Date(`${bookingRoom.checkIn}T00:00:00`), firstDate),
             ends: Math.min(dates.length, differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), firstDate)),
           })).filter((item) => item.ends > 0 && item.starts < dates.length);
-          const laneLayout = getTapeChartLaneLayout(visibleRoomBookings.map(({ booking, bookingRoom, starts, ends }) => ({
+          const visibleOutOfServiceEntries = outOfServiceEntries.filter((entry) => entry.roomId === room.id && !entry.cancelledAt).map((entry) => ({
+            entry,
+            starts: differenceInCalendarDays(new Date(`${entry.startsOn}T00:00:00`), firstDate),
+            ends: Math.min(dates.length, differenceInCalendarDays(new Date(`${entry.endsOn}T00:00:00`), firstDate)),
+          })).filter((item) => item.ends > 0 && item.starts < dates.length);
+          const laneLayout = getTapeChartLaneLayout([...visibleRoomBookings.map(({ booking, bookingRoom, starts, ends }) => ({
             id: bookingRoom.id,
             starts: Math.max(0, starts),
             ends,
             isCancelled: booking.status === "cancelled",
-          })));
+          })), ...visibleOutOfServiceEntries.map(({ entry, starts, ends }) => ({
+            id: `out-of-service:${entry.id}`,
+            starts: Math.max(0, starts),
+            ends,
+            isCancelled: false,
+          }))]);
           const laneByBookingRoomId = new Map(laneLayout.placements.map((item) => [item.id, item.lane]));
           // Cancelled-only lanes act as compact history markers while active reservations keep their full detail height.
           const laneHeights = Array.from({ length: Math.max(1, laneLayout.laneCount) }, (_, lane) => (
@@ -110,6 +120,11 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
                     </span>}
                   </button>
                 );
+              })}
+              {visibleOutOfServiceEntries.map(({ entry, starts, ends }) => {
+                const clippedStart = Math.max(0, starts);
+                const lane = laneByBookingRoomId.get(`out-of-service:${entry.id}`) ?? 0;
+                return <div key={entry.id} title={entry.reason} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }} className="absolute z-10 flex h-[52px] items-center gap-2 overflow-hidden rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 text-left text-slate-600 shadow-sm"><CalendarOff size={14} className="shrink-0" /><span className="min-w-0"><strong className="block truncate text-xs font-semibold">Satış dışı</strong><span className="block truncate text-[10px] leading-4 opacity-80">{entry.reason}</span></span></div>;
               })}
             </div>
           );

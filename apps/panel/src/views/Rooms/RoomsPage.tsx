@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BedDouble, CircleAlert, DoorOpen, Pencil, Plus, Users } from "lucide-react";
+import { format } from "date-fns";
+import { tr } from "date-fns/locale";
+import { BedDouble, CalendarOff, CircleAlert, DoorOpen, Pencil, Plus, Users } from "lucide-react";
 import { useState } from "react";
+
+import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -10,8 +14,11 @@ import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Room } from "../../types.js";
 import { RoomFormDrawer } from "./RoomFormDrawer.js";
+import { RoomOutOfServiceDialog } from "./RoomOutOfServiceDialog.js";
 import { RoomTypeFormDrawer } from "./RoomTypeFormDrawer.js";
 import type { RoomType } from "./Rooms.types.js";
+
+const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
 export function RoomsPage() {
   const property = useAuthStore((state) => state.session?.property);
@@ -22,6 +29,7 @@ export function RoomsPage() {
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
   const [roomTypeDrawerOpen, setRoomTypeDrawerOpen] = useState(false);
+  const [outOfServiceRoom, setOutOfServiceRoom] = useState<Room | null>(null);
 
   const roomTypesQuery = useQuery({
     queryKey: ["room-types", propertyId],
@@ -31,6 +39,11 @@ export function RoomsPage() {
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId, "inventory"],
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}&includeInactive=true`),
+    enabled: Boolean(propertyId),
+  });
+  const outOfServiceQuery = useQuery({
+    queryKey: ["room-out-of-service", propertyId],
+    queryFn: () => apiRequest<RoomOutOfService[]>(`/rooms/out-of-service?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
   });
   const statusMutation = useMutation({
@@ -45,10 +58,22 @@ export function RoomsPage() {
       ]);
     },
   });
+  const cancelOutOfServiceMutation = useMutation({
+    mutationFn: (entryId: string) => apiRequest<RoomOutOfService>(`/rooms/out-of-service/${entryId}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["room-out-of-service", propertyId] }),
+        queryClient.invalidateQueries({ queryKey: ["room-move-availability", propertyId] }),
+      ]);
+    },
+  });
 
   const roomTypes = roomTypesQuery.data ?? [];
   const rooms = roomsQuery.data ?? [];
+  const outOfServiceEntries = outOfServiceQuery.data ?? [];
   const activeRoomCount = rooms.filter((room) => room.isActive).length;
+  const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
+  const activeOutOfServiceCount = outOfServiceEntries.filter((entry) => !entry.cancelledAt && entry.endsOn > businessDate).length;
 
   const openNewRoom = () => {
     setSelectedRoom(null);
@@ -67,13 +92,28 @@ export function RoomsPage() {
     setRoomTypeDrawerOpen(true);
   };
   const changeRoomStatus = async (room: Room) => {
-    if (room.isActive && !await confirm({
-      title: `${room.name} odasını pasife al`,
-      description: "Oda yeni rezervasyonlarda gösterilmeyecektir. Aktif rezervasyonu varsa işlem reddedilir.",
-      confirmLabel: "Pasife al",
+    if (room.isActive) {
+      await confirm({
+        title: `${room.name} odasını pasife al`,
+        description: "Oda yeni rezervasyonlarda gösterilmeyecektir. Onaylanmış veya devam eden rezervasyon varsa önce rezervasyonu taşımanız, iptal etmeniz ya da konaklamayı tamamlamanız gerekir.",
+        confirmLabel: "Pasife al",
+        variant: "danger",
+        onConfirm: async () => {
+          await statusMutation.mutateAsync({ roomId: room.id, isActive: false });
+        },
+      });
+      return;
+    }
+    statusMutation.mutate({ roomId: room.id, isActive: !room.isActive });
+  };
+  const cancelOutOfService = async (entry: RoomOutOfService) => {
+    if (!await confirm({
+      title: "Satış dışı kaydı iptal et",
+      description: `Oda ${entry.roomName}, ${formatDate(entry.startsOn)}–${formatDate(entry.endsOn)} tarihleri için yeniden rezervasyona açılacaktır. Geçmiş işlem kaydı korunur.`,
+      confirmLabel: "Kaydı iptal et",
       variant: "danger",
     })) return;
-    statusMutation.mutate({ roomId: room.id, isActive: !room.isActive });
+    cancelOutOfServiceMutation.mutate(entry.id);
   };
 
   return (
@@ -87,9 +127,9 @@ export function RoomsPage() {
         <Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>
       </div>
 
-      {statusMutation.error && (
+      {(statusMutation.error || cancelOutOfServiceMutation.error || outOfServiceQuery.error) && (
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <CircleAlert size={17} /> {statusMutation.error.message}
+          <CircleAlert size={17} /> {(statusMutation.error ?? cancelOutOfServiceMutation.error ?? outOfServiceQuery.error)?.message}
         </div>
       )}
 
@@ -140,6 +180,7 @@ export function RoomsPage() {
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} /> Düzenle</Button>
+                        <Button size="sm" variant="ghost" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} /> Satış dışı</Button>
                         <Button size="sm" variant="secondary" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
                       </div>
                     </td>
@@ -152,8 +193,30 @@ export function RoomsPage() {
         </section>
       </div>
 
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-5 py-3">Oda</th><th className="px-5 py-3">Tarih aralığı</th><th className="px-5 py-3">Neden</th><th className="px-5 py-3">Durum</th><th className="px-5 py-3 text-right">İşlem</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {outOfServiceEntries.map((entry) => {
+                const status = entry.cancelledAt ? "İptal edildi" : entry.endsOn <= businessDate ? "Tamamlandı" : entry.startsOn <= businessDate ? "Devam ediyor" : "Planlandı";
+                const statusClass = entry.cancelledAt ? "bg-slate-100 text-slate-500" : entry.endsOn <= businessDate ? "bg-slate-100 text-slate-600" : entry.startsOn <= businessDate ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700";
+                const canCancel = !entry.cancelledAt && entry.endsOn > businessDate;
+                return <tr key={entry.id} className={cn(entry.cancelledAt && "opacity-60")}><td className="px-5 py-3 font-medium text-slate-900">Oda {entry.roomName}</td><td className="px-5 py-3 text-slate-600">{formatDate(entry.startsOn)} – {formatDate(entry.endsOn)}</td><td className="max-w-sm px-5 py-3 text-slate-600"><span className="block truncate" title={entry.reason}>{entry.reason}</span></td><td className="px-5 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", statusClass)}>{status}</span></td><td className="px-5 py-3 text-right">{canCancel ? <Button size="sm" variant="ghost" disabled={cancelOutOfServiceMutation.isPending} onClick={() => cancelOutOfService(entry)}>İptal et</Button> : <span className="text-xs text-slate-400">—</span>}</td></tr>;
+              })}
+            </tbody>
+          </table>
+        </div>
+        {!outOfServiceQuery.isLoading && outOfServiceEntries.length === 0 && <div className="p-8 text-center text-sm text-slate-500">Henüz satış dışı bırakılan oda yok.</div>}
+      </section>
+
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />
       <RoomTypeFormDrawer roomType={selectedRoomType} open={roomTypeDrawerOpen} onOpenChange={setRoomTypeDrawerOpen} />
+      <RoomOutOfServiceDialog room={outOfServiceRoom} businessDate={businessDate} open={Boolean(outOfServiceRoom)} onOpenChange={(open) => { if (!open) setOutOfServiceRoom(null); }} />
     </PageContainer>
   );
 }

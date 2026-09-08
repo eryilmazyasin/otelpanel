@@ -3,7 +3,7 @@ import { addDays, format, startOfDay, subDays } from "date-fns";
 import { useMemo, useState } from "react";
 
 import { getBusinessDate } from "@otelpanel/contracts";
-import type { BookingOperation } from "@otelpanel/contracts";
+import type { BookingOperation, RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { apiRequest } from "../../lib/api.js";
@@ -50,6 +50,11 @@ export function CalendarPage() {
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
+  const outOfServiceQuery = useQuery({
+    queryKey: ["room-out-of-service", propertyId],
+    queryFn: () => apiRequest<RoomOutOfService[]>(`/rooms/out-of-service?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+  });
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],
     queryFn: () => apiRequest<BookingOperation[]>(`/bookings/operations?propertyId=${propertyId}`),
@@ -73,14 +78,15 @@ export function CalendarPage() {
           <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-cyan-50 ${bookingStatusStyles.checked_in.dot}`} />Konaklıyor</span>
           <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-slate-50 ${bookingStatusStyles.checked_out.dot}`} />Çıkış yaptı</span>
           <span className="inline-flex items-center gap-2"><i className={`inline-block size-2 rounded-full ring-4 ring-red-50 ${bookingStatusStyles.cancelled.dot}`} />İptal</span>
+          <span className="inline-flex items-center gap-2"><i className="inline-block size-2 rounded-sm bg-slate-500 ring-4 ring-slate-100" />Satış dışı</span>
           <span className="ml-auto hidden text-slate-400 lg:inline">Boş bir güne tıklayarak rezervasyon oluşturun</span>
         </div>}
         <div className="pt-3">
-          {(roomsQuery.isLoading || bookingsQuery.isLoading) && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Takvim yükleniyor…</div>}
-          {(roomsQuery.error || bookingsQuery.error) && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Takvim yüklenemedi. API bağlantısını kontrol edin.</div>}
+          {(roomsQuery.isLoading || bookingsQuery.isLoading || outOfServiceQuery.isLoading) && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Takvim yükleniyor…</div>}
+          {(roomsQuery.error || bookingsQuery.error || outOfServiceQuery.error) && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Takvim yüklenemedi. API bağlantısını kontrol edin.</div>}
           {roomsQuery.data && bookingsQuery.data && (view === "tape"
-            ? <TapeChart dates={dates} businessDate={businessDate} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />
-            : <RoomStatusBoard today={today} rooms={roomsQuery.data} bookings={bookingsQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />)}
+            ? outOfServiceQuery.data && <TapeChart dates={dates} businessDate={businessDate} rooms={roomsQuery.data} bookings={bookingsQuery.data} outOfServiceEntries={outOfServiceQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />
+            : outOfServiceQuery.data && <RoomStatusBoard today={today} rooms={roomsQuery.data} bookings={bookingsQuery.data} outOfServiceEntries={outOfServiceQuery.data} onSelectBooking={openBooking} onSelectCell={openSelection} />)}
         </div>
       </section>
       <ReservationDrawer booking={selectedBooking} selection={selection} rooms={roomsQuery.data ?? []} open={drawerOpen} onOpenChange={setDrawerOpen} />

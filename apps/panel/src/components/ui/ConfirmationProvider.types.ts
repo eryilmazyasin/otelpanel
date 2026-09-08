@@ -6,6 +6,7 @@ export type ConfirmationOptions = {
   confirmLabel?: string | undefined;
   cancelLabel?: string | undefined;
   variant?: "primary" | "danger" | undefined;
+  onConfirm?: (() => Promise<void>) | undefined;
 };
 
 export type PendingConfirmation = ConfirmationOptions & {

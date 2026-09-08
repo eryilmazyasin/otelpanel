@@ -261,26 +261,30 @@ Beklenen sonuç: Kapsam onay ekranında doğru gösterilir; neden olmadan işlem
 
 Mevcut davranış:
 
-- Onaylanmış veya check-in yapılmış rezervasyonu bulunan oda pasife alınamaz.
+- Onaylanmış veya check-in yapılmış rezervasyonu bulunan oda pasife alınamaz. Önce rezervasyon başka bir odaya taşınmalı, iptal edilmeli veya konaklama tamamlanmalıdır.
+- Pasife alma isteği sonuçlanana kadar onay penceresi açık kalır; işlem reddedilirse neden aynı pencere içinde gösterilir.
 - Pasif oda yeni rezervasyonda seçilemez ve müsait oda listesine girmez.
 
 Manuel test:
 
 1. Aktif rezervasyonu bulunan bir odayı pasife almaya çalışın.
-2. Rezervasyonu iptal ettikten veya tamamladıktan sonra odayı yeniden pasife almayı deneyin.
+2. Onaydan sonra pencerenin kapanmadığını ve hata açıklamasının aynı pencere içinde rezervasyonu taşıma, iptal etme veya konaklamayı tamamlama seçenekleriyle gösterildiğini kontrol edin.
+3. Rezervasyonu taşıdıktan, iptal ettikten veya tamamladıktan sonra odayı yeniden pasife almayı deneyin.
 
-Beklenen sonuç: İlk işlem engellenir; aktif rezervasyon kalmadığında oda pasife alınabilir.
+Beklenen sonuç: İlk işlem `409 Conflict` ile güvenli biçimde engellenir ve kullanıcıya uygulanabilir çözüm gösterilir; aktif rezervasyon kalmadığında oda pasife alınabilir.
 
 ### CS-ODA-005 — Tarih aralığında satış dışı oda
 
 Mevcut davranış:
 
 - Tarih aralıklı satış dışı kaydı, kat hizmetlerindeki anlık `Kullanım dışı` durumundan ayrıdır ve seçilen oda envanterini rezervasyona kapatır.
-- Yalnızca işletme sahibi ve yönetici satış dışı kayıt oluşturabilir veya iptal edebilir; resepsiyon kayıtları görüntüleyebilir.
+- Yalnızca işletme sahibi ve yönetici satış dışı kayıt oluşturabilir veya iptal edebilir; diğer tesis rolleri kayıtları görüntüleyebilir.
 - Başlangıç günü kapsama dahil, bitiş günü kapsam dışıdır. Oda bitiş gününde yeni rezervasyona açılır.
 - Pasif oda, aktif rezervasyonla çakışan tarih aralığı veya mevcut aktif satış dışı kayıtla çakışan tarih aralığı için yeni kayıt oluşturulamaz.
 - Satış dışı kayıt iptal edildiğinde geçmiş kaydı ve işlem izi korunur; iptal edilen kayıt oda müsaitliğini artık engellemez.
 - Aynı oda için eşzamanlı rezervasyon, uzatma, oda taşıma ve satış dışı bırakma işlemleri ortak envanter kilidiyle sıralanır.
+- `Oda ve envanter` ekranında aktif odalar satış dışı bırakılabilir; planlanan, devam eden, tamamlanan ve iptal edilen dönemler durumlarıyla birlikte listelenir.
+- Aktif ve planlanan satış dışı dönemler Takvim çizelgesinde rezervasyonlardan ayrılan kesik kenarlı gri bloklarla gösterilir; blok üzerinde satış dışı bırakma nedeni bulunur. Oda durumu görünümünde bugün satış dışı olan oda müsait sayılmaz, nedeni ve yeniden açılacağı tarih gösterilir.
 
 Manuel test:
 
@@ -289,7 +293,10 @@ Manuel test:
 3. Bitiş gününü yeni rezervasyonun giriş günü yaparak tekrar deneyin.
 4. Aktif rezervasyonla kesişen tarih aralığında satış dışı kayıt oluşturmayı deneyin.
 5. Satış dışı kaydı iptal edip aynı tarih aralığında rezervasyon oluşturun.
-6. Resepsiyon rolüyle kayıtları görüntüleyip oluşturma ve iptal işlemlerinin reddedildiğini kontrol edin.
+6. Oda ve envanter ekranındaki dönem listesinde planlanan, devam eden, tamamlanan ve iptal edilen kayıtların doğru etiketi aldığını kontrol edin.
+7. Takvim çizelgesinde satış dışı dönemin doğru oda ve günlerde kesik kenarlı gri blok olarak gösterildiğini, bitiş gününde blok bulunmadığını ve neden bilgisinin okunabildiğini kontrol edin.
+8. Oda durumu görünümünde bugün satış dışı olan odanın `Müsait` sayılmadığını, nedenin ve yeniden açılacağı tarihin gösterildiğini kontrol edin.
+9. Resepsiyon veya kat hizmetleri rolüyle kayıtları görüntüleyip oluşturma ve iptal işlemlerinin sunulmadığını veya reddedildiğini kontrol edin.
 
 Beklenen sonuç: Yalnızca yetkili ve çakışmasız kayıt oluşturulur; satış dışı oda kapsanan günlerde rezervasyona kapanır, bitiş gününde açılır ve kayıt iptal edilince geçmiş izi korunarak yeniden müsait olur.
 

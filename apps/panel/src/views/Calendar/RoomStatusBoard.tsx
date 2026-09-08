@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowRight, BedDouble, CalendarClock, Hash, Sparkles, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarClock, CalendarOff, Hash, Sparkles, UserRound, UsersRound } from "lucide-react";
 import { useMemo } from "react";
 
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
@@ -43,27 +43,28 @@ const filterLabels: Record<RoomStatusFilter, string> = {
   attention: "Hazır değil",
 };
 
-const getRoomSnapshots = (todayIso: string, rooms: RoomStatusBoardProps["rooms"], bookings: Booking[]): RoomStatusSnapshot[] => rooms.map((room) => {
+const getRoomSnapshots = (todayIso: string, rooms: RoomStatusBoardProps["rooms"], bookings: Booking[], outOfServiceEntries: RoomStatusBoardProps["outOfServiceEntries"]): RoomStatusSnapshot[] => rooms.map((room) => {
   const booking = bookings.find((item) => activeBookingStatuses.includes(item.status) && item.rooms.some(
     (bookingRoom) => bookingRoom.roomId === room.id && bookingRoom.checkIn <= todayIso && bookingRoom.checkOut > todayIso,
   )) ?? null;
   const bookingRoom = booking?.rooms.find((item) => item.roomId === room.id && item.checkIn <= todayIso && item.checkOut > todayIso) ?? null;
+  const outOfServiceEntry = outOfServiceEntries.find((entry) => entry.roomId === room.id && !entry.cancelledAt && entry.startsOn <= todayIso && entry.endsOn > todayIso) ?? null;
 
   let state: RoomCardState = "available";
   if (booking?.status === "checked_in") state = "occupied";
   else if (booking) state = "arriving";
-  else if (room.housekeepingStatus === "dirty" || room.housekeepingStatus === "in_progress" || room.housekeepingStatus === "out_of_service") state = "attention";
+  else if (outOfServiceEntry || room.housekeepingStatus === "dirty" || room.housekeepingStatus === "in_progress" || room.housekeepingStatus === "out_of_service") state = "attention";
 
-  return { room, booking, bookingRoom, state };
+  return { room, booking, bookingRoom, outOfServiceEntry, state };
 });
 
-export function RoomStatusBoard({ today, rooms, bookings, onSelectBooking, onSelectCell }: RoomStatusBoardProps) {
+export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, onSelectBooking, onSelectCell }: RoomStatusBoardProps) {
   const filter = useCalendarStore((state) => state.roomStatusFilter);
   const search = useCalendarStore((state) => state.roomSearch);
   const setFilter = useCalendarStore((state) => state.setRoomStatusFilter);
   const setSearch = useCalendarStore((state) => state.setRoomSearch);
   const todayIso = format(today, "yyyy-MM-dd");
-  const snapshots = useMemo(() => getRoomSnapshots(todayIso, rooms, bookings), [bookings, rooms, todayIso]);
+  const snapshots = useMemo(() => getRoomSnapshots(todayIso, rooms, bookings, outOfServiceEntries), [bookings, outOfServiceEntries, rooms, todayIso]);
   const counts = useMemo(() => snapshots.reduce<Record<RoomStatusFilter, number>>((result, item) => {
     result.all += 1;
     result[item.state] += 1;
@@ -94,7 +95,7 @@ export function RoomStatusBoard({ today, rooms, bookings, onSelectBooking, onSel
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(245px,1fr))] gap-4">
         {visibleRooms.map((item) => {
-          const info = stateInfo[item.state];
+          const info = item.outOfServiceEntry ? { label: "Satış dışı", badge: "bg-slate-200 text-slate-700", accent: "border-l-slate-500 bg-slate-50/50" } : stateInfo[item.state];
           const roomGuests = item.booking?.guests.filter((guest) => guest.roomId === item.room.id) ?? [];
           const leadRoomGuest = roomGuests.find((guest) => guest.isPrimary) ?? roomGuests[0];
           const guestName = leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : null;
@@ -127,7 +128,7 @@ export function RoomStatusBoard({ today, rooms, bookings, onSelectBooking, onSel
                     <span className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500"><Hash size={12} />{item.booking?.confirmationCode}</span>
                   </>
                 ) : (
-                  <span className={cn("flex h-full min-h-10 items-center text-sm leading-5", item.booking ? "font-medium text-amber-700" : "text-slate-600")}>{item.booking ? "Misafir atanmamış" : item.state === "attention" ? "Oda satışa açılmadan önce işlem gerekli." : "Yeni rezervasyon için hazır."}</span>
+                  <span className={cn("flex h-full min-h-10 items-center text-sm leading-5", item.booking ? "font-medium text-amber-700" : "text-slate-600")}>{item.booking ? "Misafir atanmamış" : item.outOfServiceEntry ? item.outOfServiceEntry.reason : item.state === "attention" ? "Oda satışa açılmadan önce işlem gerekli." : "Yeni rezervasyon için hazır."}</span>
                 )}
               </span>
 
@@ -135,6 +136,8 @@ export function RoomStatusBoard({ today, rooms, bookings, onSelectBooking, onSel
                 <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium", housekeepingStyle)}><Sparkles size={13} /> {housekeeping}</span>
                 {item.bookingRoom ? (
                   <span className="flex items-center gap-1.5 whitespace-nowrap"><CalendarClock size={14} /> Çıkış {format(new Date(`${item.bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
+                ) : item.outOfServiceEntry ? (
+                  <span className="flex items-center gap-1.5 whitespace-nowrap"><CalendarOff size={14} /> {format(new Date(`${item.outOfServiceEntry.endsOn}T12:00:00`), "d MMM", { locale: tr })} tarihinde açılır</span>
                 ) : item.state === "available" ? (
                   <span className="flex items-center gap-1 font-medium text-teal-700 opacity-0 transition group-hover:opacity-100">Rezervasyon ekle <ArrowRight size={13} /></span>
                 ) : null}

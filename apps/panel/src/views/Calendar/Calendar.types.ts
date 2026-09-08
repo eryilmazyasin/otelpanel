@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import type { CancellationReason } from "@otelpanel/contracts";
+import type { CancellationReason, RoomOutOfService } from "@otelpanel/contracts";
 
 import type { Booking, CalendarSelection, CalendarView, Room } from "../../types.js";
 import type { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
@@ -27,6 +27,7 @@ export type CalendarBoardProps = {
   businessDate: string;
   rooms: Room[];
   bookings: Booking[];
+  outOfServiceEntries: RoomOutOfService[];
   onSelectBooking: (booking: Booking) => void;
   onSelectCell: (selection: Exclude<CalendarSelection, null>) => void;
 };
@@ -39,6 +40,7 @@ export type RoomStatusSnapshot = {
   room: Room;
   booking: Booking | null;
   bookingRoom: Booking["rooms"][number] | null;
+  outOfServiceEntry: RoomOutOfService | null;
   state: RoomCardState;
 };
 
@@ -46,6 +48,7 @@ export type RoomStatusBoardProps = {
   today: Date;
   rooms: Room[];
   bookings: Booking[];
+  outOfServiceEntries: RoomOutOfService[];
   onSelectBooking: (booking: Booking) => void;
   onSelectCell: (selection: Exclude<CalendarSelection, null>) => void;
 };
