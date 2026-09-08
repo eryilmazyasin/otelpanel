@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRound } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListStatus } from "@otelpanel/contracts";
 
@@ -17,6 +17,8 @@ import { useAuthStore } from "../../store/auth.js";
 import type { Booking, Room } from "../../types.js";
 import { ReservationDrawer } from "../Calendar/ReservationDrawer.js";
 import { bookingStatusStyles } from "../Calendar/bookingStatusStyles.js";
+import type { ReservationListUrlPatch } from "./Reservations.types.js";
+import { createReservationListSearchParams, resolveReservationListUrlState } from "./reservationListUrlState.js";
 
 const pageSize = 25;
 const filterLabels: Record<ReservationListStatus, string> = {
@@ -38,13 +40,12 @@ const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM
 
 export function ReservationsPage() {
   const propertyId = useAuthStore((state) => state.session?.property.id) ?? "";
-  const [status, setStatus] = useState<ReservationListStatus>("all");
-  const [search, setSearch] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const urlState = resolveReservationListUrlState(searchParams);
+  const { search, status, from, to, page } = urlState;
+  const canonicalSearch = createReservationListSearchParams(urlState).toString();
   const deferredSearch = useDeferredValue(search.trim());
   const reservationsQuery = useQuery({
     queryKey: ["bookings", "search", propertyId, deferredSearch, status, from, to, page],
@@ -54,7 +55,7 @@ export function ReservationsPage() {
         search: deferredSearch,
         status,
         limit: String(pageSize),
-        offset: String(page * pageSize),
+        offset: String((page - 1) * pageSize),
       });
       if (from) params.set("from", from);
       if (to) params.set("to", to);
@@ -76,13 +77,20 @@ export function ReservationsPage() {
   const result = reservationsQuery.data;
   const items = result?.items ?? [];
   useEffect(() => {
-    if (result && page > 0 && page * pageSize >= result.total) setPage(Math.max(0, Math.ceil(result.total / pageSize) - 1));
-  }, [page, result]);
-  const changeStatus = (value: ReservationListStatus) => { setStatus(value); setPage(0); };
-  const changeSearch = (value: string) => { setSearch(value); setPage(0); };
-  const changeFrom = (value: string) => { setFrom(value); if (to && to < value) setTo(value); setPage(0); };
-  const changeTo = (value: string) => { setTo(value); if (from && from > value) setFrom(value); setPage(0); };
-  const clearDates = () => { setFrom(""); setTo(""); setPage(0); };
+    if (canonicalSearch !== searchParams.toString()) setSearchParams(new URLSearchParams(canonicalSearch), { replace: true });
+  }, [canonicalSearch, searchParams, setSearchParams]);
+  useEffect(() => {
+    if (!result || page === 1 || (page - 1) * pageSize < result.total) return;
+    setSearchParams(createReservationListSearchParams({ search, status, from, to, page: Math.max(1, Math.ceil(result.total / pageSize)) }), { replace: true });
+  }, [from, page, result, search, setSearchParams, status, to]);
+  const updateUrlState = (patch: ReservationListUrlPatch, replace = false) => {
+    setSearchParams(createReservationListSearchParams({ ...urlState, ...patch }), { replace });
+  };
+  const changeStatus = (value: ReservationListStatus) => updateUrlState({ status: value, page: 1 });
+  const changeSearch = (value: string) => updateUrlState({ search: value, page: 1 }, true);
+  const changeFrom = (value: string) => updateUrlState({ from: value, to: to && to < value ? value : to, page: 1 });
+  const changeTo = (value: string) => updateUrlState({ to: value, from: from && from > value ? value : from, page: 1 });
+  const clearDates = () => updateUrlState({ from: "", to: "", page: 1 });
   const openBooking = (booking: ReservationListItem) => { setCreateOpen(false); setSelectedBookingId(booking.id); };
   const closeDrawer = (nextOpen: boolean) => {
     if (nextOpen) return;
@@ -153,7 +161,7 @@ export function ReservationsPage() {
 
         <div className="mt-4 flex items-center justify-between gap-3 text-xs text-slate-500">
           <span>{result?.total ?? 0} rezervasyon</span>
-          <div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPage((current) => current - 1)}><ChevronLeft size={14} /> Önceki</Button><Button size="sm" variant="secondary" disabled={(page + 1) * pageSize >= (result?.total ?? 0)} onClick={() => setPage((current) => current + 1)}>Sonraki <ChevronRight size={14} /></Button></div>
+          <div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page === 1} onClick={() => updateUrlState({ page: page - 1 })}><ChevronLeft size={14} /> Önceki</Button><Button size="sm" variant="secondary" disabled={page * pageSize >= (result?.total ?? 0)} onClick={() => updateUrlState({ page: page + 1 })}>Sonraki <ChevronRight size={14} /></Button></div>
         </div>
       </>}
 
