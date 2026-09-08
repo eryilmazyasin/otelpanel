@@ -144,6 +144,35 @@ Manuel test:
 
 Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar.
 
+### CS-RES-006 — Rezervasyon listesi ve arama
+
+Mevcut davranış:
+
+- `Rezervasyonlar` sayfası geçmiş ve gelecek tüm rezervasyonları takvimden bağımsız, sayfalı bir listede gösterir; `Takvim` ekranı oda ve tarih çizelgesi olarak ayrı kalır.
+- Listeye işletme sahibi, yönetici ve resepsiyon rolleri erişebilir; kat hizmetleri rolü menü öğesini göremez ve doğrudan adresle erişemez.
+- Misafir adı, oda adı veya rezervasyon koduyla büyük/küçük harf duyarsız arama yapılabilir.
+- Liste `Onaylandı`, `Konaklıyor`, `Çıkış yaptı`, `İptal` ve `Gelmedi` durumlarına göre filtrelenebilir.
+- Durum sayaçları seçili arama ve tarih kapsamındaki kayıtları gösterir; seçili durum yalnızca liste sonuçlarını daraltır.
+- İsteğe bağlı başlangıç ve bitiş tarihleri, seçilen takvim günlerinden en az birinde konaklama kaydı bulunan rezervasyonları getirir. Check-out günü envantere dahil olmadığı için yalnızca o gün çıkış yapan kayıt o günün konaklama sonucuna dahil edilmez.
+- Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
+- Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, durum ve rezervasyon kodu gösterilir.
+- Liste satırı mevcut rezervasyon detayını açar; aynı sayfadan yeni rezervasyon oluşturulabilir.
+
+Manuel test:
+
+1. Sol menüden `Rezervasyonlar` sayfasını açıp `Takvim` ekranının ayrı menü öğesi olarak kaldığını kontrol edin.
+2. Misafir adı, ek konaklayan adı, oda adı ve rezervasyon koduyla ayrı ayrı arama yapın.
+3. Her durum filtresini seçerek yalnızca ilgili rezervasyonların geldiğini ve sayaçların arama kapsamına göre güncellendiğini kontrol edin.
+4. Yalnız başlangıç, yalnız bitiş ve iki tarih birlikte seçilerek konaklama tarih filtresini kontrol edin.
+5. Bir rezervasyonun check-out gününü tek günlük filtre olarak seçip bu kaydın o gün konaklıyor sonucu vermediğini kontrol edin.
+6. Tarihleri ters sırada seçmeyi deneyin; arayüzün tarih aralığını geçerli sırada tuttuğunu kontrol edin.
+7. 25'ten fazla eşleşen kayıtla sonraki ve önceki sayfa düğmelerini, toplam kayıt bilgisini ve sayfa sınırlarını kontrol edin.
+8. Masaüstünde bir tablo satırını, mobil görünümde bir kartı seçerek doğru rezervasyon detayının açıldığını kontrol edin.
+9. `Yeni rezervasyon` ile kayıt oluşturup yeni kaydın listeye geldiğini kontrol edin.
+10. Kat hizmetleri rolünde menü öğesinin görünmediğini ve `/reservations` adresinin kat hizmetleri sayfasına yönlendirdiğini kontrol edin.
+
+Beklenen sonuç: Yetkili kullanıcı tüm rezervasyonları yükü sınırlı bir listede arayıp durum ve konaklama tarihine göre filtreleyebilir; sonuçtan mevcut detay ve yeni rezervasyon akışlarına erişebilir.
+
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 
 ### CS-ODA-001 — Envanteri bloke eden rezervasyonlar

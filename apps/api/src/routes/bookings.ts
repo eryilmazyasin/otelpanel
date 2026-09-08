@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, exists, gt, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -15,11 +15,13 @@ import {
   extendBookingStaySchema,
   getBusinessDate,
   moveBookingRoomSchema,
+  reservationListQuerySchema,
   shortenBookingStaySchema,
   updateBookingSchema,
   uuidSchema,
   type BookingOperation,
   type BookingStatus,
+  type ReservationListResponse,
 } from "@otelpanel/contracts";
 import {
   auditLogs,
@@ -211,6 +213,102 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         });
       }
       return operations;
+    });
+    return sendData(request, data);
+  });
+
+  app.get("/bookings/search", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = reservationListQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, async (tx): Promise<ReservationListResponse> => {
+      const searchTerm = `%${query.search}%`;
+      const searchCondition = query.search ? or(
+        ilike(bookings.confirmationCode, searchTerm),
+        exists(tx.select({ id: bookingGuests.id }).from(bookingGuests).where(and(
+          eq(bookingGuests.bookingId, bookings.id),
+          ilike(sql<string>`concat(${bookingGuests.firstName}, ' ', ${bookingGuests.lastName})`, searchTerm),
+        ))),
+        exists(tx.select({ id: bookingRooms.id }).from(bookingRooms)
+          .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+          .where(and(eq(bookingRooms.bookingId, bookings.id), ilike(rooms.name, searchTerm)))),
+      ) : undefined;
+      // A date filter matches any reservation occupying at least one room during the selected inclusive calendar range.
+      const stayRangeCondition = query.from || query.to ? exists(
+        tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.bookingId, bookings.id),
+          query.from ? gt(bookingRooms.checkOut, query.from) : undefined,
+          query.to ? lte(bookingRooms.checkIn, query.to) : undefined,
+        )),
+      ) : undefined;
+      const baseCondition = and(
+        eq(bookings.propertyId, query.propertyId),
+        searchCondition,
+        stayRangeCondition,
+      );
+      const statusCondition = query.status === "all" ? undefined : eq(bookings.status, query.status);
+      const filteredCondition = and(baseCondition, statusCondition);
+
+      const [totalRow, countRows, bookingRows] = await Promise.all([
+        tx.select({ value: count() }).from(bookings).where(filteredCondition),
+        tx.select({ status: bookings.status, value: count() }).from(bookings).where(baseCondition).groupBy(bookings.status),
+        tx.select({
+          id: bookings.id,
+          confirmationCode: bookings.confirmationCode,
+          status: bookings.status,
+          currency: bookings.currency,
+        }).from(bookings)
+          .where(filteredCondition)
+          .orderBy(desc(bookings.createdAt))
+          .limit(query.limit)
+          .offset(query.offset),
+      ]);
+      const counts = {
+        all: countRows.reduce((total, row) => total + row.value, 0),
+        confirmed: 0,
+        checked_in: 0,
+        checked_out: 0,
+        cancelled: 0,
+        no_show: 0,
+      };
+      countRows.forEach((row) => { counts[row.status] = row.value; });
+      const bookingIds = bookingRows.map((booking) => booking.id);
+      if (bookingIds.length === 0) return { items: [], total: totalRow[0]?.value ?? 0, counts };
+
+      const [roomRows, guestRows] = await Promise.all([
+        tx.select({
+          bookingId: bookingRooms.bookingId,
+          roomName: rooms.name,
+          checkIn: bookingRooms.checkIn,
+          checkOut: bookingRooms.checkOut,
+        }).from(bookingRooms)
+          .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+          .where(inArray(bookingRooms.bookingId, bookingIds)),
+        tx.select({
+          bookingId: bookingGuests.bookingId,
+          isPrimary: bookingGuests.isPrimary,
+          firstName: bookingGuests.firstName,
+          lastName: bookingGuests.lastName,
+        }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds)),
+      ]);
+
+      return {
+        items: bookingRows.map((booking) => {
+          const assignedRooms = roomRows.filter((room) => room.bookingId === booking.id);
+          const assignedGuests = guestRows.filter((guest) => guest.bookingId === booking.id);
+          const primaryGuest = assignedGuests.find((guest) => guest.isPrimary);
+          return {
+            ...booking,
+            primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
+            roomNames: [...new Set(assignedRooms.map((room) => room.roomName))],
+            guestCount: assignedGuests.length,
+            checkIn: assignedRooms.map((room) => room.checkIn).sort()[0]!,
+            checkOut: assignedRooms.map((room) => room.checkOut).sort().at(-1)!,
+          };
+        }),
+        total: totalRow[0]?.value ?? 0,
+        counts,
+      };
     });
     return sendData(request, data);
   });

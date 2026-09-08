@@ -15,6 +15,7 @@ const FolioStatementPage = lazy(() => import("./views/FolioStatement/FolioStatem
 const HousekeepingPage = lazy(() => import("./views/Housekeeping/HousekeepingPage.js").then((module) => ({ default: module.HousekeepingPage })));
 const OperationsPage = lazy(() => import("./views/Operations/OperationsPage.js").then((module) => ({ default: module.OperationsPage })));
 const PropertiesPage = lazy(() => import("./views/Properties/PropertiesPage.js").then((module) => ({ default: module.PropertiesPage })));
+const ReservationsPage = lazy(() => import("./views/Reservations/ReservationsPage.js").then((module) => ({ default: module.ReservationsPage })));
 const RoomsPage = lazy(() => import("./views/Rooms/RoomsPage.js").then((module) => ({ default: module.RoomsPage })));
 
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ function AppRoutes() {
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
         <Route element={<AppLayout />}>
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/reservations" element={session.role !== "housekeeping" ? <ReservationsPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/operations" element={session.role !== "housekeeping" ? <OperationsPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/cashier" element={session.role !== "housekeeping" ? <CashierPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/guests" element={session.role !== "housekeeping" ? <CustomersPage /> : <Navigate to="/housekeeping" replace />} />

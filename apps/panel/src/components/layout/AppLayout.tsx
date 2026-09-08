@@ -1,4 +1,4 @@
-import { BedDouble, Building2, CalendarCheck2, CalendarDays, DoorOpen, LogOut, Sparkles, UsersRound, WalletCards } from "lucide-react";
+import { BedDouble, Building2, CalendarCheck2, CalendarDays, ClipboardList, DoorOpen, LogOut, Sparkles, UsersRound, WalletCards } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
@@ -14,7 +14,11 @@ const roleLabels: RoleLabelMap = {
 };
 
 const navItems = [
-  { to: "/calendar", label: "Rezervasyon", icon: CalendarDays },
+  { to: "/calendar", label: "Takvim", icon: CalendarDays },
+];
+
+const reservationNavItems = [
+  { to: "/reservations", label: "Rezervasyonlar", icon: ClipboardList },
 ];
 
 const customerNavItems = [
@@ -46,6 +50,7 @@ export function AppLayout() {
 
   const visibleNavItems = [
     ...navItems,
+    ...(session.role !== "housekeeping" ? reservationNavItems : []),
     ...(session.role !== "housekeeping" ? operationsNavItems : []),
     ...(session.role !== "housekeeping" ? customerNavItems : []),
     ...housekeepingNavItems,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cancelBookingActionSchema, extendBookingStaySchema, moveBookingRoomSchema, shortenBookingStaySchema } from "./bookings.js";
+import { cancelBookingActionSchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
 
 describe("cancelBookingActionSchema", () => {
   it("requires a cancellation reason", () => {
@@ -97,5 +97,24 @@ describe("shortenBookingStaySchema", () => {
       rooms: [{ bookingRoomId, checkOut: "2026-09-10" }],
       folioAdjustment: "keep_charges",
     }).folioAdjustment).toBe("keep_charges");
+  });
+});
+
+describe("reservationListQuerySchema", () => {
+  const propertyId = "b231ead4-1a23-4f60-9d93-8e9f510d6200";
+
+  it("applies safe pagination and filter defaults", () => {
+    expect(reservationListQuerySchema.parse({ propertyId })).toEqual({
+      propertyId,
+      search: "",
+      status: "all",
+      limit: 25,
+      offset: 0,
+    });
+  });
+
+  it("accepts a single-day stay filter and rejects a reversed range", () => {
+    expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-08", to: "2026-09-08" }).success).toBe(true);
+    expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-09", to: "2026-09-08" }).success).toBe(false);
   });
 });

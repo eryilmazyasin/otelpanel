@@ -161,6 +161,53 @@ export const bookingListQuerySchema = z.object({
   to: dateSchema,
 }).refine((value) => value.to > value.from, { message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.", path: ["to"] });
 
+export const reservationListStatusSchema = z.enum([
+  "all",
+  "confirmed",
+  "checked_in",
+  "checked_out",
+  "cancelled",
+  "no_show",
+]);
+
+export const reservationListQuerySchema = z.object({
+  propertyId: uuidSchema,
+  search: z.string().trim().max(100, "Arama metni en fazla 100 karakter olabilir.").default(""),
+  status: reservationListStatusSchema.default("all"),
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().nonnegative().default(0),
+}).refine((value) => !value.from || !value.to || value.to >= value.from, {
+  message: "Bitiş tarihi başlangıç tarihinden önce olamaz.",
+  path: ["to"],
+});
+
+export const reservationListItemSchema = z.object({
+  id: uuidSchema,
+  confirmationCode: z.string(),
+  status: bookingStatusSchema,
+  currency: currencySchema,
+  primaryGuestName: z.string().nullable(),
+  roomNames: z.array(z.string()),
+  guestCount: z.number().int().nonnegative(),
+  checkIn: dateSchema,
+  checkOut: dateSchema,
+});
+
+export const reservationListResponseSchema = z.object({
+  items: z.array(reservationListItemSchema),
+  total: z.number().int().nonnegative(),
+  counts: z.object({
+    all: z.number().int().nonnegative(),
+    confirmed: z.number().int().nonnegative(),
+    checked_in: z.number().int().nonnegative(),
+    checked_out: z.number().int().nonnegative(),
+    cancelled: z.number().int().nonnegative(),
+    no_show: z.number().int().nonnegative(),
+  }),
+});
+
 export const bookingOperationsQuerySchema = z.object({
   propertyId: uuidSchema,
 });
@@ -218,3 +265,6 @@ export type MoveBookingRoomInput = z.infer<typeof moveBookingRoomSchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;
 export type BookingHistoryAction = z.infer<typeof bookingHistoryActionSchema>;
 export type BookingHistoryEntry = z.infer<typeof bookingHistoryEntrySchema>;
+export type ReservationListStatus = z.infer<typeof reservationListStatusSchema>;
+export type ReservationListItem = z.infer<typeof reservationListItemSchema>;
+export type ReservationListResponse = z.infer<typeof reservationListResponseSchema>;
