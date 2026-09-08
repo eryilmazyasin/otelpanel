@@ -54,7 +54,12 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
             isCancelled: booking.status === "cancelled",
           })));
           const laneByBookingRoomId = new Map(laneLayout.placements.map((item) => [item.id, item.lane]));
-          const rowHeight = 14 + Math.max(1, laneLayout.laneCount) * 58;
+          // Cancelled-only lanes act as compact history markers while active reservations keep their full detail height.
+          const laneHeights = Array.from({ length: Math.max(1, laneLayout.laneCount) }, (_, lane) => (
+            laneLayout.placements.some((item) => item.lane === lane && !item.isCancelled) ? 52 : 36
+          ));
+          const laneTop = (lane: number) => 10 + laneHeights.slice(0, lane).reduce((total, height) => total + height + 6, 0);
+          const rowHeight = Math.max(72, 20 + laneHeights.reduce((total, height) => total + height, 0) + Math.max(0, laneHeights.length - 1) * 6);
           return (
             <div key={room.id} style={{ height: rowHeight }} className="group/row relative flex border-b border-slate-100 last:border-0 hover:bg-slate-50/40">
               <div style={{ width: labelWidth }} className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-4 shadow-[2px_0_0_0_rgb(226_232_240/0.7)] group-hover/row:bg-slate-50">
@@ -83,25 +88,26 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
                   <button
                     key={bookingRoom.id}
                     onClick={() => onSelectBooking(booking)}
-                    style={{ left: labelWidth + clippedStart * dayWidth + 5, top: 10 + lane * 58, width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
+                    style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
                     aria-label={`${leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış"}, ${guestCount} misafir, ${nights} gece`}
                     className={cn(
-                      "focus-ring absolute z-10 h-[52px] overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+                      "focus-ring absolute z-10 overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+                      booking.status === "cancelled" ? "h-9" : "h-[52px]",
                       bookingStatusStyles[bookingRoom.occupancyStatus].tape,
                       booking.status === "cancelled" && "opacity-60",
                     )}
                   >
-                    <span className="flex items-center gap-1.5 leading-5">
+                    <span className={cn("flex items-center gap-1.5", booking.status === "cancelled" ? "h-full leading-none" : "leading-5")}>
                       <span className="min-w-0 truncate text-xs font-semibold">{leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış"}</span>
-                      {guestCount > 1 && <span title={`Toplam ${guestCount} misafir`} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/65 px-1.5 py-0.5 text-[9px] font-semibold"><UsersRound size={10} />{guestCount}</span>}
+                      {booking.status === "cancelled" ? <span className="ml-auto shrink-0 text-[9px] font-semibold uppercase tracking-wide">İptal</span> : guestCount > 1 && <span title={`Toplam ${guestCount} misafir`} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/65 px-1.5 py-0.5 text-[9px] font-semibold"><UsersRound size={10} />{guestCount}</span>}
                     </span>
-                    <span className="flex items-center gap-1 truncate text-[10px] leading-4">
+                    {booking.status !== "cancelled" && <span className="flex items-center gap-1 truncate text-[10px] leading-4">
                       {arrivalAttention && <span className={cn(
                         "inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 font-medium",
                         arrivalAttention.kind === "overdue" ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-800",
                       )}><CircleAlert size={10} />{arrivalAttention.label}</span>}
                       <span className="truncate opacity-75">{nights} gece{nightlyRate > 0 ? ` · ${formatNightlyRate(bookingRoom.nightlyRateMinor, booking.currency)}/gece` : ""}</span>
-                    </span>
+                    </span>}
                   </button>
                 );
               })}

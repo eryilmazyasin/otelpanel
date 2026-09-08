@@ -153,6 +153,7 @@ Mevcut davranış:
 - Yalnızca `confirmed` ve `checked_in` durumundaki oda tahsisleri müsaitliği bloke eder.
 - `cancelled`, `no_show` ve `checked_out` durumundaki kayıtlar geçmiş ve operasyon kaydı olarak saklanır, fakat odayı bloke etmez.
 - İptal edilmiş kayıtla aynı oda ve tarihte yeni aktif kayıt bulunabilir; çizelgede kartlar üst üste bindirilmeden ayrı görsel şeritlerde gösterilir ve aktif kayıt üst şeritte tutulur.
+- İptal kartları aktif rezervasyonlardan daha kısa bir geçmiş işareti olarak gösterilir. Çizelgede yalnızca misafir adı ve `İptal` durumu yer alır; diğer bilgiler karta tıklandığında açılan detayda görüntülenir.
 - Satış dışı bırakılmış oda tarih aralıkları rezervasyon oluşturmayı engeller.
 - Tarih aralıkları check-out günü hariç `[check-in, check-out)` olarak değerlendirilir. Bir rezervasyonun check-out günü başka bir rezervasyonun check-in günü olabilir.
 
@@ -163,8 +164,9 @@ Manuel test:
 3. İlk rezervasyonu iptal edip ikinci rezervasyonu tekrar deneyin.
 4. İlk rezervasyonun check-out gününü ikinci rezervasyonun check-in günü yaparak ardışık rezervasyon oluşturun.
 5. İptal edilen rezervasyonla aynı oda ve tarih aralığında yeni rezervasyon oluşturun veya aktif bir konaklamayı bu odaya taşıyın.
+6. İptal kartının aktif karttan daha kısa olduğunu, yalnızca misafir adı ile iptal durumunu gösterdiğini ve tıklandığında rezervasyon detayını açtığını kontrol edin.
 
-Beklenen sonuç: İkinci adım engellenir; iptalden sonraki ve sınırları kesişmeyen ardışık rezervasyonlar başarılı olur. Aynı tarihte tutulan iptal kaydı ile aktif kayıt çizelgede ayrı şeritlerde okunabilir kalır.
+Beklenen sonuç: İkinci adım engellenir; iptalden sonraki ve sınırları kesişmeyen ardışık rezervasyonlar başarılı olur. Aynı tarihte tutulan iptal kaydı ile aktif kayıt çizelgede ayrı şeritlerde okunabilir kalır; iptal kaydı daha az görsel alan kullanırken detayına erişilebilir.
 
 ### CS-ODA-002 — Çok odalı rezervasyonda müsaitlik
 
