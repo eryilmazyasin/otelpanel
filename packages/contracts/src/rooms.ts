@@ -62,6 +62,15 @@ export const roomOutOfServiceSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const roomHousekeepingHistoryEntrySchema = z.object({
+  id: uuidSchema,
+  fromStatus: housekeepingStatusSchema.nullable(),
+  toStatus: housekeepingStatusSchema,
+  note: z.string().nullable(),
+  actorName: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
 export const updateHousekeepingSchema = z.object({
   status: housekeepingCleaningStatusSchema,
   note: z.string().trim().max(500).nullable().optional(),
@@ -75,3 +84,4 @@ export type UpdateRoomTypeInput = z.infer<typeof updateRoomTypeSchema>;
 export type UpdateRoomInput = z.infer<typeof updateRoomSchema>;
 export type CreateRoomOutOfServiceInput = z.infer<typeof createRoomOutOfServiceSchema>;
 export type RoomOutOfService = z.infer<typeof roomOutOfServiceSchema>;
+export type RoomHousekeepingHistoryEntry = z.infer<typeof roomHousekeepingHistoryEntrySchema>;

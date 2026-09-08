@@ -165,6 +165,36 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
     return sendData(request, data);
   });
 
+  app.get("/rooms/:roomId/housekeeping-history", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception", "housekeeping"]);
+    const roomId = uuidSchema.parse((request.params as { roomId: string }).roomId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const [room] = await tx.select({ id: rooms.id }).from(rooms).where(and(
+        eq(rooms.id, roomId),
+        eq(rooms.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!room) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
+
+      const rows = await tx.select({
+        id: housekeepingHistory.id,
+        fromStatus: housekeepingHistory.fromStatus,
+        toStatus: housekeepingHistory.toStatus,
+        note: housekeepingHistory.note,
+        actorName: users.name,
+        createdAt: housekeepingHistory.createdAt,
+      }).from(housekeepingHistory)
+        .innerJoin(users, eq(users.id, housekeepingHistory.changedBy))
+        .where(and(
+          eq(housekeepingHistory.roomId, roomId),
+          eq(housekeepingHistory.propertyId, request.auth.propertyId),
+        ))
+        .orderBy(desc(housekeepingHistory.createdAt))
+        .limit(20);
+      return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    });
+    return sendData(request, data);
+  });
+
   app.post("/rooms/:roomId/out-of-service", async (request, reply) => {
     requireRoles(request, ["owner", "manager"]);
     const roomId = uuidSchema.parse((request.params as { roomId: string }).roomId);

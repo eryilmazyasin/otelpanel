@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, Check, CircleAlert, LoaderCircle } from "lucide-react";
+import { BedDouble, Check, CircleAlert, History, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
 import { getBusinessDate, type HousekeepingCleaningStatus, type HousekeepingStatus, type RoomOutOfService } from "@otelpanel/contracts";
@@ -14,6 +14,7 @@ import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Room } from "../../types.js";
+import { HousekeepingHistoryDrawer } from "./HousekeepingHistoryDrawer.js";
 import type { HousekeepingFilter } from "./Housekeeping.types.js";
 
 const statusInfo: Record<HousekeepingStatus, { label: string; className: string }> = {
@@ -40,6 +41,7 @@ export function HousekeepingPage() {
   const [filter, setFilter] = useState<HousekeepingFilter>("all");
   const [search, setSearch] = useState("");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [historyRoom, setHistoryRoom] = useState<Room | null>(null);
   const queryClient = useQueryClient();
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId],
@@ -148,7 +150,10 @@ export function HousekeepingPage() {
               </div>
               {outOfServiceEntry && <p className="mb-0 mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] leading-4 text-slate-600"><span className="font-medium text-slate-700">{outOfServiceEntry.reason}</span> · {formatDate(outOfServiceEntry.endsOn)} tarihinde satışa açılır</p>}
               <label className="mt-3 block text-[11px] font-medium text-slate-500">Operasyon notu <span className="font-normal text-slate-400">(isteğe bağlı)</span><input value={noteDraft} onChange={(event) => setNoteDrafts((current) => ({ ...current, [room.id]: event.target.value }))} maxLength={500} disabled={isUpdating} placeholder="Kısa bir not ekleyin" className="focus-ring mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50" /></label>
-              {room.housekeepingUpdatedAt && <p className="mb-0 mt-1.5 text-[10px] text-slate-400">Son güncelleme: {formatUpdateTime(room.housekeepingUpdatedAt, property?.timezone ?? "Europe/Istanbul")} · {room.housekeepingChangedByName ?? "Sistem"}</p>}
+              <div className="mt-1.5 flex min-h-7 items-center justify-between gap-2">
+                {room.housekeepingUpdatedAt ? <p className="m-0 text-[10px] text-slate-400">Son güncelleme: {formatUpdateTime(room.housekeepingUpdatedAt, property?.timezone ?? "Europe/Istanbul")} · {room.housekeepingChangedByName ?? "Sistem"}</p> : <span />}
+                <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setHistoryRoom(room)}><History size={13} /> Geçmiş</Button>
+              </div>
               <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                 <div className="min-w-0 flex-1">
                   <Select value={status} disabled={isUpdating} onValueChange={(value) => updateStatus(value as HousekeepingCleaningStatus)} options={[...(status === "out_of_service" ? [{ value: status, label: statusInfo[status].label, disabled: true }] : []), ...cleaningStatuses.map((item) => ({ value: item, label: statusInfo[item].label }))]} ariaLabel={`${room.name} temizlik durumunu değiştir`} size="sm" className="rounded-full border-slate-200 bg-slate-50/50 hover:border-slate-300" />
@@ -164,6 +169,7 @@ export function HousekeepingPage() {
         })}
       </div>
       {!roomsQuery.isLoading && visibleRooms.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Bu durumda oda bulunmuyor.</div>}
+      <HousekeepingHistoryDrawer room={historyRoom} open={Boolean(historyRoom)} onOpenChange={(open) => { if (!open) setHistoryRoom(null); }} timezone={property?.timezone ?? "Europe/Istanbul"} />
     </PageContainer>
   );
 }

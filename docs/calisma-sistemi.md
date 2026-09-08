@@ -314,6 +314,7 @@ Mevcut davranış:
 - Temizlik durumu değiştirilirken isteğe bağlı kısa bir operasyon notu kaydedilebilir; boş gönderilen not mevcut notu temizler.
 - Oda kartında son temizlik güncellemesinin tesis saat dilimindeki zamanı ve işlemi yapan kullanıcı gösterilir.
 - Check-out veya konaklama sırasında oda değişikliği sonucunda otomatik olarak kirli durumuna geçen odanın sistem tarafından oluşturulan operasyon notu kartta görünür.
+- Oda kartındaki `Geçmiş` işlemi son 20 temizlik durumu değişikliğini en yeniden eskiye doğru salt okunur olarak gösterir. Her kayıtta önceki ve yeni durum, değişiklik zamanı, kullanıcı ve varsa operasyon notu bulunur.
 
 Manuel test:
 
@@ -326,8 +327,9 @@ Manuel test:
 7. Bir odaya kısa not yazarak temizlik durumunu değiştirin; notu, son güncelleme zamanını ve kullanıcı adını kartta kontrol edin.
 8. Not alanını temizleyip durumu yeniden değiştirin ve önceki notun kaldırıldığını doğrulayın.
 9. Bir rezervasyona check-out uygulayın ve odanın `Kirli` durumuyla birlikte `Check-out sonrası` notunu gösterdiğini kontrol edin.
+10. Oda kartından `Geçmiş` panelini açıp manuel ve otomatik durum değişikliklerinin doğru sırayla; önceki/yeni durum, not, zaman ve kullanıcı bilgileriyle gösterildiğini kontrol edin.
 
-Beklenen sonuç: Temizlik operasyonu ile satış envanteri birbirine karışmaz; satış dışı bilgisi kat hizmetlerinde görünür ancak yalnız oda ve envanter akışından yönetilir.
+Beklenen sonuç: Temizlik operasyonu ile satış envanteri birbirine karışmaz; satış dışı bilgisi kat hizmetlerinde görünür ancak yalnız oda ve envanter akışından yönetilir. Güncel temizlik bilgisi kartta, son 20 değişiklik ise düzenlenemeyen geçmiş panelinde izlenebilir.
 
 ## Rezervasyon düzenleme
 

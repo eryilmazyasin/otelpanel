@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createRoomOutOfServiceSchema, updateHousekeepingSchema } from "./rooms.js";
+import { createRoomOutOfServiceSchema, roomHousekeepingHistoryEntrySchema, updateHousekeepingSchema } from "./rooms.js";
 
 describe("createRoomOutOfServiceSchema", () => {
   it("accepts a valid half-open date range and trims its reason", () => {
@@ -27,5 +27,18 @@ describe("updateHousekeepingSchema", () => {
 
   it("rejects inventory status updates from the housekeeping workflow", () => {
     expect(updateHousekeepingSchema.safeParse({ status: "out_of_service" }).success).toBe(false);
+  });
+});
+
+describe("roomHousekeepingHistoryEntrySchema", () => {
+  it("accepts a serialized housekeeping history entry", () => {
+    expect(roomHousekeepingHistoryEntrySchema.safeParse({
+      id: "9db79229-da02-4816-a241-915417e61d70",
+      fromStatus: "dirty",
+      toStatus: "clean",
+      note: "Oda hazır",
+      actorName: "Demo Yönetici",
+      createdAt: "2026-09-08T14:30:00.000Z",
+    }).success).toBe(true);
   });
 });
