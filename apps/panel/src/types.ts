@@ -120,5 +120,5 @@ export type ReservationDrawerProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-export type FolioPanelProps = { folioId: string; bookingStatus: BookingStatus };
+export type FolioPanelProps = { folioId: string; bookingId: string; bookingStatus: BookingStatus };
 export type RoleLabelMap = Record<Role, string>;

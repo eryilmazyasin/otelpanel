@@ -21,7 +21,7 @@ import { folioPaymentMethodLabels, folioPaymentMethodOptions } from "./folioPaym
 
 const formatMoney = (amount: string, currency: string) => new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(Number(amount) / 100);
 
-export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
+export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProps) {
   const queryClient = useQueryClient();
   const confirm = useConfirmDialog();
   const role = useAuthStore((state) => state.session?.role);
@@ -52,6 +52,7 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
         queryClient.invalidateQueries({ queryKey: ["daily-cash-summary"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-history", bookingId] }),
       ]);
     },
   });
@@ -63,7 +64,10 @@ export function FolioPanel({ folioId, bookingStatus }: FolioPanelProps) {
     }),
     onSuccess: async () => {
       setReversalEntryId(null);
-      await queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-history", bookingId] }),
+      ]);
     },
   });
   const folio = folioQuery.data;

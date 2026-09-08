@@ -4,6 +4,8 @@ import { tr } from "date-fns/locale";
 import type { BookingHistoryEntry, CancellationReason, RoomMoveReason } from "@otelpanel/contracts";
 
 import { cancellationReasonLabels } from "./cancellationReason.js";
+import { folioChargeCategoryLabels } from "./folioChargeCategory.js";
+import { folioPaymentMethodLabels } from "./folioPaymentMethod.js";
 
 const roomMoveReasonLabels: Record<RoomMoveReason, string> = {
   guest_request: "Misafir talebi",
@@ -103,6 +105,37 @@ export const getBookingHistoryPresentation = (entry: BookingHistoryEntry, curren
       }).filter(Boolean);
       rooms.push(metadata.folioAdjustment === "remove_unused_nights" ? "Kullanılmayan gece ücreti folyodan düşüldü" : "Mevcut ücret korundu");
       return { title: "Konaklama kısaltıldı", description: rooms.join(" / ") };
+    }
+    case "folio.extra_added": {
+      const amountMinor = getString(metadata, "amountMinor");
+      const description = getString(metadata, "description");
+      const category = getString(metadata, "category") as keyof typeof folioChargeCategoryLabels | null;
+      const categoryLabel = category && category in folioChargeCategoryLabels ? folioChargeCategoryLabels[category] : null;
+      return {
+        title: "Ekstra ücret eklendi",
+        description: [amountMinor ? formatMoney(amountMinor, currency) : null, categoryLabel, description].filter(Boolean).join(" · ") || null,
+      };
+    }
+    case "folio.payment_added":
+    case "folio.refund_added": {
+      const amountMinor = getString(metadata, "amountMinor");
+      const description = getString(metadata, "description");
+      const paymentMethod = getString(metadata, "paymentMethod") as keyof typeof folioPaymentMethodLabels | null;
+      const methodLabel = paymentMethod && paymentMethod in folioPaymentMethodLabels ? folioPaymentMethodLabels[paymentMethod] : null;
+      const defaultDescription = entry.action === "folio.payment_added" ? "Tahsilat" : null;
+      return {
+        title: entry.action === "folio.payment_added" ? "Tahsilat alındı" : "Ödeme iadesi yapıldı",
+        description: [amountMinor ? formatMoney(amountMinor, currency) : null, methodLabel, description !== defaultDescription ? description : null].filter(Boolean).join(" · ") || null,
+      };
+    }
+    case "folio.entry_reversed": {
+      const amountMinor = getString(metadata, "amountMinor");
+      const reversedDescription = getString(metadata, "reversedDescription");
+      const reason = getString(metadata, "reason");
+      return {
+        title: "Ekstra ücret iptal edildi",
+        description: [reversedDescription ? `İptal edilen: ${reversedDescription}` : null, amountMinor ? formatMoney(amountMinor, currency) : null, reason ? `Neden: ${reason}` : null].filter(Boolean).join(" · ") || null,
+      };
     }
   }
 };

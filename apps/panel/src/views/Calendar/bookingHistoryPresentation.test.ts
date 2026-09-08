@@ -71,4 +71,45 @@ describe("booking history presentation", () => {
       description: "Neden: Misafir talebi",
     });
   });
+
+  it("describes a payment without repeating its default description", () => {
+    expect(getBookingHistoryPresentation({
+      ...entry,
+      action: "folio.payment_added",
+      metadata: { amountMinor: "200000", paymentMethod: "credit_card", description: "Tahsilat" },
+    }, "TRY")).toEqual({
+      title: "Tahsilat alındı",
+      description: "₺2.000,00 · Kredi / banka kartı",
+    });
+  });
+
+  it("describes a refund with its method and explanation", () => {
+    expect(getBookingHistoryPresentation({
+      ...entry,
+      action: "folio.refund_added",
+      metadata: { amountMinor: "50000", paymentMethod: "cash", description: "Fazla tahsilat" },
+    }, "TRY")).toEqual({
+      title: "Ödeme iadesi yapıldı",
+      description: "₺500,00 · Nakit · Fazla tahsilat",
+    });
+  });
+
+  it("describes an extra charge and its later cancellation as separate user actions", () => {
+    expect(getBookingHistoryPresentation({
+      ...entry,
+      action: "folio.extra_added",
+      metadata: { amountMinor: "20000", category: "minibar", description: "Su" },
+    }, "TRY")).toEqual({
+      title: "Ekstra ücret eklendi",
+      description: "₺200,00 · Minibar · Su",
+    });
+    expect(getBookingHistoryPresentation({
+      ...entry,
+      action: "folio.entry_reversed",
+      metadata: { amountMinor: "20000", reversedDescription: "Su", reason: "Yanlış girildi" },
+    }, "TRY")).toEqual({
+      title: "Ekstra ücret iptal edildi",
+      description: "İptal edilen: Su · ₺200,00 · Neden: Yanlış girildi",
+    });
+  });
 });

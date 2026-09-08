@@ -175,6 +175,10 @@ export const bookingHistoryActions = [
   "booking.stay_extended",
   "booking.stay_shortened",
   "booking.room_moved",
+  "folio.extra_added",
+  "folio.payment_added",
+  "folio.refund_added",
+  "folio.entry_reversed",
 ] as const;
 
 export const bookingHistoryActionSchema = z.enum(bookingHistoryActions);

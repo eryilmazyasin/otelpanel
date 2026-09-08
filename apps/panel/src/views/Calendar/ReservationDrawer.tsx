@@ -384,8 +384,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         {hasFutureArrival && booking.status === "confirmed" && <p className="mt-2 text-xs text-amber-700">Planlanan giriş tarihinden önce check-in yapılamaz.</p>}
         {booking.status === "confirmed" && guestsWithoutIdentity.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Check-in öncesinde kimlik bilgisi tamamlanmalı: {guestsWithoutIdentity.map((guest) => `${guest.firstName} ${guest.lastName}`).join(", ")}. “Rezervasyonu düzenle” ile bilgileri girebilirsiniz.</p>}
         {actionMutation.error && <p className="text-sm text-red-600">{actionMutation.error.message}</p>}
-        {booking.folioId && <FolioPanel folioId={booking.folioId} bookingStatus={booking.status} />}
         {session && <BookingHistoryPanel bookingId={booking.id} currency={booking.currency} timezone={session.property.timezone} />}
+        {booking.folioId && <FolioPanel folioId={booking.folioId} bookingId={booking.id} bookingStatus={booking.status} />}
         </>}
       </Drawer>
       <CancellationDialog

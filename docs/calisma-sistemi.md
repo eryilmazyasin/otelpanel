@@ -342,6 +342,9 @@ Mevcut davranış:
 - Rezervasyon oluşturma ve düzenleme; check-in, check-out, iptal ve gelmedi durumları; oda değişikliği ile konaklama uzatma/kısaltma işlemleri geçmişte gösterilir.
 - Her işlemde tesis saat dilimine göre tarih-saat ve işlemi yapan kullanıcı gösterilir.
 - Oda değişikliği, uzatma, kısaltma ve iptal gibi işlemlerin operasyonel ayrıntıları teknik alan adları yerine son kullanıcıya uygun metinlerle açıklanır.
+- Kullanıcının eklediği ekstra ücret, aldığı tahsilat, yaptığı ödeme iadesi ve iptal ettiği ekstra ücret işlem geçmişinde tutar ve ilgili yöntem/kategoriyle özetlenir.
+- Folyo, finansal hareketlerin ve bakiyenin ayrıntılı esas kaydıdır. İşlem geçmişi aynı hareketleri yalnızca “ne oldu, kim yaptı, ne zaman yaptı” özeti olarak gösterir.
+- Otomatik oda ücretleri, konaklama uzatmasında oluşan ve uzatma kaydında zaten açıklanan ücretler, indirimler ile teknik bakiye hareketleri işlem geçmişine ikinci bir olay olarak eklenmez.
 - Geçmiş yalnızca okunabilir; mevcut denetim kayıtları bu ekran üzerinden değiştirilemez veya silinemez.
 - Yalnızca seçili tesise ve açılan rezervasyona ait işlem kayıtları görüntülenebilir.
 
@@ -353,8 +356,11 @@ Manuel test:
 4. Check-in yapılmış farklı rezervasyonlarda oda değiştirme, konaklama uzatma ve kısaltma işlemleri uygulayın; oda, tarih, gece ve finansal karar özetlerini kontrol edin.
 5. Bir rezervasyonu iptal edip kayıtlı iptal nedeninin geçmişte anlaşılır metinle gösterildiğini kontrol edin.
 6. İşlem geçmişinin kayıtlar üzerinde düzenleme veya silme işlemi sunmadığını kontrol edin.
+7. Folyoya sırasıyla ekstra ücret, tahsilat ve ödeme iadesi ekleyin; geçmiş açıkken her işlemin tutar, kategori veya ödeme yöntemiyle anında eklendiğini kontrol edin.
+8. Manuel ekstra ücreti iptal edin; geçmişte iptal edilen hareket ve iptal nedeninin tek bir kullanıcı işlemi olarak gösterildiğini kontrol edin.
+9. Otomatik oda ücreti ve konaklama kısaltmasında oluşan indirim için geçmişte ayrıca finansal olay oluşmadığını kontrol edin.
 
-Beklenen sonuç: Rezervasyonun desteklenen operasyonları en yeni işlem üstte olacak şekilde, işlemi yapan kullanıcı ve doğru yerel zamanla okunabilir bir geçmiş olarak gösterilir; kayıtlar bu ekran üzerinden değiştirilemez.
+Beklenen sonuç: Rezervasyonun desteklenen operasyonları ve kullanıcı tarafından başlatılan finansal işlemler en yeni işlem üstte olacak şekilde, işlemi yapan kullanıcı ve doğru yerel zamanla okunabilir bir geçmiş olarak gösterilir; folyo ayrıntılı finansal kayıt olmaya devam eder ve kayıtlar geçmiş ekranından değiştirilemez.
 
 ## Misafir kayıtları
 
@@ -404,6 +410,7 @@ Mevcut davranış:
 - Kapalı folyoya ek ücret, ödeme veya iade hareketi eklenemez.
 - Her folyo hareketinde hareket türü, işlem tarihi ve saati ile işlemi yapan kullanıcının adı gösterilir. Tarih ve saat tesisin kayıtlı saat dilimine göre biçimlendirilir.
 - Bir ekstra ücret iptal kaydı, bağlı olduğu orijinal ekstra ücretin açıklamasını gösterir.
+- Kullanıcı tarafından oluşturulan ekstra ücret, tahsilat, ödeme iadesi ve ekstra ücret iptali rezervasyon işlem geçmişinde de kısa bir aktivite özeti olarak yer alır; bakiye ve ayrıntılı finansal kayıt için folyo esas alınır.
 
 Manuel test:
 

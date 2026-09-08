@@ -328,7 +328,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
 
-      const rows = await tx.select({
+      const bookingHistoryRows = await tx.select({
         id: auditLogs.id,
         action: auditLogs.action,
         actorName: users.name,
@@ -344,12 +344,46 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         ))
         .orderBy(desc(auditLogs.createdAt));
 
-      return rows.map((row) => ({
+      const [folio] = await tx.select({ id: folios.id }).from(folios).where(eq(folios.bookingId, bookingId)).limit(1);
+      const financialRows = folio ? await tx.select({
+        id: folioEntries.id,
+        type: folioEntries.type,
+        amountMinor: folioEntries.amountMinor,
+        description: folioEntries.description,
+        category: folioEntries.category,
+        paymentMethod: folioEntries.paymentMethod,
+        reversesEntryId: folioEntries.reversesEntryId,
+        actorName: users.name,
+        createdAt: folioEntries.createdAt,
+      }).from(folioEntries)
+        .innerJoin(users, eq(users.id, folioEntries.createdBy))
+        .where(and(
+          eq(folioEntries.folioId, folio.id),
+          inArray(folioEntries.type, ["extra", "payment", "refund", "reversal"]),
+        ))
+        .orderBy(desc(folioEntries.createdAt)) : [];
+      const financialEntryById = new Map(financialRows.map((entry) => [entry.id, entry]));
+      const financialHistoryRows = financialRows.map((entry) => ({
+        id: entry.id,
+        action: bookingHistoryActionSchema.parse(entry.type === "reversal" ? "folio.entry_reversed" : `folio.${entry.type}_added`),
+        actorName: entry.actorName,
+        metadata: {
+          amountMinor: entry.amountMinor.toString(),
+          description: entry.description,
+          category: entry.category,
+          paymentMethod: entry.paymentMethod,
+          reversedDescription: entry.reversesEntryId ? financialEntryById.get(entry.reversesEntryId)?.description ?? null : null,
+          reason: entry.type === "reversal" ? entry.description.replace(/^Ücret iptali:\s*/, "") : null,
+        },
+        createdAt: entry.createdAt.toISOString(),
+      }));
+      const bookingHistory = bookingHistoryRows.map((row) => ({
         ...row,
         action: bookingHistoryActionSchema.parse(row.action),
         metadata: typeof row.metadata === "object" && row.metadata !== null && !Array.isArray(row.metadata) ? row.metadata : {},
         createdAt: row.createdAt.toISOString(),
       }));
+      return [...bookingHistory, ...financialHistoryRows].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
     });
     return sendData(request, data);
   });
