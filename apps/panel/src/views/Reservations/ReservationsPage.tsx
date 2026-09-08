@@ -5,13 +5,14 @@ import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRoun
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListStatus } from "@otelpanel/contracts";
+import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListStatus } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
-import { apiRequest } from "../../lib/api.js";
+import { Select } from "../../components/ui/Select.js";
+import { ApiClientError, apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Booking, Room } from "../../types.js";
@@ -36,24 +37,33 @@ const statusLabels: Record<BookingStatus, string> = {
   cancelled: "İptal",
   no_show: "Gelmedi",
 };
+const sortOptions = [
+  { value: "created_desc", label: "Oluşturulma · Yeniden eskiye" },
+  { value: "created_asc", label: "Oluşturulma · Eskiden yeniye" },
+  { value: "check_in_asc", label: "Giriş · Eskiden yeniye" },
+  { value: "check_in_desc", label: "Giriş · Yeniden eskiye" },
+  { value: "check_out_asc", label: "Çıkış · Eskiden yeniye" },
+  { value: "check_out_desc", label: "Çıkış · Yeniden eskiye" },
+] satisfies Array<{ value: ReservationListSort; label: string }>;
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
 export function ReservationsPage() {
   const propertyId = useAuthStore((state) => state.session?.property.id) ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [detailOpenError, setDetailOpenError] = useState<string | null>(null);
   const urlState = resolveReservationListUrlState(searchParams);
-  const { search, status, from, to, page } = urlState;
+  const { search, status, sort, from, to, page, bookingId } = urlState;
   const canonicalSearch = createReservationListSearchParams(urlState).toString();
   const deferredSearch = useDeferredValue(search.trim());
   const reservationsQuery = useQuery({
-    queryKey: ["bookings", "search", propertyId, deferredSearch, status, from, to, page],
+    queryKey: ["bookings", "search", propertyId, deferredSearch, status, sort, from, to, page],
     queryFn: () => {
       const params = new URLSearchParams({
         propertyId,
         search: deferredSearch,
         status,
+        sort,
         limit: String(pageSize),
         offset: String((page - 1) * pageSize),
       });
@@ -69,9 +79,9 @@ export function ReservationsPage() {
     enabled: Boolean(propertyId),
   });
   const bookingQuery = useQuery({
-    queryKey: ["booking", selectedBookingId],
-    queryFn: () => apiRequest<Booking>(`/bookings/${selectedBookingId}`),
-    enabled: Boolean(selectedBookingId),
+    queryKey: ["booking", bookingId],
+    queryFn: () => apiRequest<Booking>(`/bookings/${bookingId}`),
+    enabled: Boolean(bookingId),
     staleTime: 0,
   });
   const result = reservationsQuery.data;
@@ -81,21 +91,35 @@ export function ReservationsPage() {
   }, [canonicalSearch, searchParams, setSearchParams]);
   useEffect(() => {
     if (!result || page === 1 || (page - 1) * pageSize < result.total) return;
-    setSearchParams(createReservationListSearchParams({ search, status, from, to, page: Math.max(1, Math.ceil(result.total / pageSize)) }), { replace: true });
-  }, [from, page, result, search, setSearchParams, status, to]);
+    setSearchParams(createReservationListSearchParams({ ...urlState, page: Math.max(1, Math.ceil(result.total / pageSize)) }), { replace: true });
+  }, [page, result, setSearchParams, urlState]);
+  useEffect(() => {
+    if (!bookingId) return;
+    setDetailOpenError(null);
+  }, [bookingId]);
+  useEffect(() => {
+    if (!bookingId || !(bookingQuery.error instanceof ApiClientError) || ![403, 404].includes(bookingQuery.error.status)) return;
+    setDetailOpenError("Rezervasyon bulunamadı veya bu kaydı görüntüleme yetkiniz yok.");
+    setSearchParams(createReservationListSearchParams({ ...urlState, bookingId: null }), { replace: true });
+  }, [bookingId, bookingQuery.error, setSearchParams, urlState]);
   const updateUrlState = (patch: ReservationListUrlPatch, replace = false) => {
     setSearchParams(createReservationListSearchParams({ ...urlState, ...patch }), { replace });
   };
   const changeStatus = (value: ReservationListStatus) => updateUrlState({ status: value, page: 1 });
+  const changeSort = (value: string) => updateUrlState({ sort: value as ReservationListSort, page: 1 });
   const changeSearch = (value: string) => updateUrlState({ search: value, page: 1 }, true);
   const changeFrom = (value: string) => updateUrlState({ from: value, to: to && to < value ? value : to, page: 1 });
   const changeTo = (value: string) => updateUrlState({ to: value, from: from && from > value ? value : from, page: 1 });
   const clearDates = () => updateUrlState({ from: "", to: "", page: 1 });
-  const openBooking = (booking: ReservationListItem) => { setCreateOpen(false); setSelectedBookingId(booking.id); };
+  const openBooking = (booking: ReservationListItem) => {
+    setCreateOpen(false);
+    setDetailOpenError(null);
+    updateUrlState({ bookingId: booking.id });
+  };
   const closeDrawer = (nextOpen: boolean) => {
     if (nextOpen) return;
     setCreateOpen(false);
-    setSelectedBookingId(null);
+    if (bookingId) updateUrlState({ bookingId: null }, true);
   };
 
   return (
@@ -107,7 +131,7 @@ export function ReservationsPage() {
         </div>
         <div className="flex gap-2">
           <Link to="/calendar" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><CalendarDays size={15} /> Takvime git</Link>
-          <Button onClick={() => { setSelectedBookingId(null); setCreateOpen(true); }}><Plus size={15} /> Yeni rezervasyon</Button>
+          <Button onClick={() => { if (bookingId) updateUrlState({ bookingId: null }, true); setDetailOpenError(null); setCreateOpen(true); }}><Plus size={15} /> Yeni rezervasyon</Button>
         </div>
       </div>
 
@@ -125,12 +149,14 @@ export function ReservationsPage() {
       <div className="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1.5" /></div>
         <div className="min-w-0 flex-1"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1.5" /></div>
+        <div className="w-full sm:w-56"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" className="mt-1.5" /></div>
         <Button type="button" size="sm" variant="ghost" disabled={!from && !to} onClick={clearDates}>Tarihleri temizle</Button>
       </div>
 
       {reservationsQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Rezervasyonlar yükleniyor…</div>}
       {reservationsQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{reservationsQuery.error.message}</div>}
-      {bookingQuery.error && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => bookingQuery.refetch()}>Tekrar dene</Button></div>}
+      {detailOpenError && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>{detailOpenError}</span><Button size="sm" variant="secondary" onClick={() => setDetailOpenError(null)}>Kapat</Button></div>}
+      {bookingQuery.error && !detailOpenError && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => bookingQuery.refetch()}>Tekrar dene</Button></div>}
 
       {!reservationsQuery.isLoading && !reservationsQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
@@ -138,7 +164,7 @@ export function ReservationsPage() {
             <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Misafir</th><th className="px-4 py-3">Konaklama</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">Rezervasyon kodu</th><th className="w-12 px-4 py-3"><span className="sr-only">Detay</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((booking) => {
-                const isOpening = selectedBookingId === booking.id && bookingQuery.isLoading;
+                const isOpening = bookingId === booking.id && bookingQuery.isLoading;
                 return <tr key={booking.id} tabIndex={0} onClick={() => openBooking(booking)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openBooking(booking); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
                   <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span></td>
                   <td className="px-4 py-3"><span className="block text-sm text-slate-700">Oda {booking.roomNames.join(", ")}</span><span className="mt-1 block text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span></td>
@@ -171,7 +197,7 @@ export function ReservationsPage() {
         booking={createOpen ? null : bookingQuery.data ?? null}
         selection={null}
         rooms={roomsQuery.data ?? []}
-        open={createOpen || Boolean(selectedBookingId && bookingQuery.data)}
+        open={createOpen || Boolean(bookingId && bookingQuery.data)}
         onOpenChange={closeDrawer}
       />
     </PageContainer>

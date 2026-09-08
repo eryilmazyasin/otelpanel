@@ -108,9 +108,15 @@ describe("reservationListQuerySchema", () => {
       propertyId,
       search: "",
       status: "all",
+      sort: "created_desc",
       limit: 25,
       offset: 0,
     });
+  });
+
+  it("accepts supported ordering and rejects an unknown ordering", () => {
+    expect(reservationListQuerySchema.parse({ propertyId, sort: "check_in_asc" }).sort).toBe("check_in_asc");
+    expect(reservationListQuerySchema.safeParse({ propertyId, sort: "guest_name" }).success).toBe(false);
   });
 
   it("accepts a single-day stay filter and rejects a reversed range", () => {

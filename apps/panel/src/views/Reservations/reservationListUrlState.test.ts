@@ -4,12 +4,14 @@ import { createReservationListSearchParams, resolveReservationListUrlState } fro
 
 describe("reservation list URL state", () => {
   it("restores valid filters and pagination", () => {
-    expect(resolveReservationListUrlState(new URLSearchParams("q=Yasin&status=checked_in&from=2026-09-08&to=2026-09-12&page=3"))).toEqual({
+    expect(resolveReservationListUrlState(new URLSearchParams("q=Yasin&status=checked_in&sort=check_in_asc&from=2026-09-08&to=2026-09-12&page=3&booking=550e8400-e29b-41d4-a716-446655440000"))).toEqual({
       search: "Yasin",
       status: "checked_in",
+      sort: "check_in_asc",
       from: "2026-09-08",
       to: "2026-09-12",
       page: 3,
+      bookingId: "550e8400-e29b-41d4-a716-446655440000",
     });
   });
 
@@ -17,15 +19,25 @@ describe("reservation list URL state", () => {
     expect(resolveReservationListUrlState(new URLSearchParams("status=unknown&from=2026-02-30&to=2026-02-01&page=-2"))).toEqual({
       search: "",
       status: "all",
+      sort: "created_desc",
       from: "",
       to: "2026-02-01",
       page: 1,
+      bookingId: null,
     });
     expect(resolveReservationListUrlState(new URLSearchParams("from=2026-09-12&to=2026-09-08"))).toMatchObject({ from: "2026-09-12", to: "" });
   });
 
   it("omits default values from the canonical URL", () => {
-    expect(createReservationListSearchParams({ search: "", status: "all", from: "", to: "", page: 1 }).toString()).toBe("");
-    expect(createReservationListSearchParams({ search: "Akif", status: "cancelled", from: "", to: "", page: 2 }).toString()).toBe("q=Akif&status=cancelled&page=2");
+    expect(createReservationListSearchParams({ search: "", status: "all", sort: "created_desc", from: "", to: "", page: 1, bookingId: null }).toString()).toBe("");
+    expect(createReservationListSearchParams({ search: "Akif", status: "cancelled", sort: "check_out_desc", from: "", to: "", page: 2, bookingId: "550e8400-e29b-41d4-a716-446655440000" }).toString()).toBe("q=Akif&status=cancelled&sort=check_out_desc&page=2&booking=550e8400-e29b-41d4-a716-446655440000");
+  });
+
+  it("removes an invalid reservation detail id from the canonical URL", () => {
+    expect(resolveReservationListUrlState(new URLSearchParams("booking=not-a-booking-id"))).toMatchObject({ bookingId: null });
+  });
+
+  it("falls back to newest-created ordering for an invalid sort value", () => {
+    expect(resolveReservationListUrlState(new URLSearchParams("sort=guest_name"))).toMatchObject({ sort: "created_desc" });
   });
 });

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, count, desc, eq, exists, gt, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -248,6 +248,18 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       );
       const statusCondition = query.status === "all" ? undefined : eq(bookings.status, query.status);
       const filteredCondition = and(baseCondition, statusCondition);
+      const firstCheckIn = sql<string>`(select min(${bookingRooms.checkIn}) from ${bookingRooms} where ${bookingRooms.bookingId} = ${bookings.id})`;
+      const lastCheckOut = sql<string>`(select max(${bookingRooms.checkOut}) from ${bookingRooms} where ${bookingRooms.bookingId} = ${bookings.id})`;
+      const bookingOrder = (() => {
+        switch (query.sort) {
+          case "created_asc": return [asc(bookings.createdAt), asc(bookings.id)];
+          case "check_in_asc": return [asc(firstCheckIn), asc(bookings.createdAt), asc(bookings.id)];
+          case "check_in_desc": return [desc(firstCheckIn), desc(bookings.createdAt), desc(bookings.id)];
+          case "check_out_asc": return [asc(lastCheckOut), asc(bookings.createdAt), asc(bookings.id)];
+          case "check_out_desc": return [desc(lastCheckOut), desc(bookings.createdAt), desc(bookings.id)];
+          case "created_desc": return [desc(bookings.createdAt), desc(bookings.id)];
+        }
+      })();
 
       const [totalRow, countRows, bookingRows] = await Promise.all([
         tx.select({ value: count() }).from(bookings).where(filteredCondition),
@@ -259,7 +271,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           currency: bookings.currency,
         }).from(bookings)
           .where(filteredCondition)
-          .orderBy(desc(bookings.createdAt))
+          .orderBy(...bookingOrder)
           .limit(query.limit)
           .offset(query.offset),
       ]);

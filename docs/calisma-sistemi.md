@@ -155,10 +155,13 @@ Mevcut davranış:
 - Durum sayaçları seçili arama ve tarih kapsamındaki kayıtları gösterir; seçili durum yalnızca liste sonuçlarını daraltır.
 - İsteğe bağlı başlangıç ve bitiş tarihleri, seçilen takvim günlerinden en az birinde konaklama kaydı bulunan rezervasyonları getirir. Check-out günü envantere dahil olmadığı için yalnızca o gün çıkış yapan kayıt o günün konaklama sonucuna dahil edilmez.
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
-- Arama, durum, başlangıç/bitiş tarihi ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
+- Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
+- Arama, durum, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
 - Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, durum ve rezervasyon kodu gösterilir.
-- Liste satırı mevcut rezervasyon detayını açar; aynı sayfadan yeni rezervasyon oluşturulabilir.
+- Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
+- Geçersiz, bulunamayan veya kullanıcının erişemediği rezervasyon kimliği URL'den temizlenir ve detay açılmaz.
+- Aynı sayfadan yeni rezervasyon oluşturulabilir; henüz kaydı bulunmayan yeni rezervasyon formu URL'de kalıcı bir detay durumu oluşturmaz.
 
 Manuel test:
 
@@ -175,6 +178,13 @@ Manuel test:
 11. Arama, durum, tarih ve ikinci sayfa seçiliyken tarayıcıyı yenileyip aynı sonuç görünümünün korunduğunu kontrol edin.
 12. Filtreleri birkaç kez değiştirip tarayıcının geri ve ileri düğmeleriyle önceki seçimlere dönülebildiğini kontrol edin; arama yazarken her harf için ayrı geçmiş adımı oluşmadığını doğrulayın.
 13. URL'ye geçersiz durum, tarih, ters tarih aralığı ve negatif sayfa değeri girip parametrelerin güvenli biçimde temizlendiğini kontrol edin.
+14. Bir liste satırından rezervasyon detayını açıp sayfayı yenileyin; aynı detayın tekrar açıldığını kontrol edin.
+15. Bir rezervasyon detayını açtıktan sonra tarayıcı geri düğmesiyle kapandığını, ileri düğmesiyle yeniden açıldığını kontrol edin.
+16. URL'ye geçersiz veya erişilemeyen bir rezervasyon kimliği girip parametrenin temizlendiğini ve kullanıcıya açıklayıcı uyarı gösterildiğini kontrol edin.
+17. `Yeni rezervasyon` formunu açıp sayfayı yenileyin; boş oluşturma formunun kendiliğinden yeniden açılmadığını kontrol edin.
+18. Oluşturulma, giriş ve çıkış tarihi sıralamalarını iki yönde de seçip kayıtların doğru sıraya geldiğini kontrol edin.
+19. Farklı giriş veya çıkış tarihleri olan birden fazla odalı rezervasyonda sıralamanın en erken giriş ve en geç çıkış tarihine göre yapıldığını kontrol edin.
+20. Sıralamayı değiştirince listenin ilk sayfaya döndüğünü ve sayfa yenilendiğinde seçimin korunduğunu kontrol edin.
 
 Beklenen sonuç: Yetkili kullanıcı tüm rezervasyonları yükü sınırlı bir listede arayıp durum ve konaklama tarihine göre filtreleyebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
 

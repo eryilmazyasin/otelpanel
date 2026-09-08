@@ -170,10 +170,20 @@ export const reservationListStatusSchema = z.enum([
   "no_show",
 ]);
 
+export const reservationListSortSchema = z.enum([
+  "created_desc",
+  "created_asc",
+  "check_in_asc",
+  "check_in_desc",
+  "check_out_asc",
+  "check_out_desc",
+]);
+
 export const reservationListQuerySchema = z.object({
   propertyId: uuidSchema,
   search: z.string().trim().max(100, "Arama metni en fazla 100 karakter olabilir.").default(""),
   status: reservationListStatusSchema.default("all"),
+  sort: reservationListSortSchema.default("created_desc"),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -266,5 +276,6 @@ export type BookingOperation = z.infer<typeof bookingOperationSchema>;
 export type BookingHistoryAction = z.infer<typeof bookingHistoryActionSchema>;
 export type BookingHistoryEntry = z.infer<typeof bookingHistoryEntrySchema>;
 export type ReservationListStatus = z.infer<typeof reservationListStatusSchema>;
+export type ReservationListSort = z.infer<typeof reservationListSortSchema>;
 export type ReservationListItem = z.infer<typeof reservationListItemSchema>;
 export type ReservationListResponse = z.infer<typeof reservationListResponseSchema>;
