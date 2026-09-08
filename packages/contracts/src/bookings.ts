@@ -165,6 +165,28 @@ export const bookingOperationsQuerySchema = z.object({
   propertyId: uuidSchema,
 });
 
+export const bookingHistoryActions = [
+  "booking.created",
+  "booking.updated",
+  "booking.checked_in",
+  "booking.checked_out",
+  "booking.cancelled",
+  "booking.no_show",
+  "booking.stay_extended",
+  "booking.stay_shortened",
+  "booking.room_moved",
+] as const;
+
+export const bookingHistoryActionSchema = z.enum(bookingHistoryActions);
+
+export const bookingHistoryEntrySchema = z.object({
+  id: uuidSchema,
+  action: bookingHistoryActionSchema,
+  actorName: z.string(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: z.iso.datetime(),
+});
+
 export const bookingOperationSchema = z.object({
   bookingId: uuidSchema,
   version: z.number().int().positive(),
@@ -190,3 +212,5 @@ export type ShortenBookingStayInput = z.infer<typeof shortenBookingStaySchema>;
 export type RoomMoveReason = z.infer<typeof roomMoveReasonSchema>;
 export type MoveBookingRoomInput = z.infer<typeof moveBookingRoomSchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;
+export type BookingHistoryAction = z.infer<typeof bookingHistoryActionSchema>;
+export type BookingHistoryEntry = z.infer<typeof bookingHistoryEntrySchema>;

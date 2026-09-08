@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
   bookingActionSchema,
+  bookingHistoryActions,
+  bookingHistoryActionSchema,
   bookingListQuerySchema,
   bookingOperationsQuerySchema,
   cancelBookingActionSchema,
@@ -36,6 +38,7 @@ import {
   roomOutOfService,
   roomTypes,
   rooms,
+  users,
   withTenant,
 } from "@otelpanel/db";
 
@@ -311,6 +314,42 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }).from(bookingGuests).where(eq(bookingGuests.bookingId, bookingId));
       const folioRows = await tx.select({ bookingId: folios.bookingId, folioId: folios.id }).from(folios).where(eq(folios.bookingId, bookingId));
       return buildBookingViews(bookingRows, roomRows, guestRows, folioRows)[0]!;
+    });
+    return sendData(request, data);
+  });
+
+  app.get("/bookings/:bookingId/history", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const bookingId = uuidSchema.parse((request.params as { bookingId: string }).bookingId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const [booking] = await tx.select({ id: bookings.id }).from(bookings).where(and(
+        eq(bookings.id, bookingId),
+        eq(bookings.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
+
+      const rows = await tx.select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        actorName: users.name,
+        metadata: auditLogs.metadata,
+        createdAt: auditLogs.createdAt,
+      }).from(auditLogs)
+        .innerJoin(users, eq(users.id, auditLogs.actorUserId))
+        .where(and(
+          eq(auditLogs.propertyId, request.auth.propertyId),
+          eq(auditLogs.entityType, "booking"),
+          eq(auditLogs.entityId, bookingId),
+          inArray(auditLogs.action, [...bookingHistoryActions]),
+        ))
+        .orderBy(desc(auditLogs.createdAt));
+
+      return rows.map((row) => ({
+        ...row,
+        action: bookingHistoryActionSchema.parse(row.action),
+        metadata: typeof row.metadata === "object" && row.metadata !== null && !Array.isArray(row.metadata) ? row.metadata : {},
+        createdAt: row.createdAt.toISOString(),
+      }));
     });
     return sendData(request, data);
   });

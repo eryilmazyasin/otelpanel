@@ -25,6 +25,7 @@ import type { Folio, ReservationDrawerProps } from "../../types.js";
 import { CustomerCombobox } from "../Customers/CustomerCombobox.js";
 import type { CustomerSuggestion } from "../Customers/Customers.types.js";
 import type { BookingActionInput, ReservationFormValues } from "./Calendar.types.js";
+import { BookingHistoryPanel } from "./BookingHistoryPanel.js";
 import { BookingStayEditor } from "./BookingStayEditor.js";
 import { CancellationDialog } from "./CancellationDialog.js";
 import { CheckoutConfirmationDialog } from "./CheckoutConfirmationDialog.js";
@@ -384,6 +385,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         {booking.status === "confirmed" && guestsWithoutIdentity.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Check-in öncesinde kimlik bilgisi tamamlanmalı: {guestsWithoutIdentity.map((guest) => `${guest.firstName} ${guest.lastName}`).join(", ")}. “Rezervasyonu düzenle” ile bilgileri girebilirsiniz.</p>}
         {actionMutation.error && <p className="text-sm text-red-600">{actionMutation.error.message}</p>}
         {booking.folioId && <FolioPanel folioId={booking.folioId} bookingStatus={booking.status} />}
+        {session && <BookingHistoryPanel bookingId={booking.id} currency={booking.currency} timezone={session.property.timezone} />}
         </>}
       </Drawer>
       <CancellationDialog

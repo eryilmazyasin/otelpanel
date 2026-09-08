@@ -334,6 +334,28 @@ Manuel test:
 
 Beklenen sonuç: Seçilen aktif odalar geçerli yeni çıkış tarihlerine kısaltılır ve envanter serbest kalır. Kullanıcının finansal kararına göre kullanılmayan gece tutarı ayrı hareketle folyodan düşülür veya mevcut ücret korunur; özgün ücret geçmişi değiştirilmez.
 
+### CS-DUZ-005 — Rezervasyon işlem geçmişi
+
+Mevcut davranış:
+
+- Rezervasyon detayındaki `İşlem geçmişi` bölümü varsayılan olarak kapalıdır ve yalnızca kullanıcı açtığında yüklenir.
+- Rezervasyon oluşturma ve düzenleme; check-in, check-out, iptal ve gelmedi durumları; oda değişikliği ile konaklama uzatma/kısaltma işlemleri geçmişte gösterilir.
+- Her işlemde tesis saat dilimine göre tarih-saat ve işlemi yapan kullanıcı gösterilir.
+- Oda değişikliği, uzatma, kısaltma ve iptal gibi işlemlerin operasyonel ayrıntıları teknik alan adları yerine son kullanıcıya uygun metinlerle açıklanır.
+- Geçmiş yalnızca okunabilir; mevcut denetim kayıtları bu ekran üzerinden değiştirilemez veya silinemez.
+- Yalnızca seçili tesise ve açılan rezervasyona ait işlem kayıtları görüntülenebilir.
+
+Manuel test:
+
+1. Yeni bir rezervasyon oluşturup detayındaki `İşlem geçmişi` bölümünü açın.
+2. Oluşturma kaydında işlem başlığını, işlem yapan kullanıcıyı ve tesisin saat dilimindeki tarih-saati kontrol edin.
+3. Rezervasyonu düzenleyip geçmişi yeniden açarak güncelleme kaydının en üstte oluştuğunu kontrol edin.
+4. Check-in yapılmış farklı rezervasyonlarda oda değiştirme, konaklama uzatma ve kısaltma işlemleri uygulayın; oda, tarih, gece ve finansal karar özetlerini kontrol edin.
+5. Bir rezervasyonu iptal edip kayıtlı iptal nedeninin geçmişte anlaşılır metinle gösterildiğini kontrol edin.
+6. İşlem geçmişinin kayıtlar üzerinde düzenleme veya silme işlemi sunmadığını kontrol edin.
+
+Beklenen sonuç: Rezervasyonun desteklenen operasyonları en yeni işlem üstte olacak şekilde, işlemi yapan kullanıcı ve doğru yerel zamanla okunabilir bir geçmiş olarak gösterilir; kayıtlar bu ekran üzerinden değiştirilemez.
+
 ## Misafir kayıtları
 
 ### CS-MUS-001 — Misafir arşivleme
