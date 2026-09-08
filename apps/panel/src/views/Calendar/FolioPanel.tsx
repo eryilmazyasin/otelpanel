@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button.js";
+import { CollapsibleSection } from "../../components/ui/CollapsibleSection.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import type { MoneyInputValue } from "../../components/ui/MoneyInput.types.js";
 import { Select } from "../../components/ui/Select.js";
@@ -97,7 +98,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
   return (
     <section className="mt-6 border-t border-slate-200 pt-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-sm font-semibold text-slate-900">Folyo hareketleri</h3>
+        <h3 className="m-0 text-sm font-semibold text-slate-900">Folyo</h3>
         <div className="flex items-center gap-2">
           <Link to={`/folios/${folioId}/statement`} target="_blank" rel="noreferrer" className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><Printer size={14} />Hesap dökümü</Link>
           <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
@@ -132,25 +133,32 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
         </div>
       )}
       {mutation.error && <p className="mt-2 text-xs text-red-600">{mutation.error.message}</p>}
-      <div className={cn("divide-y divide-slate-100 rounded-lg border border-slate-200", !folio.isClosed && bookingStatus !== "cancelled" && "mt-4")}>
-        {folio.entries.map((entry) => {
-          const auditLabel = getFolioEntryAuditLabel(entry, folio.entries, folio.timezone);
-          return <div key={entry.id} className="flex min-h-16 items-center gap-3 px-3 py-3">
-            <span className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-500">{entry.type === "payment" ? <CreditCard size={14} /> : <Banknote size={14} />}</span>
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-sm text-slate-700">{entry.description}</span>
-                {entry.isReversed && <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">İptal edildi</span>}
+      <CollapsibleSection
+        title="Folyo hareketleri"
+        summary={`${folio.entries.length} hareket`}
+        className={cn(!folio.isClosed && bookingStatus !== "cancelled" && "mt-4")}
+        contentClassName="p-0"
+      >
+        {folio.entries.length === 0 ? <p className="m-0 px-3 py-5 text-center text-xs text-slate-500">Henüz folyo hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-100 bg-white">
+          {folio.entries.map((entry) => {
+            const auditLabel = getFolioEntryAuditLabel(entry, folio.entries, folio.timezone);
+            return <div key={entry.id} className="flex min-h-16 items-center gap-3 px-3 py-3">
+              <span className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-500">{entry.type === "payment" ? <CreditCard size={14} /> : <Banknote size={14} />}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm text-slate-700">{entry.description}</span>
+                  {entry.isReversed && <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">İptal edildi</span>}
+                </span>
+                <span className="mt-0.5 block truncate text-[11px] text-slate-400" title={auditLabel}>{auditLabel}</span>
               </span>
-              <span className="mt-0.5 block truncate text-[11px] text-slate-400" title={auditLabel}>{auditLabel}</span>
-            </span>
-            <span className="flex shrink-0 items-center justify-end gap-1">
-              {canReverseFolioEntry(entry, canManageFinances, folio.isClosed) && <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0" aria-label={`${entry.description} ekstra ücretini iptal et`} title="Ekstra ücreti iptal et" onClick={() => { reversalMutation.reset(); setReversalEntryId(entry.id); }}><Undo2 size={14} /></Button>}
-              <span className="text-right text-sm font-medium tabular-nums text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
-            </span>
-          </div>;
-        })}
-      </div>
+              <span className="flex shrink-0 items-center justify-end gap-1">
+                {canReverseFolioEntry(entry, canManageFinances, folio.isClosed) && <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0" aria-label={`${entry.description} ekstra ücretini iptal et`} title="Ekstra ücreti iptal et" onClick={() => { reversalMutation.reset(); setReversalEntryId(entry.id); }}><Undo2 size={14} /></Button>}
+                <span className="text-right text-sm font-medium tabular-nums text-slate-800">{entry.type === "payment" || entry.type === "discount" || entry.type === "reversal" ? "−" : "+"}{formatMoney(entry.amountMinor, folio.currency)}</span>
+              </span>
+            </div>;
+          })}
+        </div>}
+      </CollapsibleSection>
       <FolioReversalDialog
         entry={reversalEntry}
         currency={folio.currency}
