@@ -84,6 +84,7 @@ export const propertyMemberships = pgTable("property_memberships", {
   propertyId: uuid("property_id").notNull(),
   userId: uuid("user_id").notNull().references(() => users.id),
   role: roleEnum("role").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
   ...timestamps,
 }, (table) => [
   unique("property_memberships_pk").on(table.tenantId, table.propertyId, table.userId),

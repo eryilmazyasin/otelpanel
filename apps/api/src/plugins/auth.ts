@@ -73,6 +73,7 @@ export const findRefreshSession = async (app: FastifyInstance, token: string) =>
       eq(users.isActive, true),
       eq(tenants.isActive, true),
       eq(properties.isActive, true),
+      eq(propertyMemberships.isActive, true),
     ))
     .limit(1);
   return session;
@@ -87,11 +88,27 @@ async function authPlugin(app: FastifyInstance) {
     try {
       const payload = await request.jwtVerify<AccessTokenPayload>();
       if (payload.type !== "access") throw new Error("Wrong token type");
+      const [membership] = await app.authDb.select({ role: propertyMemberships.role })
+        .from(propertyMemberships)
+        .innerJoin(users, eq(users.id, propertyMemberships.userId))
+        .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
+        .innerJoin(properties, eq(properties.id, propertyMemberships.propertyId))
+        .where(and(
+          eq(propertyMemberships.userId, payload.userId),
+          eq(propertyMemberships.tenantId, payload.tenantId),
+          eq(propertyMemberships.propertyId, payload.propertyId),
+          eq(propertyMemberships.isActive, true),
+          eq(users.isActive, true),
+          eq(tenants.isActive, true),
+          eq(properties.isActive, true),
+        ))
+        .limit(1);
+      if (!membership) throw new Error("Inactive membership");
       request.auth = {
         userId: payload.userId,
         tenantId: payload.tenantId,
         propertyId: payload.propertyId,
-        role: payload.role,
+        role: membership.role,
       };
     } catch {
       throw new AppError(401, "AUTHENTICATION_REQUIRED", "Oturumunuz geçersiz veya süresi dolmuş.");

@@ -1,9 +1,9 @@
 import { hash } from "@node-rs/argon2";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, tenantMemberships, users, withTenant } from "@otelpanel/db";
+import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
@@ -20,7 +20,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       name: users.name,
       email: users.email,
       role: propertyMemberships.role,
-      isActive: users.isActive,
+      isActive: sql<boolean>`${users.isActive} and ${propertyMemberships.isActive}`,
     }).from(propertyMemberships)
       .innerJoin(users, eq(users.id, propertyMemberships.userId))
       .where(and(
@@ -74,6 +74,77 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       return propertyMemberSchema.parse({ ...createdUser, userId: createdUser.id, role: input.role });
     });
     return reply.status(201).send(sendData(request, member));
+  });
+
+  app.patch("/properties/:propertyId/members/:userId", async (request) => {
+    requireRoles(request, ["owner"]);
+    const params = request.params as { propertyId: string; userId: string };
+    const propertyId = uuidSchema.parse(params.propertyId);
+    const userId = uuidSchema.parse(params.userId);
+    requireProperty(request, propertyId);
+    const input = updatePropertyMemberSchema.parse(request.body);
+    const member = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select({
+        userId: users.id,
+        name: users.name,
+        email: users.email,
+        userIsActive: users.isActive,
+        role: propertyMemberships.role,
+        membershipIsActive: propertyMemberships.isActive,
+      }).from(propertyMemberships)
+        .innerJoin(users, eq(users.id, propertyMemberships.userId))
+        .where(and(
+          eq(propertyMemberships.tenantId, request.auth.tenantId),
+          eq(propertyMemberships.propertyId, propertyId),
+          eq(propertyMemberships.userId, userId),
+        ))
+        .limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Tesis kullanıcısı bulunamadı.");
+      if (current.role === "owner") throw new AppError(409, "CONFLICT", "İşletme sahibinin rolü veya tesis erişimi bu ekrandan değiştirilemez.");
+
+      const changedAt = new Date();
+      const [updated] = await tx.update(propertyMemberships).set({
+        ...(input.role ? { role: input.role } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        updatedAt: changedAt,
+      }).where(and(
+        eq(propertyMemberships.tenantId, request.auth.tenantId),
+        eq(propertyMemberships.propertyId, propertyId),
+        eq(propertyMemberships.userId, userId),
+      )).returning({ role: propertyMemberships.role, isActive: propertyMemberships.isActive });
+      if (!updated) throw new AppError(404, "NOT_FOUND", "Tesis kullanıcısı bulunamadı.");
+
+      if (input.isActive === false) {
+        await tx.update(refreshSessions).set({ revokedAt: changedAt }).where(and(
+          eq(refreshSessions.tenantId, request.auth.tenantId),
+          eq(refreshSessions.propertyId, propertyId),
+          eq(refreshSessions.userId, userId),
+          isNull(refreshSessions.revokedAt),
+        ));
+      }
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId,
+        actorUserId: request.auth.userId,
+        action: input.role ? "property_member.role_updated" : input.isActive ? "property_member.activated" : "property_member.deactivated",
+        entityType: "user",
+        entityId: userId,
+        metadata: {
+          previousRole: current.role,
+          role: updated.role,
+          previousIsActive: current.membershipIsActive,
+          isActive: updated.isActive,
+        },
+      });
+      return propertyMemberSchema.parse({
+        userId: current.userId,
+        name: current.name,
+        email: current.email,
+        role: updated.role,
+        isActive: current.userIsActive && updated.isActive,
+      });
+    });
+    return sendData(request, member);
   });
 
   app.patch("/properties/:propertyId/operations", async (request) => {

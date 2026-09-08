@@ -38,7 +38,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       .innerJoin(propertyMemberships, eq(propertyMemberships.userId, users.id))
       .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
       .innerJoin(properties, eq(properties.id, propertyMemberships.propertyId))
-      .where(and(eq(users.email, input.email), eq(users.isActive, true), eq(tenants.isActive, true), eq(properties.isActive, true)))
+      .where(and(eq(users.email, input.email), eq(users.isActive, true), eq(tenants.isActive, true), eq(properties.isActive, true), eq(propertyMemberships.isActive, true)))
       .limit(1);
 
     if (!account || !(await verify(account.passwordHash, input.password))) {

@@ -636,7 +636,7 @@ Mevcut davranış:
 - Liste yalnızca oturumda seçili tesise üyeliği bulunan kullanıcıları gösterir; başka tesise ait üyelikler listeye dahil edilmez.
 - Her kullanıcı için ad, e-posta, tesisteki rol ve hesap durumu gösterilir. Oturumdaki kullanıcı `Siz` etiketiyle ayırt edilir.
 - Roller `İşletme sahibi`, `Yönetici`, `Resepsiyon` ve `Kat hizmetleri` adlarıyla gösterilir.
-- Liste satırları salt okunurdur; rol değiştirme veya erişimi kaldırma işlemi içermez.
+- İşletme sahibi dışındaki kullanıcıların rolü ve tesis erişim durumu liste üzerinden yönetilebilir.
 
 Manuel test:
 
@@ -668,6 +668,29 @@ Manuel test:
 6. Oturumu kapatıp yeni kullanıcının e-posta ve parolasıyla giriş yapın; yalnız rolüne izin verilen ekranlara erişebildiğini kontrol edin.
 
 Beklenen sonuç: Yalnız işletme sahibi geçerli ve benzersiz bilgilerle seçili tesise kullanıcı oluşturabilir; geçersiz veya tekrarlanan kayıt hiçbir kısmi üyelik bırakmadan reddedilir.
+
+### CS-YET-003 — Kullanıcı rolü ve tesis erişimi
+
+Mevcut davranış:
+
+- Yalnızca işletme sahibi, seçili tesisteki kullanıcıların rolünü ve erişim durumunu değiştirebilir.
+- İşletme sahibinin kendi rolü veya tesis erişimi bu ekrandan değiştirilemez; böylece tesis yönetici erişimi yanlışlıkla kapatılamaz.
+- Kullanıcı rolü `Yönetici`, `Resepsiyon` veya `Kat hizmetleri` arasında değiştirilebilir. Yetki denetimi sunucuda hemen yeni role göre yapılır; hedef kullanıcının menüleri sayfa yenilendiğinde veya yeniden girişte güncellenir.
+- Tesis erişimi pasife alınan kullanıcı o tesise yeniden giriş yapamaz; açık refresh oturumları iptal edilir ve mevcut erişim belirteciyle yapılan sonraki API isteği reddedilir.
+- Pasife alma yalnız seçili tesis üyeliğini etkiler. Kullanıcı hesabı ve geçmiş işlem kayıtları silinmez.
+- Pasif üyelik yeniden aktifleştirildiğinde kullanıcı mevcut e-posta ve parolasıyla tesise tekrar giriş yapabilir.
+
+Manuel test:
+
+1. İşletme sahibi olarak bir resepsiyon kullanıcısının rolünü `Kat hizmetleri` olarak değiştirin.
+2. Hedef kullanıcının açık oturumunda yetkisiz bir API işlemi deneyin; işlemin yeni role göre reddedildiğini kontrol edin.
+3. Hedef kullanıcının sayfasını yenileyip menülerin `Kat hizmetleri` rolüne göre güncellendiğini doğrulayın.
+4. Aynı kullanıcının tesis erişimini pasife alın ve açık oturumunda yeni bir işlem yapmayı deneyin.
+5. Pasif kullanıcının yeniden giriş yapamadığını ve geçmiş işlemlerindeki kullanıcı adının korunmaya devam ettiğini kontrol edin.
+6. Kullanıcıyı yeniden aktifleştirip mevcut e-posta ve parolasıyla giriş yapın.
+7. İşletme sahibi satırında rol veya erişim değiştirme kontrolü bulunmadığını ve API üzerinden yapılacak denemenin reddedildiğini doğrulayın.
+
+Beklenen sonuç: Rol ve tesis erişimi yalnız işletme sahibi tarafından güvenli biçimde değiştirilir; pasif erişim oturumu etkisizleştirir ancak kullanıcı ve geçmiş kayıtlarını silmez.
 
 ## Kasa ve günlük tahsilat
 

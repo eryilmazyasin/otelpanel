@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPropertyMemberSchema, propertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
+import { createPropertyMemberSchema, propertyMemberSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
 
 describe("updatePropertyOperationsSchema", () => {
   it("accepts a valid hour and minute", () => {
@@ -48,5 +48,17 @@ describe("createPropertyMemberSchema", () => {
   it("rejects owner assignment and short passwords", () => {
     expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "owner", password: "Guvenli123" }).success).toBe(false);
     expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "reception", password: "kisa" }).success).toBe(false);
+  });
+});
+
+describe("updatePropertyMemberSchema", () => {
+  it("accepts a supported role or access status", () => {
+    expect(updatePropertyMemberSchema.safeParse({ role: "manager" }).success).toBe(true);
+    expect(updatePropertyMemberSchema.safeParse({ isActive: false }).success).toBe(true);
+  });
+
+  it("rejects empty updates and owner assignment", () => {
+    expect(updatePropertyMemberSchema.safeParse({}).success).toBe(false);
+    expect(updatePropertyMemberSchema.safeParse({ role: "owner" }).success).toBe(false);
   });
 });
