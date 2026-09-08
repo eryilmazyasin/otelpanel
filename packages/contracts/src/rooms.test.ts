@@ -19,9 +19,9 @@ describe("createRoomOutOfServiceSchema", () => {
 
 describe("updateHousekeepingSchema", () => {
   it("accepts cleaning workflow statuses", () => {
-    expect(updateHousekeepingSchema.safeParse({ status: "dirty" }).success).toBe(true);
+    expect(updateHousekeepingSchema.safeParse({ status: "dirty", note: "  Havlu eksik  " }).data).toEqual({ status: "dirty", note: "Havlu eksik" });
     expect(updateHousekeepingSchema.safeParse({ status: "in_progress" }).success).toBe(true);
-    expect(updateHousekeepingSchema.safeParse({ status: "clean" }).success).toBe(true);
+    expect(updateHousekeepingSchema.safeParse({ status: "clean", note: null }).success).toBe(true);
     expect(updateHousekeepingSchema.safeParse({ status: "inspected" }).success).toBe(true);
   });
 

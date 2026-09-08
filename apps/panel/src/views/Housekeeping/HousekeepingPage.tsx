@@ -25,12 +25,21 @@ const statusInfo: Record<HousekeepingStatus, { label: string; className: string 
 };
 const cleaningStatuses: HousekeepingCleaningStatus[] = ["dirty", "in_progress", "clean", "inspected"];
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
+const formatUpdateTime = (date: string, timeZone: string) => new Intl.DateTimeFormat("tr-TR", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone,
+}).format(new Date(date));
 
 export function HousekeepingPage() {
-  const property = useAuthStore((state) => state.session?.property);
+  const session = useAuthStore((state) => state.session);
+  const property = session?.property;
   const propertyId = property?.id;
   const [filter, setFilter] = useState<HousekeepingFilter>("all");
   const [search, setSearch] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const queryClient = useQueryClient();
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId],
@@ -45,15 +54,21 @@ export function HousekeepingPage() {
     refetchInterval: 30_000,
   });
   const mutation = useMutation({
-    mutationFn: ({ roomId, status }: { roomId: string; status: HousekeepingCleaningStatus }) => apiRequest(`/rooms/${roomId}/housekeeping-status`, {
+    mutationFn: ({ roomId, status, note }: { roomId: string; status: HousekeepingCleaningStatus; note: string | null }) => apiRequest(`/rooms/${roomId}/housekeeping-status`, {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, note }),
     }),
-    onMutate: async ({ roomId, status }) => {
+    onMutate: async ({ roomId, status, note }) => {
       await queryClient.cancelQueries({ queryKey: ["rooms", propertyId] });
       const previousRooms = queryClient.getQueryData<Room[]>(["rooms", propertyId]);
       queryClient.setQueryData<Room[]>(["rooms", propertyId], (current = []) => current.map((room) => (
-        room.id === roomId ? { ...room, housekeepingStatus: status } : room
+        room.id === roomId ? {
+          ...room,
+          housekeepingStatus: status,
+          housekeepingNote: note,
+          housekeepingUpdatedAt: new Date().toISOString(),
+          housekeepingChangedByName: session?.user.name ?? null,
+        } : room
       )));
       return { previousRooms };
     },
@@ -108,10 +123,19 @@ export function HousekeepingPage() {
         {visibleRooms.map((room) => {
           const status = room.housekeepingStatus ?? "clean";
           const outOfServiceEntry = activeOutOfServiceByRoomId.get(room.id);
+          const noteDraft = Object.hasOwn(noteDrafts, room.id) ? noteDrafts[room.id] ?? "" : room.housekeepingNote ?? "";
           const isUpdating = mutation.isPending && mutation.variables?.roomId === room.id;
           const hasError = mutation.isError && mutation.variables?.roomId === room.id;
           const updateStatus = (nextStatus: HousekeepingCleaningStatus) => {
-            if (nextStatus !== status && !isUpdating) mutation.mutate({ roomId: room.id, status: nextStatus });
+            if (nextStatus !== status && !isUpdating) {
+              mutation.mutate({ roomId: room.id, status: nextStatus, note: noteDraft.trim() || null }, {
+                onSuccess: () => setNoteDrafts((current) => {
+                  const next = { ...current };
+                  delete next[room.id];
+                  return next;
+                }),
+              });
+            }
           };
           return (
             <article key={room.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
@@ -123,6 +147,8 @@ export function HousekeepingPage() {
                 </div>
               </div>
               {outOfServiceEntry && <p className="mb-0 mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] leading-4 text-slate-600"><span className="font-medium text-slate-700">{outOfServiceEntry.reason}</span> · {formatDate(outOfServiceEntry.endsOn)} tarihinde satışa açılır</p>}
+              <label className="mt-3 block text-[11px] font-medium text-slate-500">Operasyon notu <span className="font-normal text-slate-400">(isteğe bağlı)</span><input value={noteDraft} onChange={(event) => setNoteDrafts((current) => ({ ...current, [room.id]: event.target.value }))} maxLength={500} disabled={isUpdating} placeholder="Kısa bir not ekleyin" className="focus-ring mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50" /></label>
+              {room.housekeepingUpdatedAt && <p className="mb-0 mt-1.5 text-[10px] text-slate-400">Son güncelleme: {formatUpdateTime(room.housekeepingUpdatedAt, property?.timezone ?? "Europe/Istanbul")} · {room.housekeepingChangedByName ?? "Sistem"}</p>}
               <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                 <div className="min-w-0 flex-1">
                   <Select value={status} disabled={isUpdating} onValueChange={(value) => updateStatus(value as HousekeepingCleaningStatus)} options={[...(status === "out_of_service" ? [{ value: status, label: statusInfo[status].label, disabled: true }] : []), ...cleaningStatuses.map((item) => ({ value: item, label: statusInfo[item].label }))]} ariaLabel={`${room.name} temizlik durumunu değiştir`} size="sm" className="rounded-full border-slate-200 bg-slate-50/50 hover:border-slate-300" />

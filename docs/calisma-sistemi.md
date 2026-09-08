@@ -311,6 +311,9 @@ Mevcut davranış:
 - Bugün satış dışı olan oda, kat hizmetleri kartında temizlik durumundan ayrı bir `Satış dışı` rozetiyle gösterilir. Satış dışı bırakma nedeni ve odanın yeniden satışa açılacağı tarih kart üzerinde bulunur.
 - Satış durumu ile temizlik durumu bağımsızdır; satış dışı odanın temizliği güncellenebilir ve bu işlem satış dışı dönemini kaldırmaz.
 - Önceki sistemden kalan `Kullanım dışı` temizlik durumları `Eski kullanım dışı` olarak görünür ve yeni bir temizlik durumu seçildiğinde normal akışa döner. Yeni `Kullanım dışı` temizlik durumu oluşturulamaz.
+- Temizlik durumu değiştirilirken isteğe bağlı kısa bir operasyon notu kaydedilebilir; boş gönderilen not mevcut notu temizler.
+- Oda kartında son temizlik güncellemesinin tesis saat dilimindeki zamanı ve işlemi yapan kullanıcı gösterilir.
+- Check-out veya konaklama sırasında oda değişikliği sonucunda otomatik olarak kirli durumuna geçen odanın sistem tarafından oluşturulan operasyon notu kartta görünür.
 
 Manuel test:
 
@@ -320,6 +323,9 @@ Manuel test:
 4. Satış dışı odanın temizlik durumunu değiştirin ve satış dışı bilgisinin korunmaya devam ettiğini kontrol edin.
 5. `Satış dışı` filtresinin yalnızca bugün satış dışı olan odaları getirdiğini kontrol edin.
 6. Varsa `Eski kullanım dışı` durumundaki odayı filtreleyin ve `Kirli`, `Temizleniyor`, `Temiz` veya `Kontrol edildi` durumlarından birine geçirin.
+7. Bir odaya kısa not yazarak temizlik durumunu değiştirin; notu, son güncelleme zamanını ve kullanıcı adını kartta kontrol edin.
+8. Not alanını temizleyip durumu yeniden değiştirin ve önceki notun kaldırıldığını doğrulayın.
+9. Bir rezervasyona check-out uygulayın ve odanın `Kirli` durumuyla birlikte `Check-out sonrası` notunu gösterdiğini kontrol edin.
 
 Beklenen sonuç: Temizlik operasyonu ile satış envanteri birbirine karışmaz; satış dışı bilgisi kat hizmetlerinde görünür ancak yalnız oda ve envanter akışından yönetilir.
 

@@ -14,6 +14,8 @@ export type Room = {
   isActive: boolean;
   housekeepingStatus: HousekeepingStatus | null;
   housekeepingNote: string | null;
+  housekeepingUpdatedAt: string | null;
+  housekeepingChangedByName: string | null;
 };
 
 export type BookingRoom = {

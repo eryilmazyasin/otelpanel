@@ -64,7 +64,7 @@ export const roomOutOfServiceSchema = z.object({
 
 export const updateHousekeepingSchema = z.object({
   status: housekeepingCleaningStatusSchema,
-  note: z.string().trim().max(500).optional(),
+  note: z.string().trim().max(500).nullable().optional(),
 });
 
 export type HousekeepingStatus = z.infer<typeof housekeepingStatusSchema>;

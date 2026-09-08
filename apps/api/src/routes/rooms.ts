@@ -24,6 +24,7 @@ import {
   roomOutOfService,
   rooms,
   roomTypes,
+  users,
   withTenant,
 } from "@otelpanel/db";
 
@@ -120,13 +121,20 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         isActive: rooms.isActive,
         housekeepingStatus: roomHousekeeping.status,
         housekeepingNote: roomHousekeeping.note,
+        housekeepingUpdatedAt: roomHousekeeping.updatedAt,
+        housekeepingChangedByName: users.name,
       })
       .from(rooms)
       .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
       .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
+      .leftJoin(users, eq(users.id, roomHousekeeping.changedBy))
       .where(and(eq(rooms.propertyId, query.propertyId), query.includeInactive ? undefined : eq(rooms.isActive, true)))
       .orderBy(rooms.name)
-      .then((rows) => rows.map((room) => ({ ...room, defaultNightlyRateMinor: room.defaultNightlyRateMinor.toString() }))));
+      .then((rows) => rows.map((room) => ({
+        ...room,
+        defaultNightlyRateMinor: room.defaultNightlyRateMinor.toString(),
+        housekeepingUpdatedAt: room.housekeepingUpdatedAt?.toISOString() ?? null,
+      }))));
     return sendData(request, data);
   });
 
