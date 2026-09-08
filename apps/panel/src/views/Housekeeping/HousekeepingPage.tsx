@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { tr } from "date-fns/locale";
 import { BedDouble, Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
-import type { HousekeepingStatus } from "@otelpanel/contracts";
+import { getBusinessDate, type HousekeepingCleaningStatus, type HousekeepingStatus, type RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -19,11 +21,14 @@ const statusInfo: Record<HousekeepingStatus, { label: string; className: string 
   dirty: { label: "Kirli", className: "bg-amber-50 text-amber-800 border-amber-200" },
   in_progress: { label: "Temizleniyor", className: "bg-blue-50 text-blue-700 border-blue-200" },
   inspected: { label: "Kontrol edildi", className: "bg-teal-50 text-teal-700 border-teal-200" },
-  out_of_service: { label: "Kullanım dışı", className: "bg-slate-100 text-slate-600 border-slate-200" },
+  out_of_service: { label: "Eski kullanım dışı", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
+const cleaningStatuses: HousekeepingCleaningStatus[] = ["dirty", "in_progress", "clean", "inspected"];
+const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
 export function HousekeepingPage() {
-  const propertyId = useAuthStore((state) => state.session?.property.id);
+  const property = useAuthStore((state) => state.session?.property);
+  const propertyId = property?.id;
   const [filter, setFilter] = useState<HousekeepingFilter>("all");
   const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
@@ -33,8 +38,14 @@ export function HousekeepingPage() {
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
+  const outOfServiceQuery = useQuery({
+    queryKey: ["room-out-of-service", propertyId],
+    queryFn: () => apiRequest<RoomOutOfService[]>(`/rooms/out-of-service?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
+  });
   const mutation = useMutation({
-    mutationFn: ({ roomId, status }: { roomId: string; status: HousekeepingStatus }) => apiRequest(`/rooms/${roomId}/housekeeping-status`, {
+    mutationFn: ({ roomId, status }: { roomId: string; status: HousekeepingCleaningStatus }) => apiRequest(`/rooms/${roomId}/housekeeping-status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
@@ -52,17 +63,23 @@ export function HousekeepingPage() {
     onSettled: async () => queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
   });
   const rooms = roomsQuery.data ?? [];
+  const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
+  const activeOutOfServiceByRoomId = new Map((outOfServiceQuery.data ?? [])
+    .filter((entry) => !entry.cancelledAt && entry.startsOn <= businessDate && entry.endsOn > businessDate)
+    .map((entry) => [entry.roomId, entry]));
   const counts = rooms.reduce<Record<HousekeepingFilter, number>>((result, room) => {
     const status = room.housekeepingStatus ?? "clean";
     result.all += 1;
     result[status] += 1;
+    if (activeOutOfServiceByRoomId.has(room.id)) result.sales_out += 1;
     return result;
-  }, { all: 0, clean: 0, dirty: 0, in_progress: 0, inspected: 0, out_of_service: 0 });
-  const filterItems: HousekeepingFilter[] = ["all", "dirty", "in_progress", "clean", "inspected", "out_of_service"];
+  }, { all: 0, clean: 0, dirty: 0, in_progress: 0, inspected: 0, out_of_service: 0, sales_out: 0 });
+  const filterItems: HousekeepingFilter[] = ["all", "dirty", "in_progress", "clean", "inspected", "sales_out", "out_of_service"];
   const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
   const visibleRooms = rooms.filter((room) => {
     const status = room.housekeepingStatus ?? "clean";
-    if (filter !== "all" && status !== filter) return false;
+    if (filter === "sales_out" && !activeOutOfServiceByRoomId.has(room.id)) return false;
+    if (filter !== "all" && filter !== "sales_out" && status !== filter) return false;
     if (!normalizedSearch) return true;
     return [room.name, room.roomTypeName, room.floor ?? ""]
       .some((value) => value.toLocaleLowerCase("tr-TR").includes(normalizedSearch));
@@ -77,7 +94,7 @@ export function HousekeepingPage() {
       </div>
       <div className="mb-4">
         <FilterToolbar
-          options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : statusInfo[item].label, count: counts[item] }))}
+          options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}
           value={filter}
           onValueChange={setFilter}
           searchValue={search}
@@ -90,20 +107,25 @@ export function HousekeepingPage() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
         {visibleRooms.map((room) => {
           const status = room.housekeepingStatus ?? "clean";
+          const outOfServiceEntry = activeOutOfServiceByRoomId.get(room.id);
           const isUpdating = mutation.isPending && mutation.variables?.roomId === room.id;
           const hasError = mutation.isError && mutation.variables?.roomId === room.id;
-          const updateStatus = (nextStatus: HousekeepingStatus) => {
+          const updateStatus = (nextStatus: HousekeepingCleaningStatus) => {
             if (nextStatus !== status && !isUpdating) mutation.mutate({ roomId: room.id, status: nextStatus });
           };
           return (
             <article key={room.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div><p className="m-0 flex items-center gap-1.5 text-base font-semibold text-slate-900"><BedDouble size={15} className="text-teal-700" /> {room.name}</p><p className="mb-0 mt-0.5 text-[11px] text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
-                <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
+                  {outOfServiceEntry && <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">Satış dışı</span>}
+                </div>
               </div>
+              {outOfServiceEntry && <p className="mb-0 mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] leading-4 text-slate-600"><span className="font-medium text-slate-700">{outOfServiceEntry.reason}</span> · {formatDate(outOfServiceEntry.endsOn)} tarihinde satışa açılır</p>}
               <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                 <div className="min-w-0 flex-1">
-                  <Select value={status} disabled={isUpdating} onValueChange={(value) => updateStatus(value as HousekeepingStatus)} options={(Object.keys(statusInfo) as HousekeepingStatus[]).map((item) => ({ value: item, label: statusInfo[item].label }))} ariaLabel={`${room.name} oda durumunu değiştir`} size="sm" className="rounded-full border-slate-200 bg-slate-50/50 hover:border-slate-300" />
+                  <Select value={status} disabled={isUpdating} onValueChange={(value) => updateStatus(value as HousekeepingCleaningStatus)} options={[...(status === "out_of_service" ? [{ value: status, label: statusInfo[status].label, disabled: true }] : []), ...cleaningStatuses.map((item) => ({ value: item, label: statusInfo[item].label }))]} ariaLabel={`${room.name} temizlik durumunu değiştir`} size="sm" className="rounded-full border-slate-200 bg-slate-50/50 hover:border-slate-300" />
                 </div>
                 <Button size="sm" variant={status === "clean" ? "secondary" : "primary"} className={cn("rounded-full", status === "clean" && "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-100/70")} disabled={isUpdating} onClick={() => updateStatus(status === "clean" ? "inspected" : "clean")}>
                   {isUpdating ? <LoaderCircle className="animate-spin" size={14} /> : <Check size={14} />}

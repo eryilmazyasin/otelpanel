@@ -3,6 +3,7 @@ import { z } from "zod";
 import { dateSchema, minorAmountSchema, uuidSchema } from "./common.js";
 
 export const housekeepingStatusSchema = z.enum(["clean", "dirty", "in_progress", "inspected", "out_of_service"]);
+export const housekeepingCleaningStatusSchema = z.enum(["clean", "dirty", "in_progress", "inspected"]);
 
 export const roomListQuerySchema = z.object({ propertyId: uuidSchema });
 export const inventoryRoomListQuerySchema = roomListQuerySchema.extend({
@@ -62,11 +63,12 @@ export const roomOutOfServiceSchema = z.object({
 });
 
 export const updateHousekeepingSchema = z.object({
-  status: housekeepingStatusSchema,
+  status: housekeepingCleaningStatusSchema,
   note: z.string().trim().max(500).optional(),
 });
 
 export type HousekeepingStatus = z.infer<typeof housekeepingStatusSchema>;
+export type HousekeepingCleaningStatus = z.infer<typeof housekeepingCleaningStatusSchema>;
 export type CreateRoomTypeInput = z.infer<typeof createRoomTypeSchema>;
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 export type UpdateRoomTypeInput = z.infer<typeof updateRoomTypeSchema>;

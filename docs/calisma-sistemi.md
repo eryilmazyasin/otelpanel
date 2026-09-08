@@ -300,6 +300,29 @@ Manuel test:
 
 Beklenen sonuç: Yalnızca yetkili ve çakışmasız kayıt oluşturulur; satış dışı oda kapsanan günlerde rezervasyona kapanır, bitiş gününde açılır ve kayıt iptal edilince geçmiş izi korunarak yeniden müsait olur.
 
+## Kat hizmetleri
+
+### CS-KAT-001 — Temizlik ve satış durumunun ayrılması
+
+Mevcut davranış:
+
+- Kat hizmetleri akışı yalnızca `Kirli`, `Temizleniyor`, `Temiz` ve `Kontrol edildi` temizlik durumlarını değiştirebilir.
+- Odanın rezervasyona kapatılması kat hizmetleri durumu üzerinden yapılamaz; tarih aralıklı `Satış dışı` işlemi oda ve envanter yönetiminden gerçekleştirilir.
+- Bugün satış dışı olan oda, kat hizmetleri kartında temizlik durumundan ayrı bir `Satış dışı` rozetiyle gösterilir. Satış dışı bırakma nedeni ve odanın yeniden satışa açılacağı tarih kart üzerinde bulunur.
+- Satış durumu ile temizlik durumu bağımsızdır; satış dışı odanın temizliği güncellenebilir ve bu işlem satış dışı dönemini kaldırmaz.
+- Önceki sistemden kalan `Kullanım dışı` temizlik durumları `Eski kullanım dışı` olarak görünür ve yeni bir temizlik durumu seçildiğinde normal akışa döner. Yeni `Kullanım dışı` temizlik durumu oluşturulamaz.
+
+Manuel test:
+
+1. Oda ve envanter ekranından bugünü kapsayan bir satış dışı dönemi oluşturun.
+2. Kat hizmetleri ekranında odanın temizlik rozetine ek olarak `Satış dışı` rozetini, nedeni ve yeniden satışa açılacağı tarihi kontrol edin.
+3. Temizlik durumu seçiminde `Kullanım dışı` seçeneğinin bulunmadığını doğrulayın.
+4. Satış dışı odanın temizlik durumunu değiştirin ve satış dışı bilgisinin korunmaya devam ettiğini kontrol edin.
+5. `Satış dışı` filtresinin yalnızca bugün satış dışı olan odaları getirdiğini kontrol edin.
+6. Varsa `Eski kullanım dışı` durumundaki odayı filtreleyin ve `Kirli`, `Temizleniyor`, `Temiz` veya `Kontrol edildi` durumlarından birine geçirin.
+
+Beklenen sonuç: Temizlik operasyonu ile satış envanteri birbirine karışmaz; satış dışı bilgisi kat hizmetlerinde görünür ancak yalnız oda ve envanter akışından yönetilir.
+
 ## Rezervasyon düzenleme
 
 ### CS-DUZ-001 — Düzenlenebilir rezervasyonlar

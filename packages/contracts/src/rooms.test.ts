@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createRoomOutOfServiceSchema } from "./rooms.js";
+import { createRoomOutOfServiceSchema, updateHousekeepingSchema } from "./rooms.js";
 
 describe("createRoomOutOfServiceSchema", () => {
   it("accepts a valid half-open date range and trims its reason", () => {
@@ -14,5 +14,18 @@ describe("createRoomOutOfServiceSchema", () => {
   it("rejects an empty reason and a non-positive date range", () => {
     expect(createRoomOutOfServiceSchema.safeParse({ startsOn: "2026-09-10", endsOn: "2026-09-10", reason: "Bakım" }).success).toBe(false);
     expect(createRoomOutOfServiceSchema.safeParse({ startsOn: "2026-09-10", endsOn: "2026-09-12", reason: " " }).success).toBe(false);
+  });
+});
+
+describe("updateHousekeepingSchema", () => {
+  it("accepts cleaning workflow statuses", () => {
+    expect(updateHousekeepingSchema.safeParse({ status: "dirty" }).success).toBe(true);
+    expect(updateHousekeepingSchema.safeParse({ status: "in_progress" }).success).toBe(true);
+    expect(updateHousekeepingSchema.safeParse({ status: "clean" }).success).toBe(true);
+    expect(updateHousekeepingSchema.safeParse({ status: "inspected" }).success).toBe(true);
+  });
+
+  it("rejects inventory status updates from the housekeeping workflow", () => {
+    expect(updateHousekeepingSchema.safeParse({ status: "out_of_service" }).success).toBe(false);
   });
 });
