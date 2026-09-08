@@ -626,6 +626,27 @@ Manuel test:
 
 Beklenen sonuç: Yalnızca işletme sahibi geçerli bir kapanış saatini onaylayarak değiştirebilir; yeni saat sonraki operasyonlara ve güncel Kasa görünümüne yansır, geçmiş para hareketlerinin işletme günü korunur ve yetkisiz roller ayarı değiştiremez.
 
+## Kullanıcı ve yetkiler
+
+### CS-YET-001 — Tesis kullanıcılarını görüntüleme
+
+Mevcut davranış:
+
+- `Ekip ve yetkiler` ekranı yalnızca işletme sahibine sunulur.
+- Liste yalnızca oturumda seçili tesise üyeliği bulunan kullanıcıları gösterir; başka tesise ait üyelikler listeye dahil edilmez.
+- Her kullanıcı için ad, e-posta, tesisteki rol ve hesap durumu gösterilir. Oturumdaki kullanıcı `Siz` etiketiyle ayırt edilir.
+- Roller `İşletme sahibi`, `Yönetici`, `Resepsiyon` ve `Kat hizmetleri` adlarıyla gösterilir.
+- Bu ilk aşama salt okunurdur; kullanıcı ekleme, rol değiştirme veya erişimi kaldırma işlemi içermez.
+
+Manuel test:
+
+1. İşletme sahibi hesabıyla `Ekip` ekranını açın.
+2. Listelenen kullanıcıların seçili tesise ait olduğunu; ad, e-posta, rol ve durum bilgilerinin doğru gösterildiğini kontrol edin.
+3. Oturumdaki hesabın `Siz` etiketi taşıdığını doğrulayın.
+4. Yönetici, resepsiyon veya kat hizmetleri rolüyle `/settings/team` adresini açmayı deneyin.
+
+Beklenen sonuç: İşletme sahibi seçili tesisin kullanıcılarını görüntüler; diğer roller ekrana ve ilgili API verisine erişemez.
+
 ## Kasa ve günlük tahsilat
 
 ### CS-KASA-001 — Günlük kasa özeti

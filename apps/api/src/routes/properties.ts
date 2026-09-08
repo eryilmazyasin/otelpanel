@@ -1,14 +1,34 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getCalendarDateInTimeZone, propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, properties, propertyBusinessDayCutoffHistory, withTenant } from "@otelpanel/db";
+import { getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
 const propertyRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
+
+  app.get("/properties/:propertyId/members", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const members = await withTenant(app.db, request.auth, (tx) => tx.select({
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      role: propertyMemberships.role,
+      isActive: users.isActive,
+    }).from(propertyMemberships)
+      .innerJoin(users, eq(users.id, propertyMemberships.userId))
+      .where(and(
+        eq(propertyMemberships.tenantId, request.auth.tenantId),
+        eq(propertyMemberships.propertyId, propertyId),
+      ))
+      .orderBy(users.name));
+    return sendData(request, propertyMemberSchema.array().parse(members));
+  });
 
   app.patch("/properties/:propertyId/operations", async (request) => {
     requireRoles(request, ["owner"]);
