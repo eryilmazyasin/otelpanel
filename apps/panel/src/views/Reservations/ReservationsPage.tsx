@@ -148,10 +148,10 @@ export function ReservationsPage() {
           searchPlaceholder="Misafir, oda veya rezervasyon kodu"
         />
       </div>
-      <div className="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-end">
-        <div className="w-full sm:w-56"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1.5" /></div>
-        <div className="w-full sm:w-56"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1.5" /></div>
-        <div className="w-full sm:w-80"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" className="mt-1.5 [&>span]:truncate" /></div>
+      <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="w-full sm:w-48"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1 h-8 rounded-md px-2.5 text-xs [&_svg]:size-3.5" /></div>
+        <div className="w-full sm:w-48"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1 h-8 rounded-md px-2.5 text-xs [&_svg]:size-3.5" /></div>
+        <div className="w-full sm:w-64"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" size="sm" className="mt-1 [&>span]:truncate" /></div>
       </div>
       {hasActiveFilters && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
