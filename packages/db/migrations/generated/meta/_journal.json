@@ -78,6 +78,13 @@
       "when": 1788857663772,
       "tag": "0010_yielding_madame_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1788886491526,
+      "tag": "0011_spicy_bloodscream",
+      "breakpoints": true
     }
   ]
 }

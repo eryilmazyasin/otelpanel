@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, asc, count, desc, eq, exists, gt, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -591,6 +591,9 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       if (new Set(ownedRooms.map((room) => room.id)).size !== new Set(requestedRoomIds).size) {
         throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
       }
+      for (const roomId of [...new Set(requestedRoomIds)].sort()) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${roomId}:inventory`}, 0))`);
+      }
 
       const requestedStayPredicates = input.rooms.map((room) => and(
         eq(bookingRooms.roomId, room.roomId),
@@ -607,7 +610,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         gt(roomOutOfService.endsOn, room.checkIn),
       ));
       const outOfServiceConflicts = await tx.selectDistinct({ roomId: roomOutOfService.roomId }).from(roomOutOfService).where(
-        or(...outOfServicePredicates),
+        and(isNull(roomOutOfService.cancelledAt), or(...outOfServicePredicates)),
       );
       const unavailableRoomIds = new Set([
         ...bookingConflicts.map((conflict) => conflict.roomId),
@@ -1198,6 +1201,9 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           addedChargeMinor: extensionNightlyRateMinor * BigInt(addedNightCount),
         };
       });
+      for (const roomId of [...new Set(extensions.map((room) => room.roomId))].sort()) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${roomId}:inventory`}, 0))`);
+      }
 
       const bookingConflicts = await tx.selectDistinct({ roomId: bookingRooms.roomId }).from(bookingRooms).where(and(
         inArray(bookingRooms.occupancyStatus, activeStatuses),
@@ -1208,11 +1214,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         ))),
       ));
       const outOfServiceConflicts = await tx.selectDistinct({ roomId: roomOutOfService.roomId }).from(roomOutOfService).where(
-        or(...extensions.map((room) => and(
-          eq(roomOutOfService.roomId, room.roomId),
-          lt(roomOutOfService.startsOn, room.checkOut),
-          gt(roomOutOfService.endsOn, room.previousCheckOut),
-        ))),
+        and(
+          isNull(roomOutOfService.cancelledAt),
+          or(...extensions.map((room) => and(
+            eq(roomOutOfService.roomId, room.roomId),
+            lt(roomOutOfService.startsOn, room.checkOut),
+            gt(roomOutOfService.endsOn, room.previousCheckOut),
+          ))),
+        ),
       );
       const unavailableRoomIds = new Set([
         ...bookingConflicts.map((conflict) => conflict.roomId),
@@ -1520,6 +1529,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       if (targetRoom.housekeepingStatus !== "clean" && targetRoom.housekeepingStatus !== "inspected") {
         throw new AppError(409, "CONFLICT", `Oda ${targetRoom.name} henüz konaklama için hazır değil.`);
       }
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${targetRoom.id}:inventory`}, 0))`);
 
       const assignedGuests = await tx.select({ occupancyType: bookingGuests.occupancyType }).from(bookingGuests).where(and(
         eq(bookingGuests.bookingId, bookingId),
@@ -1539,6 +1549,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       const [outOfServiceConflict] = await tx.select({ id: roomOutOfService.id }).from(roomOutOfService).where(and(
         eq(roomOutOfService.roomId, targetRoom.id),
+        isNull(roomOutOfService.cancelledAt),
         lt(roomOutOfService.startsOn, sourceRoom.checkOut),
         gt(roomOutOfService.endsOn, businessDate),
       )).limit(1);

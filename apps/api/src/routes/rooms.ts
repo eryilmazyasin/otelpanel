@@ -1,15 +1,18 @@
-import { and, eq, gt, inArray, isNull, lt, notExists } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, notExists, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
   availabilityQuerySchema,
+  createRoomOutOfServiceSchema,
   createRoomSchema,
   createRoomTypeSchema,
   inventoryRoomListQuerySchema,
+  roomOutOfServiceListQuerySchema,
   roomListQuerySchema,
   updateHousekeepingSchema,
   updateRoomSchema,
   updateRoomTypeSchema,
+  uuidSchema,
 } from "@otelpanel/contracts";
 import {
   auditLogs,
@@ -28,6 +31,17 @@ import { requireProperty, requireRoles } from "../lib/permissions.js";
 const serializeRoomType = (roomType: typeof roomTypes.$inferSelect) => ({
   ...roomType,
   defaultNightlyRateMinor: roomType.defaultNightlyRateMinor.toString(),
+});
+
+const serializeRoomOutOfService = (entry: Pick<typeof roomOutOfService.$inferSelect, "id" | "roomId" | "startsOn" | "endsOn" | "reason" | "cancelledAt" | "createdAt"> & { roomName: string }) => ({
+  id: entry.id,
+  roomId: entry.roomId,
+  roomName: entry.roomName,
+  startsOn: entry.startsOn,
+  endsOn: entry.endsOn,
+  reason: entry.reason,
+  cancelledAt: entry.cancelledAt?.toISOString() ?? null,
+  createdAt: entry.createdAt.toISOString(),
 });
 
 const roomRoutes: FastifyPluginAsync = async (app) => {
@@ -112,6 +126,121 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       .orderBy(rooms.name)
       .then((rows) => rows.map((room) => ({ ...room, defaultNightlyRateMinor: room.defaultNightlyRateMinor.toString() }))));
     return sendData(request, data);
+  });
+
+  app.get("/rooms/out-of-service", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = roomOutOfServiceListQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const rows = await tx.select({
+        id: roomOutOfService.id,
+        tenantId: roomOutOfService.tenantId,
+        propertyId: roomOutOfService.propertyId,
+        roomId: roomOutOfService.roomId,
+        roomName: rooms.name,
+        startsOn: roomOutOfService.startsOn,
+        endsOn: roomOutOfService.endsOn,
+        reason: roomOutOfService.reason,
+        cancelledAt: roomOutOfService.cancelledAt,
+        cancelledBy: roomOutOfService.cancelledBy,
+        createdAt: roomOutOfService.createdAt,
+        updatedAt: roomOutOfService.updatedAt,
+      }).from(roomOutOfService)
+        .innerJoin(rooms, eq(rooms.id, roomOutOfService.roomId))
+        .where(eq(roomOutOfService.propertyId, query.propertyId))
+        .orderBy(desc(roomOutOfService.createdAt));
+      return rows.map(serializeRoomOutOfService);
+    });
+    return sendData(request, data);
+  });
+
+  app.post("/rooms/:roomId/out-of-service", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const roomId = uuidSchema.parse((request.params as { roomId: string }).roomId);
+    const input = createRoomOutOfServiceSchema.parse(request.body);
+    const created = await withTenant(app.db, request.auth, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${roomId}:inventory`}, 0))`);
+      const [room] = await tx.select({ id: rooms.id, name: rooms.name, isActive: rooms.isActive }).from(rooms).where(and(
+        eq(rooms.id, roomId),
+        eq(rooms.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!room) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
+      if (!room.isActive) throw new AppError(409, "CONFLICT", "Pasif oda ayrıca satış dışı bırakılamaz.");
+
+      const [bookingConflict] = await tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+        eq(bookingRooms.roomId, roomId),
+        inArray(bookingRooms.occupancyStatus, ["confirmed", "checked_in"]),
+        lt(bookingRooms.checkIn, input.endsOn),
+        gt(bookingRooms.checkOut, input.startsOn),
+      )).limit(1);
+      if (bookingConflict) {
+        throw new AppError(409, "CONFLICT", `Oda ${room.name} seçilen tarih aralığında aktif bir rezervasyona sahip.`);
+      }
+
+      const [existingBlock] = await tx.select({ id: roomOutOfService.id }).from(roomOutOfService).where(and(
+        eq(roomOutOfService.roomId, roomId),
+        isNull(roomOutOfService.cancelledAt),
+        lt(roomOutOfService.startsOn, input.endsOn),
+        gt(roomOutOfService.endsOn, input.startsOn),
+      )).limit(1);
+      if (existingBlock) throw new AppError(409, "CONFLICT", `Oda ${room.name} bu tarih aralığında zaten satış dışı.`);
+
+      const [entry] = await tx.insert(roomOutOfService).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        roomId,
+        ...input,
+      }).returning();
+      if (!entry) throw new AppError(500, "INTERNAL_ERROR", "Satış dışı kaydı oluşturulamadı.");
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: "room.out_of_service.created",
+        entityType: "room",
+        entityId: roomId,
+        metadata: { entryId: entry.id, startsOn: entry.startsOn, endsOn: entry.endsOn, reason: entry.reason },
+      });
+      return serializeRoomOutOfService({ ...entry, roomName: room.name });
+    });
+    return reply.status(201).send(sendData(request, created));
+  });
+
+  app.delete("/rooms/out-of-service/:entryId", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const entryId = uuidSchema.parse((request.params as { entryId: string }).entryId);
+    const cancelled = await withTenant(app.db, request.auth, async (tx) => {
+      const [entry] = await tx.select({
+        id: roomOutOfService.id,
+        roomId: roomOutOfService.roomId,
+        roomName: rooms.name,
+        startsOn: roomOutOfService.startsOn,
+        endsOn: roomOutOfService.endsOn,
+        reason: roomOutOfService.reason,
+        cancelledAt: roomOutOfService.cancelledAt,
+        createdAt: roomOutOfService.createdAt,
+      }).from(roomOutOfService)
+        .innerJoin(rooms, eq(rooms.id, roomOutOfService.roomId))
+        .where(and(eq(roomOutOfService.id, entryId), eq(roomOutOfService.propertyId, request.auth.propertyId)))
+        .limit(1);
+      if (!entry) throw new AppError(404, "NOT_FOUND", "Satış dışı kaydı bulunamadı.");
+      if (entry.cancelledAt) return entry;
+
+      const cancelledAt = new Date();
+      await tx.update(roomOutOfService).set({ cancelledAt, cancelledBy: request.auth.userId, updatedAt: cancelledAt }).where(eq(roomOutOfService.id, entryId));
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: "room.out_of_service.cancelled",
+        entityType: "room",
+        entityId: entry.roomId,
+        metadata: { entryId, startsOn: entry.startsOn, endsOn: entry.endsOn, reason: entry.reason },
+      });
+      return { ...entry, cancelledAt };
+    });
+    return sendData(request, serializeRoomOutOfService(cancelled));
   });
 
   app.post("/rooms", async (request, reply) => {
@@ -201,6 +330,7 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         ))),
         notExists(tx.select({ id: roomOutOfService.id }).from(roomOutOfService).where(and(
           eq(roomOutOfService.roomId, rooms.id),
+          isNull(roomOutOfService.cancelledAt),
           lt(roomOutOfService.startsOn, query.to),
           gt(roomOutOfService.endsOn, query.from),
         ))),

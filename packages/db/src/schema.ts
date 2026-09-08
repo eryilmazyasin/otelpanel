@@ -130,6 +130,8 @@ export const roomOutOfService = pgTable("room_out_of_service", {
   startsOn: date("starts_on").notNull(),
   endsOn: date("ends_on").notNull(),
   reason: varchar("reason", { length: 250 }).notNull(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
   ...timestamps,
 }, (table) => [
   foreignKey({ columns: [table.tenantId, table.roomId], foreignColumns: [rooms.tenantId, rooms.id] }),

@@ -40,6 +40,27 @@ export const availabilityQuerySchema = z.object({
   to: dateSchema,
 }).refine((value) => value.to > value.from, { message: "to must be after from", path: ["to"] });
 
+export const roomOutOfServiceListQuerySchema = roomListQuerySchema;
+export const createRoomOutOfServiceSchema = z.object({
+  startsOn: dateSchema,
+  endsOn: dateSchema,
+  reason: z.string().trim().min(1, "Satış dışı bırakma nedeni zorunludur.").max(250, "Neden en fazla 250 karakter olabilir."),
+}).refine((value) => value.endsOn > value.startsOn, {
+  message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
+  path: ["endsOn"],
+});
+
+export const roomOutOfServiceSchema = z.object({
+  id: uuidSchema,
+  roomId: uuidSchema,
+  roomName: z.string(),
+  startsOn: dateSchema,
+  endsOn: dateSchema,
+  reason: z.string(),
+  cancelledAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+
 export const updateHousekeepingSchema = z.object({
   status: housekeepingStatusSchema,
   note: z.string().trim().max(500).optional(),
@@ -50,3 +71,5 @@ export type CreateRoomTypeInput = z.infer<typeof createRoomTypeSchema>;
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 export type UpdateRoomTypeInput = z.infer<typeof updateRoomTypeSchema>;
 export type UpdateRoomInput = z.infer<typeof updateRoomSchema>;
+export type CreateRoomOutOfServiceInput = z.infer<typeof createRoomOutOfServiceSchema>;
+export type RoomOutOfService = z.infer<typeof roomOutOfServiceSchema>;

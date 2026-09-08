@@ -271,6 +271,28 @@ Manuel test:
 
 Beklenen sonuç: İlk işlem engellenir; aktif rezervasyon kalmadığında oda pasife alınabilir.
 
+### CS-ODA-005 — Tarih aralığında satış dışı oda
+
+Mevcut davranış:
+
+- Tarih aralıklı satış dışı kaydı, kat hizmetlerindeki anlık `Kullanım dışı` durumundan ayrıdır ve seçilen oda envanterini rezervasyona kapatır.
+- Yalnızca işletme sahibi ve yönetici satış dışı kayıt oluşturabilir veya iptal edebilir; resepsiyon kayıtları görüntüleyebilir.
+- Başlangıç günü kapsama dahil, bitiş günü kapsam dışıdır. Oda bitiş gününde yeni rezervasyona açılır.
+- Pasif oda, aktif rezervasyonla çakışan tarih aralığı veya mevcut aktif satış dışı kayıtla çakışan tarih aralığı için yeni kayıt oluşturulamaz.
+- Satış dışı kayıt iptal edildiğinde geçmiş kaydı ve işlem izi korunur; iptal edilen kayıt oda müsaitliğini artık engellemez.
+- Aynı oda için eşzamanlı rezervasyon, uzatma, oda taşıma ve satış dışı bırakma işlemleri ortak envanter kilidiyle sıralanır.
+
+Manuel test:
+
+1. İşletme sahibi veya yönetici yetkisiyle aktif ve rezervasyonsuz bir oda için geçerli tarih aralığında satış dışı kayıt oluşturun.
+2. Aynı oda ve kesişen tarih aralığında ikinci satış dışı kayıt ile yeni rezervasyon oluşturmayı deneyin.
+3. Bitiş gününü yeni rezervasyonun giriş günü yaparak tekrar deneyin.
+4. Aktif rezervasyonla kesişen tarih aralığında satış dışı kayıt oluşturmayı deneyin.
+5. Satış dışı kaydı iptal edip aynı tarih aralığında rezervasyon oluşturun.
+6. Resepsiyon rolüyle kayıtları görüntüleyip oluşturma ve iptal işlemlerinin reddedildiğini kontrol edin.
+
+Beklenen sonuç: Yalnızca yetkili ve çakışmasız kayıt oluşturulur; satış dışı oda kapsanan günlerde rezervasyona kapanır, bitiş gününde açılır ve kayıt iptal edilince geçmiş izi korunarak yeniden müsait olur.
+
 ## Rezervasyon düzenleme
 
 ### CS-DUZ-001 — Düzenlenebilir rezervasyonlar
