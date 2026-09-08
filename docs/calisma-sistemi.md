@@ -157,6 +157,7 @@ Mevcut davranış:
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
 - Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
 - Arama, durum, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
+- Varsayılanlardan farklı arama, durum, tarih ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
 - Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, durum ve rezervasyon kodu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
@@ -185,6 +186,9 @@ Manuel test:
 18. Oluşturulma, giriş ve çıkış tarihi sıralamalarını iki yönde de seçip kayıtların doğru sıraya geldiğini kontrol edin.
 19. Farklı giriş veya çıkış tarihleri olan birden fazla odalı rezervasyonda sıralamanın en erken giriş ve en geç çıkış tarihine göre yapıldığını kontrol edin.
 20. Sıralamayı değiştirince listenin ilk sayfaya döndüğünü ve sayfa yenilendiğinde seçimin korunduğunu kontrol edin.
+21. Birden fazla arama, durum, tarih ve sıralama ölçütü seçip aktif filtre etiketlerinin doğru bilgileri gösterdiğini kontrol edin.
+22. Etiketleri ayrı ayrı kaldırın; yalnızca seçilen ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
+23. Birden fazla ölçüt etkinken `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve aktif filtre özetinin gizlendiğini kontrol edin.
 
 Beklenen sonuç: Yetkili kullanıcı tüm rezervasyonları yükü sınırlı bir listede arayıp durum ve konaklama tarihine göre filtreleyebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
 

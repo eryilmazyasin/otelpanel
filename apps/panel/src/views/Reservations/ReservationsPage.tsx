@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRound, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -86,6 +86,8 @@ export function ReservationsPage() {
   });
   const result = reservationsQuery.data;
   const items = result?.items ?? [];
+  const hasActiveFilters = Boolean(search || status !== "all" || sort !== "created_desc" || from || to);
+  const selectedSortLabel = sortOptions.find((option) => option.value === sort)?.label;
   useEffect(() => {
     if (canonicalSearch !== searchParams.toString()) setSearchParams(new URLSearchParams(canonicalSearch), { replace: true });
   }, [canonicalSearch, searchParams, setSearchParams]);
@@ -110,7 +112,7 @@ export function ReservationsPage() {
   const changeSearch = (value: string) => updateUrlState({ search: value, page: 1 }, true);
   const changeFrom = (value: string) => updateUrlState({ from: value, to: to && to < value ? value : to, page: 1 });
   const changeTo = (value: string) => updateUrlState({ to: value, from: from && from > value ? value : from, page: 1 });
-  const clearDates = () => updateUrlState({ from: "", to: "", page: 1 });
+  const clearFilters = () => updateUrlState({ search: "", status: "all", sort: "created_desc", from: "", to: "", page: 1 });
   const openBooking = (booking: ReservationListItem) => {
     setCreateOpen(false);
     setDetailOpenError(null);
@@ -146,12 +148,22 @@ export function ReservationsPage() {
           searchPlaceholder="Misafir, oda veya rezervasyon kodu"
         />
       </div>
-      <div className="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-end">
-        <div className="min-w-0 flex-1"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1.5" /></div>
-        <div className="min-w-0 flex-1"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1.5" /></div>
-        <div className="w-full sm:w-56"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" className="mt-1.5" /></div>
-        <Button type="button" size="sm" variant="ghost" disabled={!from && !to} onClick={clearDates}>Tarihleri temizle</Button>
+      <div className="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="w-full sm:w-56"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1.5" /></div>
+        <div className="w-full sm:w-56"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1.5" /></div>
+        <div className="w-full sm:w-80"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" className="mt-1.5 [&>span]:truncate" /></div>
       </div>
+      {hasActiveFilters && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-slate-500">Aktif filtreler</span>
+          {search && <button type="button" onClick={() => changeSearch("")} className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Arama filtresini kaldır"><span className="truncate">Arama: {search}</span><X size={12} className="shrink-0 text-slate-400" /></button>}
+          {status !== "all" && <button type="button" onClick={() => changeStatus("all")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Durum filtresini kaldır"><span>Durum: {filterLabels[status]}</span><X size={12} className="text-slate-400" /></button>}
+          {from && <button type="button" onClick={() => updateUrlState({ from: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Başlangıç tarihi filtresini kaldır"><span>Başlangıç: {formatDate(from)}</span><X size={12} className="text-slate-400" /></button>}
+          {to && <button type="button" onClick={() => updateUrlState({ to: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Bitiş tarihi filtresini kaldır"><span>Bitiş: {formatDate(to)}</span><X size={12} className="text-slate-400" /></button>}
+          {sort !== "created_desc" && <button type="button" onClick={() => changeSort("created_desc")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Sıralama seçimini sıfırla"><span>Sıralama: {selectedSortLabel}</span><X size={12} className="text-slate-400" /></button>}
+        </div>
+        <Button type="button" size="sm" variant="ghost" onClick={clearFilters}>Tümünü temizle</Button>
+      </div>}
 
       {reservationsQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Rezervasyonlar yükleniyor…</div>}
       {reservationsQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{reservationsQuery.error.message}</div>}
