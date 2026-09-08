@@ -108,6 +108,21 @@ export const extendBookingStaySchema = bookingActionSchema.extend({
   });
 });
 
+export const roomMoveReasonSchema = z.enum([
+  "guest_request",
+  "maintenance",
+  "room_issue",
+  "operational",
+  "other",
+]);
+
+export const moveBookingRoomSchema = bookingActionSchema.extend({
+  bookingRoomId: uuidSchema,
+  targetRoomId: uuidSchema,
+  reason: roomMoveReasonSchema,
+  note: z.string().trim().max(500, "Oda değişikliği açıklaması en fazla 500 karakter olabilir.").optional(),
+});
+
 export const cancelBookingActionSchema = bookingActionSchema.extend({
   cancellationReason: cancellationReasonSchema,
   cancellationNote: z.string().trim().max(500, "İptal açıklaması en fazla 500 karakter olabilir.").optional(),
@@ -143,4 +158,6 @@ export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
 export type ExtendBookingStayInput = z.infer<typeof extendBookingStaySchema>;
+export type RoomMoveReason = z.infer<typeof roomMoveReasonSchema>;
+export type MoveBookingRoomInput = z.infer<typeof moveBookingRoomSchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;

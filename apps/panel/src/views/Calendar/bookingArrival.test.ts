@@ -14,6 +14,7 @@ const booking = (status: BookingArrivalInput["status"], checkIn: string): Bookin
     nightlyRateMinor: "0",
     baseNightlyRateMinor: "0",
     rateSource: "legacy",
+    occupancyStatus: status,
   }],
 });
 

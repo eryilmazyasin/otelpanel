@@ -6,6 +6,7 @@ import { cn } from "../../lib/cn.js";
 import type { CalendarBoardProps } from "./Calendar.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { bookingStatusStyles } from "./bookingStatusStyles.js";
+import { getTapeChartLaneLayout } from "./tapeChartLayout.js";
 
 const dayWidth = 120;
 const labelWidth = 168;
@@ -40,8 +41,22 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
         </div>
         {rooms.map((room) => {
           const roomBookings = bookings.flatMap((booking) => booking.rooms.filter((item) => item.roomId === room.id).map((item) => ({ booking, room: item })));
+          const visibleRoomBookings = roomBookings.map(({ booking, room: bookingRoom }) => ({
+            booking,
+            bookingRoom,
+            starts: differenceInCalendarDays(new Date(`${bookingRoom.checkIn}T00:00:00`), firstDate),
+            ends: Math.min(dates.length, differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), firstDate)),
+          })).filter((item) => item.ends > 0 && item.starts < dates.length);
+          const laneLayout = getTapeChartLaneLayout(visibleRoomBookings.map(({ booking, bookingRoom, starts, ends }) => ({
+            id: bookingRoom.id,
+            starts: Math.max(0, starts),
+            ends,
+            isCancelled: booking.status === "cancelled",
+          })));
+          const laneByBookingRoomId = new Map(laneLayout.placements.map((item) => [item.id, item.lane]));
+          const rowHeight = 14 + Math.max(1, laneLayout.laneCount) * 58;
           return (
-            <div key={room.id} className="group/row relative flex h-[72px] border-b border-slate-100 last:border-0 hover:bg-slate-50/40">
+            <div key={room.id} style={{ height: rowHeight }} className="group/row relative flex border-b border-slate-100 last:border-0 hover:bg-slate-50/40">
               <div style={{ width: labelWidth }} className="sticky left-0 z-20 flex shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-4 shadow-[2px_0_0_0_rgb(226_232_240/0.7)] group-hover/row:bg-slate-50">
                 <span className="text-sm font-semibold text-slate-900">Oda {room.name}</span>
                 <span className="mt-0.5 truncate text-[11px] text-slate-400">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</span>
@@ -55,26 +70,24 @@ export function TapeChart({ dates, businessDate, rooms, bookings, onSelectBookin
                   aria-label={`${room.name}, ${format(date, "d MMMM", { locale: tr })}`}
                 ><Plus size={15} className="text-teal-600 opacity-0 transition group-hover/cell:opacity-60" /></button>
               ))}
-              {roomBookings.map(({ booking, room: bookingRoom }) => {
-                const starts = Math.max(0, differenceInCalendarDays(new Date(`${bookingRoom.checkIn}T00:00:00`), firstDate));
-                const ends = Math.min(dates.length, differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), firstDate));
+              {visibleRoomBookings.map(({ booking, bookingRoom, starts, ends }) => {
                 const nights = differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), new Date(`${bookingRoom.checkIn}T00:00:00`));
                 const nightlyRate = Number(bookingRoom.nightlyRateMinor);
                 const roomGuests = booking.guests.filter((guest) => guest.roomId === bookingRoom.roomId);
-                const leadRoomGuest = roomGuests.find((guest) => guest.isPrimary) ?? roomGuests[0];
+                const leadRoomGuest = roomGuests.find((guest) => guest.isPrimary) ?? roomGuests[0] ?? booking.primaryGuest;
                 const guestCount = roomGuests.length;
-                const arrivalAttention = getBookingArrivalAttention(booking, businessDate);
-                if (ends <= 0 || starts >= dates.length) return null;
+                const arrivalAttention = bookingRoom.occupancyStatus === "checked_in" ? getBookingArrivalAttention(booking, businessDate) : null;
                 const clippedStart = Math.max(0, starts);
+                const lane = laneByBookingRoomId.get(bookingRoom.id) ?? 0;
                 return (
                   <button
                     key={bookingRoom.id}
                     onClick={() => onSelectBooking(booking)}
-                    style={{ left: labelWidth + clippedStart * dayWidth + 5, width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
+                    style={{ left: labelWidth + clippedStart * dayWidth + 5, top: 10 + lane * 58, width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
                     aria-label={`${leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış"}, ${guestCount} misafir, ${nights} gece`}
                     className={cn(
-                      "focus-ring absolute top-2.5 z-10 h-[52px] overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
-                      bookingStatusStyles[booking.status].tape,
+                      "focus-ring absolute z-10 h-[52px] overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+                      bookingStatusStyles[bookingRoom.occupancyStatus].tape,
                       booking.status === "cancelled" && "opacity-60",
                     )}
                   >

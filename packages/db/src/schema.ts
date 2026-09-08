@@ -209,7 +209,6 @@ export const bookingRooms = pgTable("booking_rooms", {
   occupancyStatus: bookingStatusEnum("occupancy_status").notNull(),
   ...timestamps,
 }, (table) => [
-  unique("booking_rooms_assignment_unique").on(table.tenantId, table.propertyId, table.bookingId, table.roomId),
   check("booking_rooms_rate_source_check", sql`${table.rateSource} in ('room_type_default', 'manual_override', 'legacy')`),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "booking_rooms_booking_fk" }).onDelete("cascade"),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "booking_rooms_room_fk" }),
@@ -237,11 +236,6 @@ export const bookingGuests = pgTable("booking_guests", {
 }, (table) => [
   unique("booking_guests_pk").on(table.bookingId, table.customerId),
   uniqueIndex("booking_guests_primary_uidx").on(table.bookingId).where(sql`${table.isPrimary} = true`),
-  foreignKey({
-    columns: [table.tenantId, table.propertyId, table.bookingId, table.roomId],
-    foreignColumns: [bookingRooms.tenantId, bookingRooms.propertyId, bookingRooms.bookingId, bookingRooms.roomId],
-    name: "booking_guests_room_assignment_fk",
-  }),
   foreignKey({ columns: [table.tenantId, table.customerId], foreignColumns: [customers.tenantId, customers.id] }),
 ]);
 

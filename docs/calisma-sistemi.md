@@ -152,6 +152,7 @@ Mevcut davranış:
 
 - Yalnızca `confirmed` ve `checked_in` durumundaki oda tahsisleri müsaitliği bloke eder.
 - `cancelled`, `no_show` ve `checked_out` durumundaki kayıtlar geçmiş ve operasyon kaydı olarak saklanır, fakat odayı bloke etmez.
+- İptal edilmiş kayıtla aynı oda ve tarihte yeni aktif kayıt bulunabilir; çizelgede kartlar üst üste bindirilmeden ayrı görsel şeritlerde gösterilir ve aktif kayıt üst şeritte tutulur.
 - Satış dışı bırakılmış oda tarih aralıkları rezervasyon oluşturmayı engeller.
 - Tarih aralıkları check-out günü hariç `[check-in, check-out)` olarak değerlendirilir. Bir rezervasyonun check-out günü başka bir rezervasyonun check-in günü olabilir.
 
@@ -161,8 +162,9 @@ Manuel test:
 2. Aynı oda ve kesişen tarihler için ikinci rezervasyonu deneyin.
 3. İlk rezervasyonu iptal edip ikinci rezervasyonu tekrar deneyin.
 4. İlk rezervasyonun check-out gününü ikinci rezervasyonun check-in günü yaparak ardışık rezervasyon oluşturun.
+5. İptal edilen rezervasyonla aynı oda ve tarih aralığında yeni rezervasyon oluşturun veya aktif bir konaklamayı bu odaya taşıyın.
 
-Beklenen sonuç: İkinci adım engellenir; iptalden sonraki ve sınırları kesişmeyen ardışık rezervasyonlar başarılı olur.
+Beklenen sonuç: İkinci adım engellenir; iptalden sonraki ve sınırları kesişmeyen ardışık rezervasyonlar başarılı olur. Aynı tarihte tutulan iptal kaydı ile aktif kayıt çizelgede ayrı şeritlerde okunabilir kalır.
 
 ### CS-ODA-002 — Çok odalı rezervasyonda müsaitlik
 
@@ -264,6 +266,34 @@ Manuel test:
 8. Mevcut çıkış tarihini veya daha erken bir tarihi seçmenin engellendiğini kontrol edin.
 
 Beklenen sonuç: Yalnız check-in yapılmış rezervasyon uzatılabilir; müsait odaların çıkış tarihi ileri alınır ve ek gecelerin ücreti ayrı folyo hareketi olarak kaydedilir. Çakışmalı toplu işlem bütünüyle reddedilir ve mevcut ücret hareketleri korunur.
+
+### CS-DUZ-003 — Konaklama sırasında oda değişikliği
+
+Mevcut davranış:
+
+- Oda değişikliği yalnızca check-in yapılmış rezervasyonlarda yapılabilir.
+- Bir işlemde tek bir aktif oda, kalan konaklama süresi için başka bir odaya taşınır.
+- Kaynak odadaki tüm konaklayanlar birlikte yeni odaya atanır; tek bir konaklayanı ayırma bu akışın kapsamında değildir.
+- Hedef oda aynı tesiste, aktif, kalan konaklama tarihlerinde müsait ve hizmet dışı olmayan bir oda olmalıdır.
+- Hedef odanın yetişkin/çocuk kapasitesi taşınan konaklayanlara yetmeli ve kat hizmetleri durumu `Temiz` veya `Kontrol edildi` olmalıdır.
+- Oda değişikliği konaklama tarihlerini, kayıtlı gecelik fiyatı ve folyo hareketlerini değiştirmez.
+- Önceki işletme günlerinde kalınan oda segmentleri geçmişte görünmeye devam eder; yeni oda, değişiklik yapılan işletme gününden planlanan çıkış tarihine kadar aktif konaklama odası olur.
+- Önceki oda değişiklik tamamlandığında `Kirli` durumuna alınır ve kat hizmetleri geçmişine kaydedilir.
+- Oda değişikliği nedeni ve isteğe bağlı açıklama denetim geçmişine kaydedilir.
+- Planlanan çıkış tarihi geçmiş rezervasyonda önce konaklama uzatılmadan oda değiştirilemez.
+
+Manuel test:
+
+1. Onaylanmış veya çıkış yapmış rezervasyonda “Oda değiştir” işleminin sunulmadığını kontrol edin.
+2. Check-in yapılmış tek odalı rezervasyonda müsait ve temiz bir hedef oda seçerek değişikliği tamamlayın.
+3. Takvimde önceki oda segmentinin işletme gününde bittiğini, yeni oda segmentinin aynı gün başlayıp planlanan çıkışta bittiğini kontrol edin.
+4. Konaklayanların yeni odaya geçtiğini; gecelik fiyatın, çıkış tarihinin ve folyo bakiyesinin değişmediğini kontrol edin.
+5. Eski odanın kat hizmetlerinde `Kirli` durumuna geçtiğini kontrol edin.
+6. Dolu, hizmet dışı, hazır olmayan veya kapasitesi yetersiz bir hedef odaya taşımayı deneyin.
+7. Çok odalı rezervasyonda yalnız bir aktif odayı taşıyıp diğer odanın ve misafirlerinin değişmediğini kontrol edin.
+8. Aynı rezervasyonda art arda oda değişikliği yaparak önceki odaların tarihsel segment olarak korunduğunu kontrol edin.
+
+Beklenen sonuç: Uygun hedef odaya taşıma tek işlemde tamamlanır; oda ve konaklayan geçmişi korunur, folyo değişmez ve eski oda temizliğe gönderilir. Uygun olmayan hedef oda hiçbir veriyi değiştirmeden reddedilir.
 
 ## Misafir kayıtları
 

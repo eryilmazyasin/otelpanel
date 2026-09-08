@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { BedDouble, CircleAlert, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
@@ -16,16 +16,17 @@ const formatMoney = (amountMinor: bigint, currency: string) => new Intl.NumberFo
 
 export function StayExtensionDialog({ booking, open, isPending, errorMessage, onOpenChange, onConfirm }: StayExtensionDialogProps) {
   const [roomStates, setRoomStates] = useState<Record<string, StayExtensionRoomState>>({});
+  const activeRooms = useMemo(() => booking.rooms.filter((room) => room.occupancyStatus === "checked_in"), [booking.rooms]);
 
   useEffect(() => {
     if (!open) return;
-    setRoomStates(Object.fromEntries(booking.rooms.map((room) => [room.id, {
-      selected: booking.rooms.length === 1,
+    setRoomStates(Object.fromEntries(activeRooms.map((room) => [room.id, {
+      selected: activeRooms.length === 1,
       checkOut: addOneDay(room.checkOut),
     }])));
-  }, [booking.rooms, open]);
+  }, [activeRooms, open]);
 
-  const selectedRooms = booking.rooms.filter((room) => roomStates[room.id]?.selected);
+  const selectedRooms = activeRooms.filter((room) => roomStates[room.id]?.selected);
   const totalAddedCharge = selectedRooms.reduce((total, room) => {
     const nextCheckOut = roomStates[room.id]?.checkOut ?? room.checkOut;
     const addedNights = Math.max(0, differenceInCalendarDays(new Date(`${nextCheckOut}T12:00:00`), new Date(`${room.checkOut}T12:00:00`)));
@@ -53,7 +54,7 @@ export function StayExtensionDialog({ booking, open, isPending, errorMessage, on
           </div>
 
           <div className="mt-5 space-y-3">
-            {booking.rooms.map((room) => {
+            {activeRooms.map((room) => {
               const state = roomStates[room.id] ?? { selected: false, checkOut: addOneDay(room.checkOut) };
               const addedNights = Math.max(0, differenceInCalendarDays(new Date(`${state.checkOut}T12:00:00`), new Date(`${room.checkOut}T12:00:00`)));
               const addedCharge = BigInt(room.nightlyRateMinor) * BigInt(addedNights);

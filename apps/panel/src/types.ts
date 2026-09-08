@@ -25,6 +25,7 @@ export type BookingRoom = {
   nightlyRateMinor: string;
   baseNightlyRateMinor: string;
   rateSource: "room_type_default" | "manual_override" | "legacy";
+  occupancyStatus: BookingStatus;
 };
 
 export type BookingGuest = {
