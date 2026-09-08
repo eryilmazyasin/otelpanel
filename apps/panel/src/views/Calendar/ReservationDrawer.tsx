@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowRightLeft, CalendarPlus, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 
@@ -33,6 +34,8 @@ import { RoomMoveDialog } from "./RoomMoveDialog.js";
 import type { RoomMoveInput } from "./RoomMoveDialog.types.js";
 import { StayExtensionDialog } from "./StayExtensionDialog.js";
 import type { StayExtensionRoomInput } from "./StayExtensionDialog.types.js";
+import { StayShorteningDialog } from "./StayShorteningDialog.js";
+import type { StayShorteningInput } from "./StayShorteningDialog.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { getFolioBalanceSummary, hasNonZeroFolioBalance } from "./folioBalance.js";
@@ -59,6 +62,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
   const [stayExtensionDialogOpen, setStayExtensionDialogOpen] = useState(false);
   const [roomMoveDialogOpen, setRoomMoveDialogOpen] = useState(false);
+  const [stayShorteningDialogOpen, setStayShorteningDialogOpen] = useState(false);
+  const [stayActionsMenuOpen, setStayActionsMenuOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -251,6 +256,24 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     },
   });
 
+  const stayShorteningMutation = useMutation({
+    mutationFn: (input: StayShorteningInput) => apiRequest(`/bookings/${booking?.id}/shorten`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ version: booking?.version, ...input }),
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+        queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+        queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
+      ]);
+      setStayShorteningDialogOpen(false);
+      onOpenChange(false);
+    },
+  });
+
   const selectedRoomIds = form.watch("rooms").map((room) => room.roomId);
   const selectedRooms = rooms.filter((room) => selectedRoomIds.includes(room.id));
   const additionalGuests = form.watch("additionalGuests");
@@ -340,14 +363,22 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           {booking.cancellationNote && <p className="mb-0 mt-1 text-xs leading-5">Açıklama: {booking.cancellationNote}</p>}
           {booking.cancelledAt && <p className="mb-0 mt-1 text-xs leading-5">İptal zamanı: {format(new Date(booking.cancelledAt), "d MMM yyyy, HH:mm", { locale: tr })}</p>}
         </section>}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {(booking.status === "confirmed" || booking.status === "checked_in") && <Button variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={14} /> Rezervasyonu düzenle</Button>}
-          {booking.status === "checked_in" && <Button variant="secondary" onClick={() => { stayExtensionMutation.reset(); setStayExtensionDialogOpen(true); }}><CalendarPlus size={14} /> Konaklamayı uzat</Button>}
-          {booking.status === "checked_in" && <Button variant="secondary" onClick={() => { roomMoveMutation.reset(); setRoomMoveDialogOpen(true); }}><ArrowRightLeft size={14} /> Oda değiştir</Button>}
-          {booking.status === "confirmed" && <Button disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
-          {booking.status === "checked_in" && <Button disabled={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>{folioQuery.isFetching ? "Bakiye kontrol ediliyor…" : "Check-out yap"}</Button>}
-          {booking.status === "confirmed" && !hasFutureArrival && <Button variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
-          {booking.status === "confirmed" && <Button variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
+        <div className="mt-5 flex flex-wrap gap-1.5">
+          {(booking.status === "confirmed" || booking.status === "checked_in") && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={13} /> {booking.status === "checked_in" ? "Misafir ve notları düzenle" : "Rezervasyonu düzenle"}</Button>}
+          {booking.status === "checked_in" && <Popover.Root open={stayActionsMenuOpen} onOpenChange={setStayActionsMenuOpen}>
+            <Popover.Trigger asChild><Button size="sm" className="whitespace-nowrap" variant="secondary"><BedDouble size={13} /> Konaklama işlemleri <ChevronDown size={13} /></Button></Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content align="start" sideOffset={6} collisionPadding={8} className="z-[80] w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl focus:outline-none" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); stayExtensionMutation.reset(); setStayExtensionDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><CalendarPlus size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Konaklamayı uzat</strong><span className="mt-0.5 block text-xs text-slate-400">Çıkış tarihini ileri al</span></span></button>
+                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); stayShorteningMutation.reset(); setStayShorteningDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><CalendarMinus size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Konaklamayı kısalt</strong><span className="mt-0.5 block text-xs text-slate-400">Çıkış tarihini erkene al</span></span></button>
+                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); roomMoveMutation.reset(); setRoomMoveDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><ArrowRightLeft size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Oda değiştir</strong><span className="mt-0.5 block text-xs text-slate-400">Konaklayanları başka odaya taşı</span></span></button>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>}
+          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
+          {booking.status === "checked_in" && <Button size="sm" className="whitespace-nowrap" disabled={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>{folioQuery.isFetching ? "Bakiye kontrol ediliyor…" : "Check-out yap"}</Button>}
+          {booking.status === "confirmed" && !hasFutureArrival && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
+          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
         </div>
         {hasFutureArrival && booking.status === "confirmed" && <p className="mt-2 text-xs text-amber-700">Planlanan giriş tarihinden önce check-in yapılamaz.</p>}
         {booking.status === "confirmed" && guestsWithoutIdentity.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Check-in öncesinde kimlik bilgisi tamamlanmalı: {guestsWithoutIdentity.map((guest) => `${guest.firstName} ${guest.lastName}`).join(", ")}. “Rezervasyonu düzenle” ile bilgileri girebilirsiniz.</p>}
@@ -383,6 +414,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       />
       <StayExtensionDialog
         booking={booking}
+        rooms={rooms}
         open={stayExtensionDialogOpen}
         isPending={stayExtensionMutation.isPending}
         errorMessage={stayExtensionMutation.error?.message}
@@ -399,6 +431,15 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         errorMessage={roomMoveMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) roomMoveMutation.reset(); setRoomMoveDialogOpen(nextOpen); }}
         onConfirm={(input) => roomMoveMutation.mutate(input)}
+      />
+      <StayShorteningDialog
+        booking={booking}
+        businessDate={businessDate}
+        open={stayShorteningDialogOpen}
+        isPending={stayShorteningMutation.isPending}
+        errorMessage={stayShorteningMutation.error?.message}
+        onOpenChange={(nextOpen) => { if (!nextOpen) stayShorteningMutation.reset(); setStayShorteningDialogOpen(nextOpen); }}
+        onConfirm={(input) => stayShorteningMutation.mutate(input)}
       />
     </>);
   }

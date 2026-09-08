@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cancelBookingActionSchema, extendBookingStaySchema, moveBookingRoomSchema } from "./bookings.js";
+import { cancelBookingActionSchema, extendBookingStaySchema, moveBookingRoomSchema, shortenBookingStaySchema } from "./bookings.js";
 
 describe("cancelBookingActionSchema", () => {
   it("requires a cancellation reason", () => {
@@ -51,6 +51,13 @@ describe("extendBookingStaySchema", () => {
       ],
     }).success).toBe(false);
   });
+
+  it("accepts an explicit extension rate for a legacy zero-rate room", () => {
+    expect(extendBookingStaySchema.parse({
+      version: 3,
+      rooms: [{ bookingRoomId, checkOut: "2026-09-12", nightlyRateMinor: "400000" }],
+    }).rooms[0]?.nightlyRateMinor).toBe(400000n);
+  });
 });
 
 describe("moveBookingRoomSchema", () => {
@@ -71,5 +78,24 @@ describe("moveBookingRoomSchema", () => {
       targetRoomId: "e04dc97c-1c63-4ed3-bd72-296552833c56",
       reason: "upgrade",
     }).success).toBe(false);
+  });
+});
+
+describe("shortenBookingStaySchema", () => {
+  const bookingRoomId = "b231ead4-1a23-4f60-9d93-8e9f510d6200";
+
+  it("requires an explicit folio decision", () => {
+    expect(shortenBookingStaySchema.safeParse({
+      version: 5,
+      rooms: [{ bookingRoomId, checkOut: "2026-09-10" }],
+    }).success).toBe(false);
+  });
+
+  it("accepts shortening while retaining the existing charge", () => {
+    expect(shortenBookingStaySchema.parse({
+      version: 5,
+      rooms: [{ bookingRoomId, checkOut: "2026-09-10" }],
+      folioAdjustment: "keep_charges",
+    }).folioAdjustment).toBe("keep_charges");
   });
 });

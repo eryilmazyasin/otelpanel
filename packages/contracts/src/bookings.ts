@@ -93,6 +93,8 @@ export const extendBookingStaySchema = bookingActionSchema.extend({
   rooms: z.array(z.object({
     bookingRoomId: uuidSchema,
     checkOut: dateSchema,
+    nightlyRateMinor: z.coerce.bigint({ error: "Geçerli bir ek gecelik fiyat girilmelidir." }).nonnegative("Ek gecelik fiyat negatif olamaz.").optional(),
+    confirmZeroRate: z.boolean().optional(),
   })).min(1, "Uzatılacak en az bir oda seçilmelidir."),
 }).superRefine((value, context) => {
   const seenRoomIds = new Set<string>();
@@ -101,6 +103,31 @@ export const extendBookingStaySchema = bookingActionSchema.extend({
       context.addIssue({
         code: "custom",
         message: "Aynı oda birden fazla kez uzatılamaz.",
+        path: ["rooms", index, "bookingRoomId"],
+      });
+    }
+    seenRoomIds.add(room.bookingRoomId);
+  });
+});
+
+export const stayShorteningFolioAdjustmentSchema = z.enum([
+  "remove_unused_nights",
+  "keep_charges",
+]);
+
+export const shortenBookingStaySchema = bookingActionSchema.extend({
+  rooms: z.array(z.object({
+    bookingRoomId: uuidSchema,
+    checkOut: dateSchema,
+  })).min(1, "Kısaltılacak en az bir oda seçilmelidir."),
+  folioAdjustment: stayShorteningFolioAdjustmentSchema,
+}).superRefine((value, context) => {
+  const seenRoomIds = new Set<string>();
+  value.rooms.forEach((room, index) => {
+    if (seenRoomIds.has(room.bookingRoomId)) {
+      context.addIssue({
+        code: "custom",
+        message: "Aynı oda birden fazla kez kısaltılamaz.",
         path: ["rooms", index, "bookingRoomId"],
       });
     }
@@ -158,6 +185,8 @@ export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
 export type ExtendBookingStayInput = z.infer<typeof extendBookingStaySchema>;
+export type StayShorteningFolioAdjustment = z.infer<typeof stayShorteningFolioAdjustmentSchema>;
+export type ShortenBookingStayInput = z.infer<typeof shortenBookingStaySchema>;
 export type RoomMoveReason = z.infer<typeof roomMoveReasonSchema>;
 export type MoveBookingRoomInput = z.infer<typeof moveBookingRoomSchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;

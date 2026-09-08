@@ -230,13 +230,16 @@ Mevcut davranış:
 - Onaylanmış rezervasyonda misafir, not, oda, tarih ve fiyat bilgileri düzenlenebilir.
 - Check-in yapılmış rezervasyonda misafir bilgileri ve resepsiyon notu düzenlenebilir.
 - Check-in sonrasında oda ve konaklama tarihleri genel rezervasyon düzenleme ekranından değiştirilemez; çıkış tarihi yalnızca ayrı “Konaklamayı uzat” akışından ileri alınabilir.
+- Check-in sonrasında genel düzenleme işlemi kullanıcıya `Misafir ve notları düzenle` adıyla gösterilir.
+- Uzatma, kısaltma ve oda değiştirme işlemleri `Konaklama işlemleri` menüsünde gruplanır; check-out ayrı ana işlem olarak görünür kalır.
 - İptal edilmiş, gelmedi veya çıkış yaptı durumundaki rezervasyonlar düzenlenemez.
 
 Manuel test:
 
 1. Onaylanmış rezervasyonun not, konaklayan, oda ve tarih bilgilerini düzenleyin.
 2. Check-in yaptıktan sonra düzenleme ekranında oda ve tarih alanlarının sunulmadığını; misafir ve not alanlarının kaydedilebildiğini kontrol edin.
-3. Check-out veya iptal sonrasında düzenleme işleminin sunulmadığını kontrol edin.
+3. Check-in sonrasında `Konaklama işlemleri` menüsünün uzatma, kısaltma ve oda değiştirme seçeneklerini açtığını kontrol edin.
+4. Check-out veya iptal sonrasında düzenleme işleminin sunulmadığını kontrol edin.
 
 Beklenen sonuç: Onaylı rezervasyonun bütün düzenlenebilir alanları değiştirilebilir; check-in sonrasında genel düzenleme ekranında yalnızca misafir ve not bilgileri değiştirilebilir; son durumlardan sonra düzenleme yapılamaz.
 
@@ -249,6 +252,8 @@ Mevcut davranış:
 - Yeni çıkış tarihi ilgili odanın mevcut çıkış tarihinden sonra olmak zorundadır.
 - Seçilen oda, uzatma aralığında başka aktif rezervasyonla çakışıyorsa veya hizmet dışıysa işlem yapılmaz.
 - Ek geceler odanın rezervasyonda kayıtlı gecelik fiyatıyla hesaplanır.
+- Kayıtlı gecelik fiyat sıfırsa güncel oda fiyatı yalnız öneri olarak gösterilir; kullanıcı ek gecelik fiyatı kontrol edip girmeden uzatma yapılamaz.
+- Ücretsiz uzatma için sıfır fiyat girilebilir ancak kullanıcı bu sonucu ayrıca onaylamak zorundadır.
 - Mevcut oda ücreti değiştirilmez veya silinmez; yalnızca ek geceler için yeni bir oda ücreti folyo hareketi oluşturulur.
 - Birden fazla oda birlikte uzatılırken kontrollerden biri başarısız olursa hiçbir oda veya folyo hareketi değiştirilmez.
 - Uzatma işlemi rezervasyon geçmişine etkilenen odalar, önceki/yeni çıkış tarihleri, ek gece ve ücret bilgileriyle kaydedilir.
@@ -264,6 +269,7 @@ Manuel test:
 6. Başka aktif rezervasyonla çakışan veya hizmet dışı olan bir tarihe uzatmayı deneyin.
 7. Çakışan oda ile müsait odayı aynı işlemde uzatmayı deneyip ikisinin de değişmeden kaldığını kontrol edin.
 8. Mevcut çıkış tarihini veya daha erken bir tarihi seçmenin engellendiğini kontrol edin.
+9. Gecelik fiyatı sıfır olan eski bir kaydı uzatın; güncel oda fiyatının önerildiğini, fiyat girmeden işlemin tamamlanamadığını ve sıfır fiyatın ayrıca onay istediğini kontrol edin.
 
 Beklenen sonuç: Yalnız check-in yapılmış rezervasyon uzatılabilir; müsait odaların çıkış tarihi ileri alınır ve ek gecelerin ücreti ayrı folyo hareketi olarak kaydedilir. Çakışmalı toplu işlem bütünüyle reddedilir ve mevcut ücret hareketleri korunur.
 
@@ -294,6 +300,37 @@ Manuel test:
 8. Aynı rezervasyonda art arda oda değişikliği yaparak önceki odaların tarihsel segment olarak korunduğunu kontrol edin.
 
 Beklenen sonuç: Uygun hedef odaya taşıma tek işlemde tamamlanır; oda ve konaklayan geçmişi korunur, folyo değişmez ve eski oda temizliğe gönderilir. Uygun olmayan hedef oda hiçbir veriyi değiştirmeden reddedilir.
+
+### CS-DUZ-004 — Konaklama süresini kısaltma
+
+Mevcut davranış:
+
+- Konaklama yalnızca check-in yapılmış rezervasyonda ve gelecekteki planlanan çıkış tarihi için kısaltılabilir.
+- Bugünkü ayrılış konaklama kısaltma olarak değil, mevcut check-out işlemiyle tamamlanır.
+- Birden fazla odalı rezervasyonda kısaltılacak odalar ayrı ayrı seçilebilir ve her oda için farklı yeni çıkış tarihi belirlenebilir.
+- Yeni çıkış tarihi, işletme gününden sonra ve odanın mevcut çıkış tarihinden önce olmak zorundadır.
+- Seçilen odalar yeni çıkış tarihinde envantere açılır.
+- Kullanıcı finansal sonucu açıkça seçmeden işlem yapılamaz: kullanılmayan gece ücretleri folyodan düşülebilir veya mevcut ücret korunabilir.
+- Ücret düşme seçildiğinde kullanılmayan geceler odanın kayıtlı gecelik fiyatıyla hesaplanır ve ayrı bir `discount` folyo hareketi oluşturulur.
+- Seçilen odalarda kayıtlı ücret yoksa indirim seçenekleri gösterilmez; kullanıcıya düşülecek oda ücreti bulunmadığı ve yalnız tarihin değişeceği açıklanır.
+- Mevcut oda ücreti değiştirilmez veya silinmez; böylece finansal hareket geçmişi korunur.
+- Mevcut ücreti koruma seçildiğinde yalnız çıkış tarihi değişir, folyo bakiyesi değişmez.
+- Birden fazla oda tek işlemde kısaltılır ve odalardan biri doğrulanamazsa hiçbir oda veya folyo hareketi değiştirilmez.
+- Kısaltma işlemi; önceki/yeni çıkış tarihleri, azaltılan gece ve ücret bilgileri ile finansal karar üzerinden denetim geçmişine kaydedilir.
+
+Manuel test:
+
+1. Check-in yapılmamış rezervasyonda “Konaklamayı kısalt” işleminin sunulmadığını kontrol edin.
+2. Check-in yapılmış bir odanın çıkışını bir gün erkene alın ve “Folyodan düş” seçeneğini kullanın.
+3. Takvimde odanın yeni çıkış tarihinde açıldığını ve folyoda kullanılmayan gece tutarında indirim hareketi oluştuğunu kontrol edin.
+4. Başka bir rezervasyonda “Mevcut ücreti koru” seçeneğini kullanıp çıkış tarihi değişirken folyo bakiyesinin aynı kaldığını kontrol edin.
+5. Finansal seçenek belirlemeden işlemi tamamlamayı deneyin.
+6. Yeni çıkış tarihi olarak bugünü, mevcut çıkış tarihini veya daha ileri bir tarihi seçmeyi deneyin.
+7. Çok odalı rezervasyonda yalnız bir odayı kısaltıp diğer odanın değişmediğini kontrol edin.
+8. Birden fazla odayı farklı tarihlere kısaltıp toplam folyo indiriminin kaldırılan gecelerle eşleştiğini kontrol edin.
+9. Gecelik fiyatı ve oda ücreti bulunmayan eski bir kaydı kısaltın; indirim seçeneği yerine bilgilendirme gösterildiğini ve folyo bakiyesinin değişmediğini kontrol edin.
+
+Beklenen sonuç: Seçilen aktif odalar geçerli yeni çıkış tarihlerine kısaltılır ve envanter serbest kalır. Kullanıcının finansal kararına göre kullanılmayan gece tutarı ayrı hareketle folyodan düşülür veya mevcut ücret korunur; özgün ücret geçmişi değiştirilmez.
 
 ## Misafir kayıtları
 
