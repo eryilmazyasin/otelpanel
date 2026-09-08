@@ -42,7 +42,6 @@ function AppRoutes() {
           <Route path="/operations" element={session.role !== "housekeeping" ? <OperationsPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/cashier" element={session.role !== "housekeeping" ? <CashierPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/guests" element={session.role !== "housekeeping" ? <CustomersPage /> : <Navigate to="/housekeeping" replace />} />
-          <Route path="/customers" element={<Navigate to="/guests" replace />} />
           <Route path="/housekeeping" element={<HousekeepingPage />} />
           <Route path="/settings/rooms" element={["owner", "manager"].includes(session.role) ? <RoomsPage /> : <Navigate to="/calendar" replace />} />
           <Route path="/settings/properties" element={session.role === "owner" ? <PropertiesPage /> : <Navigate to="/calendar" replace />} />
