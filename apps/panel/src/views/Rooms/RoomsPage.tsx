@@ -93,7 +93,7 @@ export function RoomsPage() {
   };
   const changeRoomStatus = async (room: Room) => {
     if (room.isActive) {
-      await confirm({
+      const statusChanged = await confirm({
         title: `${room.name} odasını pasife al`,
         description: "Oda yeni rezervasyonlarda gösterilmeyecektir. Onaylanmış veya devam eden rezervasyon varsa önce rezervasyonu taşımanız, iptal etmeniz ya da konaklamayı tamamlamanız gerekir.",
         confirmLabel: "Pasife al",
@@ -102,6 +102,7 @@ export function RoomsPage() {
           await statusMutation.mutateAsync({ roomId: room.id, isActive: false });
         },
       });
+      if (!statusChanged) statusMutation.reset();
       return;
     }
     statusMutation.mutate({ roomId: room.id, isActive: !room.isActive });

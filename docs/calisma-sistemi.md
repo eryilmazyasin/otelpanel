@@ -262,13 +262,13 @@ Beklenen sonuç: Kapsam onay ekranında doğru gösterilir; neden olmadan işlem
 Mevcut davranış:
 
 - Onaylanmış veya check-in yapılmış rezervasyonu bulunan oda pasife alınamaz. Önce rezervasyon başka bir odaya taşınmalı, iptal edilmeli veya konaklama tamamlanmalıdır.
-- Pasife alma isteği sonuçlanana kadar onay penceresi açık kalır; işlem reddedilirse neden aynı pencere içinde gösterilir.
+- Pasife alma isteği sonuçlanana kadar onay penceresi açık kalır; işlem reddedilirse neden aynı pencere içinde gösterilir ve pencere kapatıldıktan sonra aynı hata sayfa üzerinde tekrar gösterilmez.
 - Pasif oda yeni rezervasyonda seçilemez ve müsait oda listesine girmez.
 
 Manuel test:
 
 1. Aktif rezervasyonu bulunan bir odayı pasife almaya çalışın.
-2. Onaydan sonra pencerenin kapanmadığını ve hata açıklamasının aynı pencere içinde rezervasyonu taşıma, iptal etme veya konaklamayı tamamlama seçenekleriyle gösterildiğini kontrol edin.
+2. Onaydan sonra pencerenin kapanmadığını ve hata açıklamasının aynı pencere içinde rezervasyonu taşıma, iptal etme veya konaklamayı tamamlama seçenekleriyle gösterildiğini kontrol edin. Pencereyi kapattığınızda aynı uyarının sayfa üstünde tekrarlanmadığını doğrulayın.
 3. Rezervasyonu taşıdıktan, iptal ettikten veya tamamladıktan sonra odayı yeniden pasife almayı deneyin.
 
 Beklenen sonuç: İlk işlem `409 Conflict` ile güvenli biçimde engellenir ve kullanıcıya uygulanabilir çözüm gösterilir; aktif rezervasyon kalmadığında oda pasife alınabilir.
