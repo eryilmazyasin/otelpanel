@@ -45,6 +45,7 @@ import {
 } from "@otelpanel/db";
 
 import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights, getBookingOperation } from "../domain/booking-state.js";
+import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
@@ -133,6 +134,43 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
     const query = bookingOperationsQuerySchema.parse(request.query);
     requireProperty(request, query.propertyId);
     const data = await withTenant(app.db, request.auth, async (tx) => {
+      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
+        .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+
+      const inventoryRoomRows = await tx.select({ id: rooms.id, isActive: rooms.isActive })
+        .from(rooms)
+        .where(eq(rooms.propertyId, query.propertyId));
+      const activeRoomIds = inventoryRoomRows.filter((room) => room.isActive).map((room) => room.id);
+      const outOfServiceRows = await tx.selectDistinct({ roomId: roomOutOfService.roomId })
+        .from(roomOutOfService)
+        .where(and(
+          eq(roomOutOfService.propertyId, query.propertyId),
+          isNull(roomOutOfService.cancelledAt),
+          lte(roomOutOfService.startsOn, businessDate),
+          gt(roomOutOfService.endsOn, businessDate),
+        ));
+      const occupiedRoomRows = await tx.selectDistinct({ roomId: bookingRooms.roomId })
+        .from(bookingRooms)
+        .innerJoin(bookings, eq(bookings.id, bookingRooms.bookingId))
+        .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .where(and(
+          eq(bookingRooms.propertyId, query.propertyId),
+          eq(bookings.status, "checked_in"),
+          eq(bookingRooms.occupancyStatus, "checked_in"),
+          eq(rooms.isActive, true),
+          lte(bookingRooms.checkIn, businessDate),
+          gt(bookingRooms.checkOut, businessDate),
+        ));
+      // Doluluk yalnızca o işletme gününde satışa açık olan aktif odalar üzerinden hesaplanır.
+      const occupancy = getDailyOccupancyTotals({
+        totalRoomCount: inventoryRoomRows.length,
+        activeRoomIds,
+        outOfServiceRoomIds: outOfServiceRows.map((room) => room.roomId),
+        occupiedRoomIds: occupiedRoomRows.map((room) => room.roomId),
+      });
+
       const bookingRows = await tx.select({
         id: bookings.id,
         version: bookings.version,
@@ -144,13 +182,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         inArray(bookings.status, activeStatuses),
       )).orderBy(bookings.createdAt);
       const bookingIds = bookingRows.map((booking) => booking.id);
-      if (bookingIds.length === 0) return [];
-
-      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
-        .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
-      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
-      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
-      const roomRows = await tx.select({
+      const roomRows = bookingIds.length > 0 ? await tx.select({
         bookingId: bookingRooms.bookingId,
         roomName: rooms.name,
         checkIn: bookingRooms.checkIn,
@@ -160,18 +192,18 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }).from(bookingRooms)
         .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
         .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
-        .where(inArray(bookingRooms.bookingId, bookingIds));
-      const guestRows = await tx.select({
+        .where(inArray(bookingRooms.bookingId, bookingIds)) : [];
+      const guestRows = bookingIds.length > 0 ? await tx.select({
         bookingId: bookingGuests.bookingId,
         isPrimary: bookingGuests.isPrimary,
         firstName: bookingGuests.firstName,
         lastName: bookingGuests.lastName,
         identityCiphertext: bookingGuests.identityCiphertext,
-      }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds));
-      const operationFolioRows = await tx.select({
+      }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds)) : [];
+      const operationFolioRows = bookingIds.length > 0 ? await tx.select({
         id: folios.id,
         bookingId: folios.bookingId,
-      }).from(folios).where(inArray(folios.bookingId, bookingIds));
+      }).from(folios).where(inArray(folios.bookingId, bookingIds)) : [];
       const operationFolioIds = operationFolioRows.map((folio) => folio.id);
       const operationFolioEntryRows = operationFolioIds.length > 0
         ? await tx.select({
@@ -212,7 +244,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           unreadyRoomNames,
         });
       }
-      return operations;
+      return { businessDate, operations, occupancy };
     });
     return sendData(request, data);
   });

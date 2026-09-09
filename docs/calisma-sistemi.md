@@ -111,6 +111,11 @@ Mevcut davranış:
 - Çok odalı rezervasyonda işlem rezervasyonun tamamına uygulandığı için operasyon tarihi odalar arasındaki en geç giriş veya çıkış tarihine göre belirlenir.
 - Gelecek tarihli ve son duruma ulaşmış rezervasyonlar günlük operasyon listesine girmez.
 - Takvim üzerindeki kompakt özet dört işlem türünün toplam rezervasyon sayısını gösterir; tekil rezervasyon kartları yalnızca Operasyon sayfasında listelenir.
+- Günlük operasyon özeti ve günlük doluluk aynı işletme tarihi üzerinden, aynı API yanıtında üretilir; ekranın farklı bölümlerinde birbirinden kopuk tarihler gösterilmez.
+- Günlük doluluk oranı, o işletme tarihinde gerçekten check-in yapılmış oda sayısının satılabilir oda sayısına bölünmesiyle hesaplanır.
+- Pasif odalar ve o işletme tarihinde aktif bir satış dışı kaydı bulunan odalar satılabilir oda sayısına dahil edilmez.
+- Onaylı fakat henüz check-in yapılmamış, iptal edilmiş, gelmedi veya çıkış yapmış rezervasyonlar dolu oda sayılmaz.
+- Özet dolu/satılabilir oda adetlerini, boş oda sayısını ve varsa satış dışı ya da pasif oda sayılarını ayrı gösterir; operasyon sayaçları rezervasyon işlerini, doluluk özeti ise fiziksel odaları ifade eder.
 - Takvim özetindeki “Tümünü gör” bağlantısı ayrı Operasyon sayfasını açar.
 - Operasyon sayfasında kayıtlar tümü, gecikmiş, geliş ve çıkış olarak filtrelenebilir; misafir adı, oda veya rezervasyon koduyla aranabilir.
 - Operasyon kaydı seçildiğinde ilgili rezervasyon detayı açılır.
@@ -143,8 +148,13 @@ Manuel test:
 14. Çıkış kartından hızlı check-out yapıp kaydın operasyon listesinden çıktığını kontrol edin.
 15. Sıfır, pozitif ve negatif folyolu çıkış kayıtlarında sırasıyla ödeme tamamlandı, tahsil edilecek ve fazla ödeme/iade göstergelerini kontrol edin.
 16. Sıfır bakiyeli kaydın doğrudan çıkış yaptığını; sıfır olmayan bakiyede uyarının açıldığını ve onay verildiğinde check-out'un yine tamamlandığını kontrol edin.
+17. Aktif ve satışa açık oda sayısını not edin; bir rezervasyona check-in yaparak dolu oda sayısının ve doluluk oranının arttığını kontrol edin.
+18. Henüz check-in yapılmamış onaylı bir rezervasyonun dolu oda sayısını değiştirmediğini kontrol edin.
+19. Rezervasyonu check-out yaparak dolu oda sayısının azaldığını kontrol edin.
+20. Rezervasyonla çakışmayan bir odayı seçili işletme tarihinde satış dışına alın; satılabilir oda sayısının azaldığını ve satış dışı oda sayısının arttığını kontrol edin.
+21. Uygun bir odayı pasife alın; toplam oda adedi korunurken satılabilir oda sayısının ve pasif oda göstergesinin doğru değiştiğini kontrol edin.
 
-Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar.
+Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar. Aynı işletme gününün doluluğu yalnızca check-in yapılmış odalardan ve gerçekten satılabilir oda kapasitesinden hesaplanır.
 
 ### CS-RES-006 — Rezervasyon listesi ve arama
 

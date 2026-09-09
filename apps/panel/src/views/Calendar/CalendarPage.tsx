@@ -3,7 +3,7 @@ import { addDays, format, startOfDay, subDays } from "date-fns";
 import { useMemo, useState } from "react";
 
 import { getBusinessDate } from "@otelpanel/contracts";
-import type { BookingOperation, RoomOutOfService } from "@otelpanel/contracts";
+import type { DailyOperationsSummary, RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { apiRequest } from "../../lib/api.js";
@@ -57,7 +57,7 @@ export function CalendarPage() {
   });
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],
-    queryFn: () => apiRequest<BookingOperation[]>(`/bookings/operations?propertyId=${propertyId}`),
+    queryFn: () => apiRequest<DailyOperationsSummary>(`/bookings/operations?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
@@ -69,7 +69,7 @@ export function CalendarPage() {
   return (
     <PageContainer className="pb-20 lg:pb-0">
       <CalendarHeader onNew={openNew} />
-      <DailyOperations operations={operationsQuery.data ?? []} isLoading={operationsQuery.isLoading} hasError={Boolean(operationsQuery.error)} />
+      <DailyOperations summary={operationsQuery.data} isLoading={operationsQuery.isLoading} hasError={Boolean(operationsQuery.error)} />
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-200/50">
         <CalendarToolbar from={from} view={view} onViewChange={setView} onPrevious={() => setFromIso(format(subDays(from, 14), "yyyy-MM-dd"))} onNext={() => setFromIso(format(addDays(from, 14), "yyyy-MM-dd"))} onToday={() => setFromIso(format(startOfDay(new Date()), "yyyy-MM-dd"))} />
         {view === "tape" && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-200 px-4 py-2.5 text-xs text-slate-600">

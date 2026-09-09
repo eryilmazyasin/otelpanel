@@ -228,6 +228,49 @@ describe("booking inventory integration", () => {
     });
     expect(extension.statusCode).toBe(409);
   });
+
+  it("returns daily operations and occupancy from the same business-day summary", async () => {
+    const salesOut = await app.inject({
+      method: "POST",
+      url: `/v1/rooms/${fixture.roomIds[0]}/out-of-service`,
+      headers: authHeaders(),
+      payload: { startsOn: today, endsOn: addDays(today, 1), reason: "Günlük bakım" },
+    });
+    expect(salesOut.statusCode).toBe(201);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/operations?propertyId=${fixture.propertyId}`,
+      headers: authHeaders(),
+    });
+    expect(response.statusCode).toBe(200);
+    const summary = (response.json() as {
+      data: {
+        businessDate: string;
+        operations: unknown[];
+        occupancy: {
+          totalRooms: number;
+          inactiveRooms: number;
+          outOfServiceRooms: number;
+          sellableRooms: number;
+          occupiedRooms: number;
+          vacantRooms: number;
+          occupancyRate: number;
+        };
+      };
+    }).data;
+    expect(summary.businessDate).toBe(today);
+    expect(Array.isArray(summary.operations)).toBe(true);
+    expect(summary.occupancy).toEqual({
+      totalRooms: 7,
+      inactiveRooms: 0,
+      outOfServiceRooms: 1,
+      sellableRooms: 6,
+      occupiedRooms: 1,
+      vacantRooms: 5,
+      occupancyRate: 16.7,
+    });
+  });
 });
 
 describe("folio and cashier integration", () => {

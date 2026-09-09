@@ -263,6 +263,22 @@ export const bookingOperationSchema = z.object({
   unreadyRoomNames: z.array(z.string()),
 });
 
+export const dailyOccupancySummarySchema = z.object({
+  totalRooms: z.number().int().nonnegative(),
+  inactiveRooms: z.number().int().nonnegative(),
+  outOfServiceRooms: z.number().int().nonnegative(),
+  sellableRooms: z.number().int().nonnegative(),
+  occupiedRooms: z.number().int().nonnegative(),
+  vacantRooms: z.number().int().nonnegative(),
+  occupancyRate: z.number().min(0).max(100),
+});
+
+export const dailyOperationsSummarySchema = z.object({
+  businessDate: dateSchema,
+  operations: z.array(bookingOperationSchema),
+  occupancy: dailyOccupancySummarySchema,
+});
+
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
@@ -273,6 +289,8 @@ export type ShortenBookingStayInput = z.infer<typeof shortenBookingStaySchema>;
 export type RoomMoveReason = z.infer<typeof roomMoveReasonSchema>;
 export type MoveBookingRoomInput = z.infer<typeof moveBookingRoomSchema>;
 export type BookingOperation = z.infer<typeof bookingOperationSchema>;
+export type DailyOccupancySummary = z.infer<typeof dailyOccupancySummarySchema>;
+export type DailyOperationsSummary = z.infer<typeof dailyOperationsSummarySchema>;
 export type BookingHistoryAction = z.infer<typeof bookingHistoryActionSchema>;
 export type BookingHistoryEntry = z.infer<typeof bookingHistoryEntrySchema>;
 export type ReservationListStatus = z.infer<typeof reservationListStatusSchema>;

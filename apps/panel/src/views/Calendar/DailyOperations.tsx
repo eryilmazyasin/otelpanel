@@ -8,8 +8,12 @@ import type { DailyOperationsProps } from "./DailyOperations.types.js";
 import { bookingOperationKindInfo } from "./bookingOperationPresentation.js";
 import { getDailyOperationsOverview } from "./dailyOperationsOverview.js";
 
-export function DailyOperations({ operations, isLoading, hasError }: DailyOperationsProps) {
+const occupancyRateFormatter = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+
+export function DailyOperations({ summary, isLoading, hasError }: DailyOperationsProps) {
+  const operations = summary?.operations ?? [];
   const overview = getDailyOperationsOverview(operations);
+  const occupancy = summary?.occupancy;
 
   return (
     <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50" aria-labelledby="daily-operations-title">
@@ -26,12 +30,24 @@ export function DailyOperations({ operations, isLoading, hasError }: DailyOperat
 
       {isLoading && <p className="mb-0 mt-4 text-sm text-slate-500">Operasyonlar yükleniyor…</p>}
       {hasError && <p className="mb-0 mt-4 text-sm text-red-600">Günlük operasyon bilgileri yüklenemedi.</p>}
-      {!isLoading && !hasError && <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {(Object.keys(bookingOperationKindInfo) as BookingOperation["kind"][]).map((kind) => {
-          const info = bookingOperationKindInfo[kind];
-          const Icon = info.icon;
-          return <div key={kind} className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2", info.style)}><span className="inline-flex items-center gap-1.5 text-xs font-medium"><Icon size={13} />{info.label}</span><strong className="text-sm">{overview.counts[kind]}</strong></div>;
-        })}
+      {!isLoading && !hasError && occupancy && <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {(Object.keys(bookingOperationKindInfo) as BookingOperation["kind"][]).map((kind) => {
+            const info = bookingOperationKindInfo[kind];
+            const Icon = info.icon;
+            return <div key={kind} className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2", info.style)}><span className="inline-flex items-center gap-1.5 text-xs font-medium"><Icon size={13} />{info.label}</span><strong className="text-sm">{overview.counts[kind]}</strong></div>;
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-3">
+          <div>
+            <span className="block text-[11px] font-medium text-teal-700">Günlük doluluk</span>
+            <strong className="mt-0.5 block text-xl font-semibold tabular-nums text-slate-900">%{occupancyRateFormatter.format(occupancy.occupancyRate)}</strong>
+          </div>
+          <div className="text-right text-[11px] leading-5 text-slate-500">
+            <strong className="block text-xs font-semibold text-slate-700">{occupancy.occupiedRooms} / {occupancy.sellableRooms} oda dolu</strong>
+            <span>{occupancy.vacantRooms} boş{occupancy.outOfServiceRooms > 0 ? ` · ${occupancy.outOfServiceRooms} satış dışı` : ""}{occupancy.inactiveRooms > 0 ? ` · ${occupancy.inactiveRooms} pasif` : ""}</span>
+          </div>
+        </div>
       </div>}
     </section>
   );

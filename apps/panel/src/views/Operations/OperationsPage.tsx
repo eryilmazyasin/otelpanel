@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck2, CheckCircle2, ChevronRight, CircleDollarSign, IdCard, LogIn, LogOut, Sparkles, UserX } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
-import type { BookingOperation } from "@otelpanel/contracts";
+import type { BookingOperation, DailyOperationsSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -38,7 +38,7 @@ export function OperationsPage() {
   const deferredSearch = useDeferredValue(search);
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],
-    queryFn: () => apiRequest<BookingOperation[]>(`/bookings/operations?propertyId=${propertyId}`),
+    queryFn: () => apiRequest<DailyOperationsSummary>(`/bookings/operations?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
@@ -69,7 +69,7 @@ export function OperationsPage() {
       setCheckoutOperation(null);
     },
   });
-  const result = getOperationsList(operationsQuery.data ?? [], filter, deferredSearch);
+  const result = getOperationsList(operationsQuery.data?.operations ?? [], filter, deferredSearch);
 
   return (
     <PageContainer className="pb-24 lg:pb-0">

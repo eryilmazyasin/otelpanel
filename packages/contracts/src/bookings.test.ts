@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cancelBookingActionSchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
+import { cancelBookingActionSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
 
 describe("cancelBookingActionSchema", () => {
   it("requires a cancellation reason", () => {
@@ -122,5 +122,39 @@ describe("reservationListQuerySchema", () => {
   it("accepts a single-day stay filter and rejects a reversed range", () => {
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-08", to: "2026-09-08" }).success).toBe(true);
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-09", to: "2026-09-08" }).success).toBe(false);
+  });
+});
+
+describe("dailyOperationsSummarySchema", () => {
+  it("accepts a daily operation and room occupancy summary", () => {
+    expect(dailyOperationsSummarySchema.safeParse({
+      businessDate: "2026-09-09",
+      operations: [],
+      occupancy: {
+        totalRooms: 12,
+        inactiveRooms: 1,
+        outOfServiceRooms: 1,
+        sellableRooms: 10,
+        occupiedRooms: 7,
+        vacantRooms: 3,
+        occupancyRate: 70,
+      },
+    }).success).toBe(true);
+  });
+
+  it("rejects an occupancy rate outside the percentage range", () => {
+    expect(dailyOperationsSummarySchema.safeParse({
+      businessDate: "2026-09-09",
+      operations: [],
+      occupancy: {
+        totalRooms: 1,
+        inactiveRooms: 0,
+        outOfServiceRooms: 0,
+        sellableRooms: 1,
+        occupiedRooms: 1,
+        vacantRooms: 0,
+        occupancyRate: 101,
+      },
+    }).success).toBe(false);
   });
 });

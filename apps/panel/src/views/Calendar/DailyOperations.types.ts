@@ -1,4 +1,4 @@
-import type { BookingOperation } from "@otelpanel/contracts";
+import type { BookingOperation, DailyOperationsSummary } from "@otelpanel/contracts";
 
 export type DailyOperationCounts = Record<BookingOperation["kind"], number>;
 
@@ -9,7 +9,7 @@ export type DailyOperationsOverview = {
 };
 
 export type DailyOperationsProps = {
-  operations: BookingOperation[];
+  summary: DailyOperationsSummary | undefined;
   isLoading: boolean;
   hasError: boolean;
 };
