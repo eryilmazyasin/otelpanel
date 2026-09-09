@@ -2,6 +2,8 @@
 
 Bu belge OtelPanel'in doğrulanmış iş kurallarını ve bu kurallara ait manuel test senaryolarını kaydeder. Yalnızca mevcut uygulama kodunda karşılığı bulunan veya çalışan sistem üzerinde doğrulanan davranışlar bu belgeye eklenir.
 
+Sürüm öncesi test yürütme ve sonuç takibi için [`manuel-kabul-kontrol-listesi.md`](./manuel-kabul-kontrol-listesi.md) kullanılır; iş kurallarının ayrıntıları bu belgede tek kaynak olarak tutulur.
+
 ## Belgeyi güncelleme kuralı
 
 - Her davranış benzersiz bir senaryo koduyla kaydedilir.
