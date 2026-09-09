@@ -32,7 +32,7 @@ const addDays = (date: string, days: number) => {
 const authHeaders = () => ({ authorization: `Bearer ${accessToken}` });
 const mutationHeaders = () => ({ ...authHeaders(), "idempotency-key": randomUUID() });
 
-const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string) => {
+const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0") => {
   const response = await app.inject({
     method: "POST",
     url: "/v1/bookings",
@@ -41,7 +41,7 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
       propertyId: fixture.propertyId,
       currency: "TRY",
       source: "integration-test",
-      rooms: roomIds.map((roomId) => ({ roomId, checkIn, checkOut, nightlyRateMinor: "0" })),
+      rooms: roomIds.map((roomId) => ({ roomId, checkIn, checkOut, nightlyRateMinor })),
       primaryGuest: {
         roomId: roomIds[0],
         occupancyType: "adult",
@@ -57,7 +57,7 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
       })),
     },
   });
-  return { response, body: response.json() as { data: { id: string; version: number; rooms: Array<{ id: string; roomId: string }> }; error?: { message: string } } };
+  return { response, body: response.json() as { data: { id: string; version: number; folioId: string; rooms: Array<{ id: string; roomId: string }> }; error?: { message: string } } };
 };
 
 const runBookingAction = (bookingId: string, action: "cancel" | "no-show" | "check-in" | "check-out", version: number) => app.inject({
@@ -207,5 +207,107 @@ describe("booking inventory integration", () => {
       payload: { version: checkedInVersion, rooms: [{ bookingRoomId: active.body.data.rooms[0]?.id, checkOut: addDays(today, 5), nightlyRateMinor: "0", confirmZeroRate: true }] },
     });
     expect(extension.statusCode).toBe(409);
+  });
+});
+
+describe("folio and cashier integration", () => {
+  const today = getCalendarDateInTimeZone(new Date(), "Europe/Istanbul");
+
+  it("counts only payments and refunds in the cashier and keeps idempotent payments single", async () => {
+    const booking = await createBooking([fixture.roomIds[0]], addDays(today, 40), addDays(today, 41), undefined, "10000");
+    expect(booking.response.statusCode).toBe(201);
+    const folioId = booking.body.data.folioId;
+
+    const charge = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/charges`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "5000", description: "Minibar", category: "minibar" },
+    });
+    expect(charge.statusCode).toBe(201);
+    const chargeId = (charge.json() as { data: { id: string } }).data.id;
+
+    const cashPaymentKey = randomUUID();
+    const cashPaymentPayload = { amountMinor: "8000", description: "Nakit tahsilat", method: "cash" };
+    const firstCashPayment = await app.inject({ method: "POST", url: `/v1/folios/${folioId}/payments`, headers: { ...authHeaders(), "idempotency-key": cashPaymentKey }, payload: cashPaymentPayload });
+    const repeatedCashPayment = await app.inject({ method: "POST", url: `/v1/folios/${folioId}/payments`, headers: { ...authHeaders(), "idempotency-key": cashPaymentKey }, payload: cashPaymentPayload });
+    expect(firstCashPayment.statusCode).toBe(201);
+    expect(repeatedCashPayment.statusCode).toBe(201);
+    expect((repeatedCashPayment.json() as { data: { id: string } }).data.id).toBe((firstCashPayment.json() as { data: { id: string } }).data.id);
+
+    expect((await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/payments`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "7000", description: "Kart tahsilatı", method: "credit_card" },
+    })).statusCode).toBe(201);
+    expect((await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/refunds`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "2000", description: "Nakit iade", method: "cash" },
+    })).statusCode).toBe(201);
+
+    const excessiveRefund = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/refunds`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "14000", description: "Fazla iade", method: "cash" },
+    });
+    expect(excessiveRefund.statusCode).toBe(409);
+
+    const beforeReversal = await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${today}`, headers: authHeaders() });
+    expect(beforeReversal.statusCode).toBe(200);
+    const beforeSummary = (beforeReversal.json() as { data: { totalPaymentsMinor: string; totalRefundsMinor: string; netCollectedMinor: string; methods: Array<{ method: string; paymentsMinor: string; refundsMinor: string; netMinor: string }>; movements: Array<{ type: string }> } }).data;
+    expect(beforeSummary).toMatchObject({ totalPaymentsMinor: "15000", totalRefundsMinor: "2000", netCollectedMinor: "13000" });
+    expect(beforeSummary.movements).toHaveLength(3);
+    expect(beforeSummary.methods.find((method) => method.method === "cash")).toMatchObject({ paymentsMinor: "8000", refundsMinor: "2000", netMinor: "6000" });
+    expect(beforeSummary.methods.find((method) => method.method === "credit_card")).toMatchObject({ paymentsMinor: "7000", refundsMinor: "0", netMinor: "7000" });
+
+    const reversal = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/entries/${chargeId}/reverse`,
+      headers: mutationHeaders(),
+      payload: { reason: "Yanlış eklenmiş" },
+    });
+    expect(reversal.statusCode).toBe(201);
+    const afterReversal = await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${today}`, headers: authHeaders() });
+    expect(afterReversal.statusCode).toBe(200);
+    expect((afterReversal.json() as { data: unknown }).data).toMatchObject({ totalPaymentsMinor: "15000", totalRefundsMinor: "2000", netCollectedMinor: "13000" });
+
+    const folio = await app.inject({ method: "GET", url: `/v1/folios/${folioId}`, headers: authHeaders() });
+    expect(folio.statusCode).toBe(200);
+    expect((folio.json() as { data: { balanceMinor: string; refundableMinor: string } }).data).toMatchObject({ balanceMinor: "-3000", refundableMinor: "13000" });
+  });
+
+  it("keeps a departed folio open with a balance and closes it when the balance reaches zero", async () => {
+    const booking = await createBooking([fixture.roomIds[1]], addDays(today, -12), addDays(today, -11), `P-${randomUUID()}`, "10000");
+    expect(booking.response.statusCode).toBe(201);
+    const checkedIn = await runBookingAction(booking.body.data.id, "check-in", booking.body.data.version);
+    expect(checkedIn.statusCode).toBe(200);
+    const checkedInVersion = (checkedIn.json() as { data: { version: number } }).data.version;
+    expect((await runBookingAction(booking.body.data.id, "check-out", checkedInVersion)).statusCode).toBe(200);
+
+    const openFolio = await app.inject({ method: "GET", url: `/v1/folios/${booking.body.data.folioId}`, headers: authHeaders() });
+    expect(openFolio.statusCode).toBe(200);
+    expect((openFolio.json() as { data: { balanceMinor: string; isClosed: boolean } }).data).toMatchObject({ balanceMinor: "10000", isClosed: false });
+
+    const payment = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${booking.body.data.folioId}/payments`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "10000", description: "Çıkış tahsilatı", method: "bank_transfer" },
+    });
+    expect(payment.statusCode).toBe(201);
+    const closedFolio = await app.inject({ method: "GET", url: `/v1/folios/${booking.body.data.folioId}`, headers: authHeaders() });
+    expect((closedFolio.json() as { data: { balanceMinor: string; isClosed: boolean } }).data).toMatchObject({ balanceMinor: "0", isClosed: true });
+
+    const closedCharge = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${booking.body.data.folioId}/charges`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "100", description: "Geç ücret", category: "other" },
+    });
+    expect(closedCharge.statusCode).toBe(409);
   });
 });
