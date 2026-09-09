@@ -12,6 +12,7 @@ const roomMoveReasonLabels: Record<RoomMoveReason, string> = {
   maintenance: "Bakım ihtiyacı",
   room_issue: "Oda sorunu",
   operational: "Operasyonel neden",
+  complimentary_upgrade: "Ücretsiz upgrade",
   other: "Diğer",
 };
 
@@ -79,9 +80,13 @@ export const getBookingHistoryPresentation = (entry: BookingHistoryEntry, curren
     case "booking.room_moved": {
       const previousRoomName = getString(metadata, "previousRoomName");
       const roomName = getString(metadata, "roomName");
+      const previousRoomTypeName = getString(metadata, "previousRoomTypeName");
+      const roomTypeName = getString(metadata, "roomTypeName");
       const reason = getString(metadata, "reason") as RoomMoveReason | null;
       const note = getString(metadata, "note");
-      const move = previousRoomName && roomName ? `Oda ${previousRoomName} → Oda ${roomName}` : null;
+      const previousRoom = previousRoomName ? `Oda ${previousRoomName}${previousRoomTypeName ? ` (${previousRoomTypeName})` : ""}` : null;
+      const nextRoom = roomName ? `Oda ${roomName}${roomTypeName ? ` (${roomTypeName})` : ""}` : null;
+      const move = previousRoom && nextRoom ? `${previousRoom} → ${nextRoom}` : null;
       const reasonLabel = reason && reason in roomMoveReasonLabels ? roomMoveReasonLabels[reason] : null;
       return { title: "Oda değiştirildi", description: [move, reasonLabel, note].filter(Boolean).join(" · ") || null };
     }

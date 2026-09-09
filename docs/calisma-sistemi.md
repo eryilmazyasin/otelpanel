@@ -533,9 +533,12 @@ Mevcut davranış:
 - Hedef oda aynı tesiste, aktif, kalan konaklama tarihlerinde müsait ve hizmet dışı olmayan bir oda olmalıdır.
 - Hedef odanın yetişkin/çocuk kapasitesi taşınan konaklayanlara yetmeli ve kat hizmetleri durumu `Temiz` veya `Kontrol edildi` olmalıdır.
 - Oda değişikliği konaklama tarihlerini, kayıtlı gecelik fiyatı ve folyo hareketlerini değiştirmez.
+- Değişiklik ekranı mevcut ve hedef odanın oda tipini birlikte gösterir. Hedef oda tipi farklıysa ve tesisin tanımlı varsayılan gecelik fiyatı mevcut oda tipinden yüksekse `Ücretsiz upgrade` nedeni kullanılabilir.
+- Aynı oda tipine, eşit varsayılan fiyatlı veya daha düşük varsayılan fiyatlı bir oda tipine geçiş ücretsiz upgrade olarak kaydedilemez; diğer oda değişikliği nedenleri kullanılmaya devam eder.
+- Ücretsiz upgrade sırasında rezervasyonun kayıtlı gecelik fiyatı hedef oda tipinin varsayılan fiyatına yükseltilmez; tarihler ve folyo gibi mevcut fiyat da aynen korunur.
 - Önceki işletme günlerinde kalınan oda segmentleri geçmişte görünmeye devam eder; yeni oda, değişiklik yapılan işletme gününden planlanan çıkış tarihine kadar aktif konaklama odası olur.
 - Önceki oda değişiklik tamamlandığında `Kirli` durumuna alınır ve kat hizmetleri geçmişine kaydedilir.
-- Oda değişikliği nedeni ve isteğe bağlı açıklama denetim geçmişine kaydedilir.
+- Oda değişikliği nedeni, önceki/yeni oda tipi ve isteğe bağlı açıklama denetim geçmişine kaydedilir. Ücretsiz upgrade geçmişte `Standart → Deluxe · Ücretsiz upgrade` biçiminde ayırt edilir.
 - Planlanan çıkış tarihi geçmiş rezervasyonda önce konaklama uzatılmadan oda değiştirilemez.
 
 Manuel test:
@@ -548,8 +551,11 @@ Manuel test:
 6. Dolu, hizmet dışı, hazır olmayan veya kapasitesi yetersiz bir hedef odaya taşımayı deneyin.
 7. Çok odalı rezervasyonda yalnız bir aktif odayı taşıyıp diğer odanın ve misafirlerinin değişmediğini kontrol edin.
 8. Aynı rezervasyonda art arda oda değişikliği yaparak önceki odaların tarihsel segment olarak korunduğunu kontrol edin.
+9. Varsayılan fiyatı daha yüksek farklı bir oda tipi seçin; `Ücretsiz upgrade` nedeninin kullanılabilir olduğunu ve işlem öncesi fiyatın korunacağı bilgisini kontrol edin.
+10. Ücretsiz upgrade'i tamamlayıp rezervasyon fiyatı ve folyonun değişmediğini; geçmişte önceki/yeni oda tipiyle birlikte `Ücretsiz upgrade` yazdığını doğrulayın.
+11. Aynı oda tipine, eşit fiyatlı farklı tipe ve daha düşük fiyatlı tipe geçişte `Ücretsiz upgrade` nedeninin seçilemediğini; API'ye doğrudan gönderilen geçersiz isteğin de reddedildiğini kontrol edin.
 
-Beklenen sonuç: Uygun hedef odaya taşıma tek işlemde tamamlanır; oda ve konaklayan geçmişi korunur, folyo değişmez ve eski oda temizliğe gönderilir. Uygun olmayan hedef oda hiçbir veriyi değiştirmeden reddedilir.
+Beklenen sonuç: Uygun hedef odaya taşıma tek işlemde tamamlanır; oda ve konaklayan geçmişi korunur, folyo değişmez ve eski oda temizliğe gönderilir. Gerçek üst tip geçişi fiyat değiştirilmeden ücretsiz upgrade olarak izlenebilir; uygun olmayan hedef oda veya yanlış upgrade sınıflandırması hiçbir veriyi değiştirmeden reddedilir.
 
 ### CS-DUZ-004 — Konaklama süresini kısaltma
 

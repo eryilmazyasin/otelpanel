@@ -33,6 +33,23 @@ describe("booking history presentation", () => {
     });
   });
 
+  it("shows room type transition for a complimentary upgrade", () => {
+    expect(getBookingHistoryPresentation({
+      ...entry,
+      action: "booking.room_moved",
+      metadata: {
+        previousRoomName: "101",
+        previousRoomTypeName: "Standart",
+        roomName: "204",
+        roomTypeName: "Deluxe",
+        reason: "complimentary_upgrade",
+      },
+    }, "TRY")).toEqual({
+      title: "Oda değiştirildi",
+      description: "Oda 101 (Standart) → Oda 204 (Deluxe) · Ücretsiz upgrade",
+    });
+  });
+
   it("summarizes extension rooms and the added folio charge", () => {
     expect(getBookingHistoryPresentation({
       ...entry,

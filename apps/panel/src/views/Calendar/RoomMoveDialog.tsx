@@ -8,13 +8,15 @@ import type { RoomMoveReason } from "@otelpanel/contracts";
 import { Button } from "../../components/ui/Button.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
-import type { AvailableRoom, RoomMoveDialogProps } from "./RoomMoveDialog.types.js";
+import type { AvailableRoom, RoomMoveDialogProps, RoomMoveReasonOption } from "./RoomMoveDialog.types.js";
+import { isComplimentaryUpgradeEligible } from "./roomMove.js";
 
-const reasonOptions: Array<{ value: RoomMoveReason; label: string }> = [
+const reasonOptions: RoomMoveReasonOption[] = [
   { value: "guest_request", label: "Misafir talebi" },
   { value: "maintenance", label: "Bakım ihtiyacı" },
   { value: "room_issue", label: "Oda sorunu" },
   { value: "operational", label: "Operasyonel neden" },
+  { value: "complimentary_upgrade", label: "Ücretsiz upgrade" },
   { value: "other", label: "Diğer" },
 ];
 
@@ -25,6 +27,9 @@ export function RoomMoveDialog({ booking, rooms, propertyId, businessDate, open,
   const [reason, setReason] = useState<RoomMoveReason | "">("");
   const [note, setNote] = useState("");
   const sourceRoom = activeRooms.find((room) => room.id === bookingRoomId);
+  const sourceInventoryRoom = rooms.find((room) => room.id === sourceRoom?.roomId);
+  const targetRoom = rooms.find((room) => room.id === targetRoomId);
+  const isHigherRoomType = isComplimentaryUpgradeEligible(sourceInventoryRoom, targetRoom);
   const availabilityQuery = useQuery({
     queryKey: ["room-move-availability", propertyId, businessDate, sourceRoom?.checkOut],
     queryFn: () => apiRequest<AvailableRoom[]>(`/rooms/availability?${new URLSearchParams({ propertyId, from: businessDate, to: sourceRoom?.checkOut ?? businessDate }).toString()}`),
@@ -42,6 +47,10 @@ export function RoomMoveDialog({ booking, rooms, propertyId, businessDate, open,
   useEffect(() => {
     setTargetRoomId("");
   }, [bookingRoomId]);
+
+  useEffect(() => {
+    if (reason === "complimentary_upgrade" && !isHigherRoomType) setReason("");
+  }, [isHigherRoomType, reason]);
 
   const assignedGuests = sourceRoom ? booking.guests.filter((guest) => guest.roomId === sourceRoom.roomId) : [];
   const adultCount = assignedGuests.filter((guest) => guest.occupancyType === "adult").length;
@@ -78,19 +87,20 @@ export function RoomMoveDialog({ booking, rooms, propertyId, businessDate, open,
               <Select value={bookingRoomId} onValueChange={setBookingRoomId} options={activeRooms.map((room) => ({ value: room.id, label: `Oda ${room.roomName} · Çıkış ${room.checkOut}` }))} ariaLabel="Değiştirilecek oda" disabled={isPending || activeRooms.length === 1} />
             </div>
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-              <div className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[11px] text-slate-400">Mevcut oda</span><strong className="text-sm text-slate-800">{sourceRoom ? `Oda ${sourceRoom.roomName}` : "—"}</strong></div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[11px] text-slate-400">Mevcut oda</span><strong className="block text-sm text-slate-800">{sourceRoom ? `Oda ${sourceRoom.roomName}` : "—"}</strong><span className="mt-0.5 block text-[11px] text-slate-500">{sourceInventoryRoom?.roomTypeName ?? "Oda tipi yok"}</span></div>
               <ArrowRight className="mb-3 text-slate-400" size={18} />
-              <div className="rounded-lg bg-teal-50 px-3 py-2"><span className="block text-[11px] text-teal-600">Yeni oda</span><strong className="text-sm text-teal-900">{rooms.find((room) => room.id === targetRoomId)?.name ? `Oda ${rooms.find((room) => room.id === targetRoomId)?.name}` : "Seçilmedi"}</strong></div>
+              <div className="rounded-lg bg-teal-50 px-3 py-2"><span className="block text-[11px] text-teal-600">Yeni oda</span><strong className="block text-sm text-teal-900">{targetRoom ? `Oda ${targetRoom.name}` : "Seçilmedi"}</strong><span className="mt-0.5 block text-[11px] text-teal-700">{targetRoom?.roomTypeName ?? "Oda tipi seçilmedi"}</span></div>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600">Yeni oda</label>
               <Select value={targetRoomId} onValueChange={setTargetRoomId} options={targetOptions} placeholder={availabilityQuery.isLoading ? "Müsait odalar yükleniyor…" : "Müsait oda seçin"} ariaLabel="Yeni oda" disabled={isPending || availabilityQuery.isLoading || !sourceRoom} />
+              {isHigherRoomType && <p className="mb-0 mt-1.5 text-xs font-medium text-teal-700">Daha yüksek fiyatlı oda tipi seçildi; ücretsiz upgrade olarak kaydedilebilir.</p>}
               {!availabilityQuery.isLoading && sourceRoom && targetOptions.length === 0 && <p className="mb-0 mt-1.5 text-xs text-amber-700">Kalan konaklama süresi için uygun ve müsait oda bulunamadı.</p>}
               {availabilityQuery.error && <p className="mb-0 mt-1.5 text-xs text-red-600">Müsait odalar yüklenemedi.</p>}
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600">Değişiklik nedeni</label>
-              <Select value={reason} onValueChange={(value) => setReason(value as RoomMoveReason)} options={reasonOptions} placeholder="Neden seçin" ariaLabel="Oda değişikliği nedeni" disabled={isPending} />
+              <Select value={reason} onValueChange={(value) => setReason(value as RoomMoveReason)} options={reasonOptions.map((option) => option.value === "complimentary_upgrade" ? { ...option, disabled: !isHigherRoomType } : option)} placeholder="Neden seçin" ariaLabel="Oda değişikliği nedeni" disabled={isPending} />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-slate-600" htmlFor="room-move-note">Açıklama <span className="font-normal text-slate-400">(isteğe bağlı)</span></label>

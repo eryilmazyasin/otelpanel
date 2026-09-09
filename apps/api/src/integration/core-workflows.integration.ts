@@ -17,6 +17,7 @@ const fixture = {
   secondaryPropertyId: randomUUID(),
   ownerId: randomUUID(),
   roomTypeId: randomUUID(),
+  deluxeRoomTypeId: randomUUID(),
   roomIds: [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const,
 };
 
@@ -120,7 +121,8 @@ beforeAll(async () => {
     await fixtureDatabase.db.insert(properties).values({ id: fixture.secondaryPropertyId, tenantId: fixture.tenantId, name: "Diğer Test Oteli", timezone: "Europe/Istanbul", businessDayCutoff: "04:00:00", currency: "TRY" });
     await fixtureDatabase.db.insert(propertyMemberships).values({ tenantId: fixture.tenantId, propertyId: fixture.propertyId, userId: fixture.ownerId, role: "owner" });
     await fixtureDatabase.db.insert(roomTypes).values({ id: fixture.roomTypeId, tenantId: fixture.tenantId, propertyId: fixture.propertyId, name: "Standart", capacityAdults: 2, capacityChildren: 1, defaultNightlyRateMinor: 0n });
-    await fixtureDatabase.db.insert(rooms).values(fixture.roomIds.map((id, index) => ({ id, tenantId: fixture.tenantId, propertyId: fixture.propertyId, roomTypeId: fixture.roomTypeId, name: `${101 + index}` })));
+    await fixtureDatabase.db.insert(roomTypes).values({ id: fixture.deluxeRoomTypeId, tenantId: fixture.tenantId, propertyId: fixture.propertyId, name: "Deluxe", capacityAdults: 2, capacityChildren: 1, defaultNightlyRateMinor: 10_000n });
+    await fixtureDatabase.db.insert(rooms).values(fixture.roomIds.map((id, index) => ({ id, tenantId: fixture.tenantId, propertyId: fixture.propertyId, roomTypeId: index === 6 ? fixture.deluxeRoomTypeId : fixture.roomTypeId, name: `${101 + index}` })));
     await fixtureDatabase.db.insert(roomHousekeeping).values(fixture.roomIds.map((roomId) => ({ tenantId: fixture.tenantId, propertyId: fixture.propertyId, roomId, status: "clean" as const, changedBy: fixture.ownerId })));
   } finally {
     await fixtureDatabase.client.end();
@@ -283,6 +285,61 @@ describe("booking inventory integration", () => {
     expect(updatedResponse.statusCode, updatedResponse.body).toBe(200);
     const updatedVersion = (updatedResponse.json() as { data: { version: number } }).data.version;
     expect((await runBookingAction(booking.body.data.id, "cancel", updatedVersion)).statusCode).toBe(200);
+  });
+
+  it("records a complimentary upgrade only when moving to a higher room type", async () => {
+    const booking = await createBooking([fixture.roomIds[0]], addDays(today, -1), addDays(today, 1), `P-${randomUUID()}`, "5000");
+    expect(booking.response.statusCode).toBe(201);
+    const checkedInResponse = await runBookingAction(booking.body.data.id, "check-in", booking.body.data.version);
+    expect(checkedInResponse.statusCode).toBe(200);
+    const checkedInVersion = (checkedInResponse.json() as { data: { version: number } }).data.version;
+
+    const upgradeResponse = await app.inject({
+      method: "POST",
+      url: `/v1/bookings/${booking.body.data.id}/move-room`,
+      headers: mutationHeaders(),
+      payload: {
+        version: checkedInVersion,
+        bookingRoomId: booking.body.data.rooms[0]?.id,
+        targetRoomId: fixture.roomIds[6],
+        reason: "complimentary_upgrade",
+      },
+    });
+    expect(upgradeResponse.statusCode, upgradeResponse.body).toBe(200);
+    const upgrade = (upgradeResponse.json() as { data: { bookingRoomId: string; version: number; previousRoomTypeName: string; roomTypeName: string; isComplimentaryUpgrade: boolean } }).data;
+    expect(upgrade).toMatchObject({ previousRoomTypeName: "Standart", roomTypeName: "Deluxe", isComplimentaryUpgrade: true });
+
+    const bookingResponse = await app.inject({ method: "GET", url: `/v1/bookings/${booking.body.data.id}`, headers: authHeaders() });
+    expect(bookingResponse.statusCode, bookingResponse.body).toBe(200);
+    expect((bookingResponse.json() as { data: { rooms: Array<{ roomId: string; nightlyRateMinor: string; occupancyStatus: string }> } }).data.rooms)
+      .toContainEqual(expect.objectContaining({ roomId: fixture.roomIds[6], nightlyRateMinor: "5000", occupancyStatus: "checked_in" }));
+
+    const invalidDowngrade = await app.inject({
+      method: "POST",
+      url: `/v1/bookings/${booking.body.data.id}/move-room`,
+      headers: mutationHeaders(),
+      payload: {
+        version: upgrade.version,
+        bookingRoomId: upgrade.bookingRoomId,
+        targetRoomId: fixture.roomIds[0],
+        reason: "complimentary_upgrade",
+      },
+    });
+    expect(invalidDowngrade.statusCode).toBe(400);
+    expect((invalidDowngrade.json() as { error: { message: string } }).error.message).toContain("daha yüksek");
+
+    const historyResponse = await app.inject({ method: "GET", url: `/v1/bookings/${booking.body.data.id}/history`, headers: authHeaders() });
+    expect(historyResponse.statusCode, historyResponse.body).toBe(200);
+    expect((historyResponse.json() as { data: Array<{ action: string; metadata: Record<string, unknown> }> }).data)
+      .toContainEqual(expect.objectContaining({ action: "booking.room_moved", metadata: expect.objectContaining({ previousRoomTypeName: "Standart", roomTypeName: "Deluxe", reason: "complimentary_upgrade" }) }));
+
+    expect((await runBookingAction(booking.body.data.id, "check-out", upgrade.version)).statusCode).toBe(200);
+    await Promise.all([fixture.roomIds[0], fixture.roomIds[6]].map((roomId) => app.inject({
+      method: "PATCH",
+      url: `/v1/rooms/${roomId}/housekeeping-status`,
+      headers: authHeaders(),
+      payload: { status: "clean" },
+    })));
   });
 
   it("rejects room moves and stay extensions that conflict with active reservations", async () => {

@@ -1611,16 +1611,22 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         id: bookingRooms.id,
         roomId: bookingRooms.roomId,
         roomName: rooms.name,
+        roomTypeId: roomTypes.id,
+        roomTypeName: roomTypes.name,
+        roomTypeDefaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
         checkIn: bookingRooms.checkIn,
         checkOut: bookingRooms.checkOut,
         nightlyRateMinor: bookingRooms.nightlyRateMinor,
         baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
         rateSource: bookingRooms.rateSource,
-      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(and(
-        eq(bookingRooms.id, input.bookingRoomId),
-        eq(bookingRooms.bookingId, bookingId),
-        eq(bookingRooms.occupancyStatus, "checked_in"),
-      )).limit(1);
+      }).from(bookingRooms)
+        .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
+        .where(and(
+          eq(bookingRooms.id, input.bookingRoomId),
+          eq(bookingRooms.bookingId, bookingId),
+          eq(bookingRooms.occupancyStatus, "checked_in"),
+        )).limit(1);
       if (!sourceRoom) throw new AppError(404, "NOT_FOUND", "Değiştirilecek aktif oda bu rezervasyonda bulunamadı.");
       if (sourceRoom.roomId === input.targetRoomId) throw new AppError(400, "VALIDATION_ERROR", "Yeni oda mevcut odadan farklı olmalıdır.");
       if (sourceRoom.checkOut <= businessDate) {
@@ -1630,6 +1636,9 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const [targetRoom] = await tx.select({
         id: rooms.id,
         name: rooms.name,
+        roomTypeId: roomTypes.id,
+        roomTypeName: roomTypes.name,
+        roomTypeDefaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
         capacityAdults: roomTypes.capacityAdults,
         capacityChildren: roomTypes.capacityChildren,
         housekeepingStatus: roomHousekeeping.status,
@@ -1642,6 +1651,11 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           eq(rooms.isActive, true),
         )).limit(1);
       if (!targetRoom) throw new AppError(400, "VALIDATION_ERROR", "Seçilen yeni oda bu tesise ait veya aktif değil.");
+      const isHigherRoomType = targetRoom.roomTypeId !== sourceRoom.roomTypeId
+        && targetRoom.roomTypeDefaultNightlyRateMinor > sourceRoom.roomTypeDefaultNightlyRateMinor;
+      if (input.reason === "complimentary_upgrade" && !isHigherRoomType) {
+        throw new AppError(400, "VALIDATION_ERROR", "Ücretsiz upgrade yalnızca varsayılan fiyatı daha yüksek farklı bir oda tipine geçişte seçilebilir.");
+      }
       if (targetRoom.housekeepingStatus !== "clean" && targetRoom.housekeepingStatus !== "inspected") {
         throw new AppError(409, "CONFLICT", `Oda ${targetRoom.name} henüz konaklama için hazır değil.`);
       }
@@ -1733,8 +1747,13 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         bookingRoomId: activeBookingRoomId,
         previousRoomId: sourceRoom.roomId,
         previousRoomName: sourceRoom.roomName,
+        previousRoomTypeId: sourceRoom.roomTypeId,
+        previousRoomTypeName: sourceRoom.roomTypeName,
         roomId: targetRoom.id,
         roomName: targetRoom.name,
+        roomTypeId: targetRoom.roomTypeId,
+        roomTypeName: targetRoom.roomTypeName,
+        isComplimentaryUpgrade: input.reason === "complimentary_upgrade",
         movedOn: businessDate,
       };
       await tx.insert(auditLogs).values({

@@ -95,6 +95,12 @@ describe("moveBookingRoomSchema", () => {
       reason: "guest_request",
       note: "  Daha sessiz oda istedi.  ",
     }).note).toBe("Daha sessiz oda istedi.");
+    expect(moveBookingRoomSchema.safeParse({
+      version: 4,
+      bookingRoomId: "b231ead4-1a23-4f60-9d93-8e9f510d6200",
+      targetRoomId: "e04dc97c-1c63-4ed3-bd72-296552833c56",
+      reason: "complimentary_upgrade",
+    }).success).toBe(true);
   });
 
   it("rejects an unknown move reason", () => {

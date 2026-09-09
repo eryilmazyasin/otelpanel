@@ -9,6 +9,14 @@ export type AvailableRoom = {
   roomTypeName: string;
 };
 
+export type RoomMoveReasonOption = {
+  value: RoomMoveReason;
+  label: string;
+  disabled?: boolean;
+};
+
+export type RoomMovePricingRoom = Pick<Room, "roomTypeId" | "defaultNightlyRateMinor">;
+
 export type RoomMoveInput = {
   bookingRoomId: string;
   targetRoomId: string;

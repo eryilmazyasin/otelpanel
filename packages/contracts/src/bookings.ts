@@ -156,6 +156,7 @@ export const roomMoveReasonSchema = z.enum([
   "maintenance",
   "room_issue",
   "operational",
+  "complimentary_upgrade",
   "other",
 ]);
 
