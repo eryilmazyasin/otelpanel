@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
 
 const validForm = {
+  source: "direct",
   customerId: "",
   primaryRoomId: "room-1",
   firstName: "Ayşe",
@@ -34,6 +35,12 @@ const validEditForm = {
 } as const;
 
 describe("reservation form validation", () => {
+  it("defaults the reservation source to direct", () => {
+    const { source: _source, ...formWithoutSource } = validForm;
+
+    expect(reservationFormSchema.parse(formWithoutSource).source).toBe("direct");
+  });
+
   it("accepts a checkout date after check-in", () => {
     expect(reservationFormSchema.safeParse(validForm).success).toBe(true);
   });

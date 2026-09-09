@@ -19,6 +19,7 @@ import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import { Select } from "../../components/ui/Select.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
+import { bookingSourceOptions, getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Folio, ReservationDrawerProps } from "../../types.js";
@@ -74,6 +75,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const form = useForm<ReservationFormValues>({
     resolver: zodResolver(reservationFormSchema),
     defaultValues: {
+      source: "direct",
       customerId: "",
       primaryRoomId: "",
       firstName: "",
@@ -102,6 +104,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     if (!open || booking) return;
     const checkIn = selection?.checkIn ?? today;
     form.reset({
+      source: "direct",
       customerId: "",
       primaryRoomId: defaultRoomId,
       firstName: "",
@@ -153,7 +156,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       body: JSON.stringify({
         propertyId: session?.property.id,
         currency: session?.property.currency,
-        source: "direct",
+        source: values.source ?? "direct",
         notes: values.notes || undefined,
         primaryGuest: {
           customerId: values.customerId || undefined,
@@ -330,7 +333,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     };
 
     return (<>
-      <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]}`} open={open} onOpenChange={closeExistingSafely}>
+      <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]} · ${getBookingSourceLabel(booking.source)}`} open={open} onOpenChange={closeExistingSafely}>
         {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onDirtyChange={setIsStayEditorDirty} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
         <div className="space-y-2">
           {booking.rooms.map((room) => (
@@ -577,6 +580,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
             {allSelectedRoomsFull && selectedRooms.length > 0 && <p className="m-0 text-xs font-medium text-amber-700">Seçilen odaların yetişkin ve çocuk kapasitesi doldu.</p>}
           </div>
         </fieldset>
+        <div className="text-xs font-medium text-slate-600"><label htmlFor="reservation-source">Rezervasyon kaynağı</label><Controller control={form.control} name="source" render={({ field }) => <Select id="reservation-source" name={field.name} value={field.value ?? "direct"} onValueChange={field.onChange} options={bookingSourceOptions} ariaLabel="Rezervasyon kaynağı" className="mt-1.5" />} /></div>
         <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
         {createMutation.error && <p className="text-sm text-red-600">{createMutation.error.message}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button disabled={createMutation.isPending}>{createMutation.isPending ? "Kaydediliyor…" : "Rezervasyonu kaydet"}</Button></div>

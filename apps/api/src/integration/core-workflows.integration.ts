@@ -59,7 +59,7 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
     payload: {
       propertyId: fixture.propertyId,
       currency: "TRY",
-      source: "integration-test",
+      source: "direct",
       rooms: roomIds.map((roomId) => ({ roomId, checkIn, checkOut, nightlyRateMinor })),
       primaryGuest: {
         roomId: roomIds[0],

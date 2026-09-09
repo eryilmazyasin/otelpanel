@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRoun
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListStatus } from "@otelpanel/contracts";
+import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListSource, ReservationListStatus } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -13,6 +13,7 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { Select } from "../../components/ui/Select.js";
 import { ApiClientError, apiRequest } from "../../lib/api.js";
+import { bookingSourceOptions, getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { Booking, Room } from "../../types.js";
@@ -45,6 +46,10 @@ const sortOptions = [
   { value: "check_out_asc", label: "Çıkış · Eskiden yeniye" },
   { value: "check_out_desc", label: "Çıkış · Yeniden eskiye" },
 ] satisfies Array<{ value: ReservationListSort; label: string }>;
+const sourceFilterOptions = [
+  { value: "all", label: "Tüm kaynaklar" },
+  ...bookingSourceOptions,
+] satisfies Array<{ value: ReservationListSource; label: string }>;
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
 export function ReservationsPage() {
@@ -53,16 +58,17 @@ export function ReservationsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [detailOpenError, setDetailOpenError] = useState<string | null>(null);
   const urlState = resolveReservationListUrlState(searchParams);
-  const { search, status, sort, from, to, page, bookingId } = urlState;
+  const { search, status, source, sort, from, to, page, bookingId } = urlState;
   const canonicalSearch = createReservationListSearchParams(urlState).toString();
   const deferredSearch = useDeferredValue(search.trim());
   const reservationsQuery = useQuery({
-    queryKey: ["bookings", "search", propertyId, deferredSearch, status, sort, from, to, page],
+    queryKey: ["bookings", "search", propertyId, deferredSearch, status, source, sort, from, to, page],
     queryFn: () => {
       const params = new URLSearchParams({
         propertyId,
         search: deferredSearch,
         status,
+        source,
         sort,
         limit: String(pageSize),
         offset: String((page - 1) * pageSize),
@@ -86,7 +92,7 @@ export function ReservationsPage() {
   });
   const result = reservationsQuery.data;
   const items = result?.items ?? [];
-  const hasActiveFilters = Boolean(search || status !== "all" || sort !== "created_desc" || from || to);
+  const hasActiveFilters = Boolean(search || status !== "all" || source !== "all" || sort !== "created_desc" || from || to);
   const selectedSortLabel = sortOptions.find((option) => option.value === sort)?.label;
   useEffect(() => {
     if (canonicalSearch !== searchParams.toString()) setSearchParams(new URLSearchParams(canonicalSearch), { replace: true });
@@ -108,11 +114,12 @@ export function ReservationsPage() {
     setSearchParams(createReservationListSearchParams({ ...urlState, ...patch }), { replace });
   };
   const changeStatus = (value: ReservationListStatus) => updateUrlState({ status: value, page: 1 });
+  const changeSource = (value: string) => updateUrlState({ source: value as ReservationListSource, page: 1 });
   const changeSort = (value: string) => updateUrlState({ sort: value as ReservationListSort, page: 1 });
   const changeSearch = (value: string) => updateUrlState({ search: value, page: 1 }, true);
   const changeFrom = (value: string) => updateUrlState({ from: value, to: to && to < value ? value : to, page: 1 });
   const changeTo = (value: string) => updateUrlState({ to: value, from: from && from > value ? value : from, page: 1 });
-  const clearFilters = () => updateUrlState({ search: "", status: "all", sort: "created_desc", from: "", to: "", page: 1 });
+  const clearFilters = () => updateUrlState({ search: "", status: "all", source: "all", sort: "created_desc", from: "", to: "", page: 1 });
   const openBooking = (booking: ReservationListItem) => {
     setCreateOpen(false);
     setDetailOpenError(null);
@@ -151,6 +158,7 @@ export function ReservationsPage() {
       <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="w-full sm:w-48"><label htmlFor="reservation-filter-from" className="text-xs font-medium text-slate-600">Konaklama başlangıcı</label><DatePicker id="reservation-filter-from" value={from} onValueChange={changeFrom} placeholder="Başlangıç seçin" ariaLabel="Konaklama başlangıç tarihi" className="mt-1 h-8 rounded-md px-2.5 text-xs [&_svg]:size-3.5" /></div>
         <div className="w-full sm:w-48"><label htmlFor="reservation-filter-to" className="text-xs font-medium text-slate-600">Konaklama bitişi</label><DatePicker id="reservation-filter-to" value={to} onValueChange={changeTo} placeholder="Bitiş seçin" ariaLabel="Konaklama bitiş tarihi" className="mt-1 h-8 rounded-md px-2.5 text-xs [&_svg]:size-3.5" /></div>
+        <div className="w-full sm:w-48"><label htmlFor="reservation-source-filter" className="text-xs font-medium text-slate-600">Rezervasyon kaynağı</label><Select id="reservation-source-filter" value={source} onValueChange={changeSource} options={sourceFilterOptions} ariaLabel="Rezervasyon kaynağı filtresi" size="sm" className="mt-1" /></div>
         <div className="w-full sm:w-64"><label htmlFor="reservation-sort" className="text-xs font-medium text-slate-600">Sıralama</label><Select id="reservation-sort" value={sort} onValueChange={changeSort} options={sortOptions} ariaLabel="Rezervasyon sıralaması" size="sm" className="mt-1 [&>span]:truncate" /></div>
       </div>
       {hasActiveFilters && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -158,6 +166,7 @@ export function ReservationsPage() {
           <span className="text-xs font-medium text-slate-500">Aktif filtreler</span>
           {search && <button type="button" onClick={() => changeSearch("")} className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Arama filtresini kaldır"><span className="truncate">Arama: {search}</span><X size={12} className="shrink-0 text-slate-400" /></button>}
           {status !== "all" && <button type="button" onClick={() => changeStatus("all")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Durum filtresini kaldır"><span>Durum: {filterLabels[status]}</span><X size={12} className="text-slate-400" /></button>}
+          {source !== "all" && <button type="button" onClick={() => changeSource("all")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Kaynak filtresini kaldır"><span>Kaynak: {getBookingSourceLabel(source)}</span><X size={12} className="text-slate-400" /></button>}
           {from && <button type="button" onClick={() => updateUrlState({ from: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Başlangıç tarihi filtresini kaldır"><span>Başlangıç: {formatDate(from)}</span><X size={12} className="text-slate-400" /></button>}
           {to && <button type="button" onClick={() => updateUrlState({ to: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Bitiş tarihi filtresini kaldır"><span>Bitiş: {formatDate(to)}</span><X size={12} className="text-slate-400" /></button>}
           {sort !== "created_desc" && <button type="button" onClick={() => changeSort("created_desc")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Sıralama seçimini sıfırla"><span>Sıralama: {selectedSortLabel}</span><X size={12} className="text-slate-400" /></button>}
@@ -173,13 +182,14 @@ export function ReservationsPage() {
       {!reservationsQuery.isLoading && !reservationsQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
           <table className="w-full border-collapse text-left">
-            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Misafir</th><th className="px-4 py-3">Konaklama</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">Rezervasyon kodu</th><th className="w-12 px-4 py-3"><span className="sr-only">Detay</span></th></tr></thead>
+            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Misafir</th><th className="px-4 py-3">Konaklama</th><th className="px-4 py-3">Kaynak</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">Rezervasyon kodu</th><th className="w-12 px-4 py-3"><span className="sr-only">Detay</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((booking) => {
                 const isOpening = bookingId === booking.id && bookingQuery.isLoading;
                 return <tr key={booking.id} tabIndex={0} onClick={() => openBooking(booking)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openBooking(booking); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
                   <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span></td>
                   <td className="px-4 py-3"><span className="block text-sm text-slate-700">Oda {booking.roomNames.join(", ")}</span><span className="mt-1 block text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span></td>
+                  <td className="px-4 py-3 text-xs font-medium text-slate-600">{getBookingSourceLabel(booking.source)}</td>
                   <td className="px-4 py-3"><span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></td>
                   <td className="px-4 py-3 font-medium text-slate-600">{booking.confirmationCode}</td>
                   <td className="px-4 py-3 text-right text-slate-400">{isOpening ? <span className="text-xs">Açılıyor…</span> : <ChevronRight className="ml-auto" size={16} />}</td>
@@ -192,7 +202,7 @@ export function ReservationsPage() {
         <div className="grid gap-2.5 md:hidden">
           {items.map((booking) => <button key={booking.id} type="button" onClick={() => openBooking(booking)} className="focus-ring rounded-xl border border-slate-200 bg-white p-4 text-left">
             <span className="flex items-start justify-between gap-3"><strong className="min-w-0 truncate text-sm font-semibold text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></span>
-            <span className="mt-2 block text-xs text-slate-500">Oda {booking.roomNames.join(", ")} · {booking.confirmationCode}</span>
+            <span className="mt-2 block text-xs text-slate-500">Oda {booking.roomNames.join(", ")} · {booking.confirmationCode} · {getBookingSourceLabel(booking.source)}</span>
             <span className="mt-3 block border-t border-slate-100 pt-3 text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span>
           </button>)}
         </div>
@@ -203,7 +213,7 @@ export function ReservationsPage() {
         </div>
       </>}
 
-      {!reservationsQuery.isLoading && !reservationsQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><ClipboardList className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Rezervasyon bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama, durum veya tarih filtrelerini değiştirin.</p></div>}
+      {!reservationsQuery.isLoading && !reservationsQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><ClipboardList className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Rezervasyon bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama, durum, kaynak veya tarih filtrelerini değiştirin.</p></div>}
 
       <ReservationDrawer
         booking={createOpen ? null : bookingQuery.data ?? null}

@@ -10,6 +10,17 @@ export const bookingStatusSchema = z.enum([
   "no_show",
 ]);
 
+export const bookingSourceSchema = z.enum([
+  "direct",
+  "phone",
+  "walk_in",
+  "booking_com",
+  "expedia",
+  "airbnb",
+  "agency",
+  "other",
+]);
+
 export const cancellationReasonSchema = z.enum([
   "guest_request",
   "duplicate",
@@ -55,7 +66,7 @@ export const bookingRoomInputSchema = z.object({
 export const createBookingSchema = z.object({
   propertyId: uuidSchema,
   currency: currencySchema.default("TRY"),
-  source: z.string().trim().max(50, "Rezervasyon kaynağı en fazla 50 karakter olabilir.").default("direct"),
+  source: bookingSourceSchema.default("direct"),
   notes: z.string().trim().max(2000, "Resepsiyon notu en fazla 2000 karakter olabilir.").optional(),
   rooms: z.array(bookingRoomInputSchema).min(1, "Rezervasyona en az bir oda eklenmelidir."),
   primaryGuest: guestInputSchema,
@@ -170,6 +181,18 @@ export const reservationListStatusSchema = z.enum([
   "no_show",
 ]);
 
+export const reservationListSourceSchema = z.enum([
+  "all",
+  "direct",
+  "phone",
+  "walk_in",
+  "booking_com",
+  "expedia",
+  "airbnb",
+  "agency",
+  "other",
+]);
+
 export const reservationListSortSchema = z.enum([
   "created_desc",
   "created_asc",
@@ -183,6 +206,7 @@ export const reservationListQuerySchema = z.object({
   propertyId: uuidSchema,
   search: z.string().trim().max(100, "Arama metni en fazla 100 karakter olabilir.").default(""),
   status: reservationListStatusSchema.default("all"),
+  source: reservationListSourceSchema.default("all"),
   sort: reservationListSortSchema.default("created_desc"),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
@@ -198,6 +222,7 @@ export const reservationListItemSchema = z.object({
   confirmationCode: z.string(),
   status: bookingStatusSchema,
   currency: currencySchema,
+  source: bookingSourceSchema,
   primaryGuestName: z.string().nullable(),
   roomNames: z.array(z.string()),
   guestCount: z.number().int().nonnegative(),
@@ -280,6 +305,7 @@ export const dailyOperationsSummarySchema = z.object({
 });
 
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;
+export type BookingSource = z.infer<typeof bookingSourceSchema>;
 export type CancellationReason = z.infer<typeof cancellationReasonSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
@@ -294,6 +320,7 @@ export type DailyOperationsSummary = z.infer<typeof dailyOperationsSummarySchema
 export type BookingHistoryAction = z.infer<typeof bookingHistoryActionSchema>;
 export type BookingHistoryEntry = z.infer<typeof bookingHistoryEntrySchema>;
 export type ReservationListStatus = z.infer<typeof reservationListStatusSchema>;
+export type ReservationListSource = z.infer<typeof reservationListSourceSchema>;
 export type ReservationListSort = z.infer<typeof reservationListSortSchema>;
 export type ReservationListItem = z.infer<typeof reservationListItemSchema>;
 export type ReservationListResponse = z.infer<typeof reservationListResponseSchema>;

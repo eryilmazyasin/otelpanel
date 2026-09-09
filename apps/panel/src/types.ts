@@ -1,4 +1,4 @@
-import type { BookingStatus, CancellationReason, HousekeepingStatus, Role, SessionContext } from "@otelpanel/contracts";
+import type { BookingSource, BookingStatus, CancellationReason, HousekeepingStatus, Role, SessionContext } from "@otelpanel/contracts";
 
 export type ApiEnvelope<T> = { data: T; meta: { requestId: string } };
 
@@ -49,7 +49,7 @@ export type Booking = {
   confirmationCode: string;
   status: BookingStatus;
   currency: string;
-  source: string;
+  source: BookingSource;
   notes: string | null;
   cancellationReason: CancellationReason | null;
   cancellationNote: string | null;

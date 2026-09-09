@@ -164,14 +164,16 @@ Mevcut davranış:
 - Listeye işletme sahibi, yönetici ve resepsiyon rolleri erişebilir; kat hizmetleri rolü menü öğesini göremez ve doğrudan adresle erişemez.
 - Misafir adı, oda adı veya rezervasyon koduyla büyük/küçük harf duyarsız arama yapılabilir.
 - Liste `Onaylandı`, `Konaklıyor`, `Çıkış yaptı`, `İptal` ve `Gelmedi` durumlarına göre filtrelenebilir.
+- Yeni rezervasyonda kaynak `Doğrudan`, `Telefon`, `Walk-in`, `Booking.com`, `Expedia`, `Airbnb`, `Acente` veya `Diğer` olarak seçilir; form varsayılan olarak `Doğrudan` ile açılır.
+- Rezervasyon kaynağı masaüstü ve mobil listede ve rezervasyon detayında gösterilir. Liste tek bir kaynağa göre filtrelenebilir.
 - Durum sayaçları seçili arama ve tarih kapsamındaki kayıtları gösterir; seçili durum yalnızca liste sonuçlarını daraltır.
 - İsteğe bağlı başlangıç ve bitiş tarihleri, seçilen takvim günlerinden en az birinde konaklama kaydı bulunan rezervasyonları getirir. Check-out günü envantere dahil olmadığı için yalnızca o gün çıkış yapan kayıt o günün konaklama sonucuna dahil edilmez.
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
 - Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
-- Arama, durum, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
-- Varsayılanlardan farklı arama, durum, tarih ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
-- Varsayılan filtreler URL'de gösterilmez; geçersiz durum, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
-- Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, durum ve rezervasyon kodu gösterilir.
+- Arama, durum, kaynak, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
+- Varsayılanlardan farklı arama, durum, kaynak, tarih ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
+- Varsayılan filtreler URL'de gösterilmez; geçersiz durum, kaynak, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
+- Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum ve rezervasyon kodu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
 - Geçersiz, bulunamayan veya kullanıcının erişemediği rezervasyon kimliği URL'den temizlenir ve detay açılmaz.
 - Aynı sayfadan yeni rezervasyon oluşturulabilir; henüz kaydı bulunmayan yeni rezervasyon formu URL'de kalıcı bir detay durumu oluşturmaz.
@@ -181,28 +183,31 @@ Manuel test:
 1. Sol menüden `Rezervasyonlar` sayfasını açıp `Takvim` ekranının ayrı menü öğesi olarak kaldığını kontrol edin.
 2. Misafir adı, ek konaklayan adı, oda adı ve rezervasyon koduyla ayrı ayrı arama yapın.
 3. Her durum filtresini seçerek yalnızca ilgili rezervasyonların geldiğini ve sayaçların arama kapsamına göre güncellendiğini kontrol edin.
-4. Yalnız başlangıç, yalnız bitiş ve iki tarih birlikte seçilerek konaklama tarih filtresini kontrol edin.
-5. Bir rezervasyonun check-out gününü tek günlük filtre olarak seçip bu kaydın o gün konaklıyor sonucu vermediğini kontrol edin.
-6. Tarihleri ters sırada seçmeyi deneyin; arayüzün tarih aralığını geçerli sırada tuttuğunu kontrol edin.
-7. 25'ten fazla eşleşen kayıtla sonraki ve önceki sayfa düğmelerini, toplam kayıt bilgisini ve sayfa sınırlarını kontrol edin.
-8. Masaüstünde bir tablo satırını, mobil görünümde bir kartı seçerek doğru rezervasyon detayının açıldığını kontrol edin.
-9. `Yeni rezervasyon` ile kayıt oluşturup yeni kaydın listeye geldiğini kontrol edin.
-10. Kat hizmetleri rolünde menü öğesinin görünmediğini ve `/reservations` adresinin kat hizmetleri sayfasına yönlendirdiğini kontrol edin.
-11. Arama, durum, tarih ve ikinci sayfa seçiliyken tarayıcıyı yenileyip aynı sonuç görünümünün korunduğunu kontrol edin.
-12. Filtreleri birkaç kez değiştirip tarayıcının geri ve ileri düğmeleriyle önceki seçimlere dönülebildiğini kontrol edin; arama yazarken her harf için ayrı geçmiş adımı oluşmadığını doğrulayın.
-13. URL'ye geçersiz durum, tarih, ters tarih aralığı ve negatif sayfa değeri girip parametrelerin güvenli biçimde temizlendiğini kontrol edin.
-14. Bir liste satırından rezervasyon detayını açıp sayfayı yenileyin; aynı detayın tekrar açıldığını kontrol edin.
-15. Bir rezervasyon detayını açtıktan sonra tarayıcı geri düğmesiyle kapandığını, ileri düğmesiyle yeniden açıldığını kontrol edin.
-16. URL'ye geçersiz veya erişilemeyen bir rezervasyon kimliği girip parametrenin temizlendiğini ve kullanıcıya açıklayıcı uyarı gösterildiğini kontrol edin.
-17. `Yeni rezervasyon` formunu açıp sayfayı yenileyin; boş oluşturma formunun kendiliğinden yeniden açılmadığını kontrol edin.
-18. Oluşturulma, giriş ve çıkış tarihi sıralamalarını iki yönde de seçip kayıtların doğru sıraya geldiğini kontrol edin.
-19. Farklı giriş veya çıkış tarihleri olan birden fazla odalı rezervasyonda sıralamanın en erken giriş ve en geç çıkış tarihine göre yapıldığını kontrol edin.
-20. Sıralamayı değiştirince listenin ilk sayfaya döndüğünü ve sayfa yenilendiğinde seçimin korunduğunu kontrol edin.
-21. Birden fazla arama, durum, tarih ve sıralama ölçütü seçip aktif filtre etiketlerinin doğru bilgileri gösterdiğini kontrol edin.
-22. Etiketleri ayrı ayrı kaldırın; yalnızca seçilen ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
-23. Birden fazla ölçüt etkinken `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve aktif filtre özetinin gizlendiğini kontrol edin.
+4. Yeni rezervasyon formunu açıp kaynak seçiminin `Doğrudan` geldiğini kontrol edin; farklı kaynaklarla rezervasyonlar oluşturun.
+5. Oluşturulan kaynakların masaüstü ve mobil listede ve rezervasyon detayında doğru etiketle gösterildiğini kontrol edin.
+6. Her kaynak filtresini seçerek yalnızca ilgili rezervasyonların geldiğini ve durum sayaçlarının seçili kaynak kapsamına göre güncellendiğini kontrol edin.
+7. Yalnız başlangıç, yalnız bitiş ve iki tarih birlikte seçilerek konaklama tarih filtresini kontrol edin.
+8. Bir rezervasyonun check-out gününü tek günlük filtre olarak seçip bu kaydın o gün konaklıyor sonucu vermediğini kontrol edin.
+9. Tarihleri ters sırada seçmeyi deneyin; arayüzün tarih aralığını geçerli sırada tuttuğunu kontrol edin.
+10. 25'ten fazla eşleşen kayıtla sonraki ve önceki sayfa düğmelerini, toplam kayıt bilgisini ve sayfa sınırlarını kontrol edin.
+11. Masaüstünde bir tablo satırını, mobil görünümde bir kartı seçerek doğru rezervasyon detayının açıldığını kontrol edin.
+12. `Yeni rezervasyon` ile kayıt oluşturup yeni kaydın listeye geldiğini kontrol edin.
+13. Kat hizmetleri rolünde menü öğesinin görünmediğini ve `/reservations` adresinin kat hizmetleri sayfasına yönlendirdiğini kontrol edin.
+14. Arama, durum, kaynak, tarih ve ikinci sayfa seçiliyken tarayıcıyı yenileyip aynı sonuç görünümünün korunduğunu kontrol edin.
+15. Filtreleri birkaç kez değiştirip tarayıcının geri ve ileri düğmeleriyle önceki seçimlere dönülebildiğini kontrol edin; arama yazarken her harf için ayrı geçmiş adımı oluşmadığını doğrulayın.
+16. URL'ye geçersiz durum, kaynak, tarih, ters tarih aralığı ve negatif sayfa değeri girip parametrelerin güvenli biçimde temizlendiğini kontrol edin.
+17. Bir liste satırından rezervasyon detayını açıp sayfayı yenileyin; aynı detayın tekrar açıldığını kontrol edin.
+18. Bir rezervasyon detayını açtıktan sonra tarayıcı geri düğmesiyle kapandığını, ileri düğmesiyle yeniden açıldığını kontrol edin.
+19. URL'ye geçersiz veya erişilemeyen bir rezervasyon kimliği girip parametrenin temizlendiğini ve kullanıcıya açıklayıcı uyarı gösterildiğini kontrol edin.
+20. `Yeni rezervasyon` formunu açıp sayfayı yenileyin; boş oluşturma formunun kendiliğinden yeniden açılmadığını kontrol edin.
+21. Oluşturulma, giriş ve çıkış tarihi sıralamalarını iki yönde de seçip kayıtların doğru sıraya geldiğini kontrol edin.
+22. Farklı giriş veya çıkış tarihleri olan birden fazla odalı rezervasyonda sıralamanın en erken giriş ve en geç çıkış tarihine göre yapıldığını kontrol edin.
+23. Sıralamayı değiştirince listenin ilk sayfaya döndüğünü ve sayfa yenilendiğinde seçimin korunduğunu kontrol edin.
+24. Birden fazla arama, durum, kaynak, tarih ve sıralama ölçütü seçip aktif filtre etiketlerinin doğru bilgileri gösterdiğini kontrol edin.
+25. Etiketleri ayrı ayrı kaldırın; yalnızca seçilen ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
+26. Birden fazla ölçüt etkinken `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve aktif filtre özetinin gizlendiğini kontrol edin.
 
-Beklenen sonuç: Yetkili kullanıcı tüm rezervasyonları yükü sınırlı bir listede arayıp durum ve konaklama tarihine göre filtreleyebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
+Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gelen yeni rezervasyonlar oluşturabilir; kaynak bilgisi listede ve detayda okunur. Tüm rezervasyonlar yükü sınırlı bir listede aranıp durum, kaynak ve konaklama tarihine göre filtrelenebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
 
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 

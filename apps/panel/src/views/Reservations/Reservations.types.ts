@@ -1,8 +1,9 @@
-import type { ReservationListSort, ReservationListStatus } from "@otelpanel/contracts";
+import type { ReservationListSort, ReservationListSource, ReservationListStatus } from "@otelpanel/contracts";
 
 export type ReservationListUrlState = {
   search: string;
   status: ReservationListStatus;
+  source: ReservationListSource;
   sort: ReservationListSort;
   from: string;
   to: string;

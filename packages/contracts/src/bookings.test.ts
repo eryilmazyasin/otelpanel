@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { cancelBookingActionSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
+import { bookingSourceSchema, cancelBookingActionSchema, createBookingSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
+
+describe("bookingSourceSchema", () => {
+  it("uses direct by default and rejects unsupported sources", () => {
+    const booking = {
+      propertyId: "b231ead4-1a23-4f60-9d93-8e9f510d6200",
+      rooms: [{ roomId: "e04dc97c-1c63-4ed3-bd72-296552833c56", checkIn: "2026-09-10", checkOut: "2026-09-11", nightlyRateMinor: "250000" }],
+      primaryGuest: { roomId: "e04dc97c-1c63-4ed3-bd72-296552833c56", firstName: "Ayşe", lastName: "Yılmaz" },
+    };
+
+    expect(createBookingSchema.parse(booking).source).toBe("direct");
+    expect(bookingSourceSchema.safeParse("social_media").success).toBe(false);
+  });
+});
 
 describe("cancelBookingActionSchema", () => {
   it("requires a cancellation reason", () => {
@@ -108,6 +121,7 @@ describe("reservationListQuerySchema", () => {
       propertyId,
       search: "",
       status: "all",
+      source: "all",
       sort: "created_desc",
       limit: 25,
       offset: 0,
@@ -117,6 +131,11 @@ describe("reservationListQuerySchema", () => {
   it("accepts supported ordering and rejects an unknown ordering", () => {
     expect(reservationListQuerySchema.parse({ propertyId, sort: "check_in_asc" }).sort).toBe("check_in_asc");
     expect(reservationListQuerySchema.safeParse({ propertyId, sort: "guest_name" }).success).toBe(false);
+  });
+
+  it("accepts supported source filters and rejects an unknown source", () => {
+    expect(reservationListQuerySchema.parse({ propertyId, source: "booking_com" }).source).toBe("booking_com");
+    expect(reservationListQuerySchema.safeParse({ propertyId, source: "social_media" }).success).toBe(false);
   });
 
   it("accepts a single-day stay filter and rejects a reversed range", () => {

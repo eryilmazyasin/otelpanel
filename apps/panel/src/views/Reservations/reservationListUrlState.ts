@@ -1,4 +1,4 @@
-import { dateSchema, reservationListSortSchema, reservationListStatusSchema, uuidSchema } from "@otelpanel/contracts";
+import { dateSchema, reservationListSortSchema, reservationListSourceSchema, reservationListStatusSchema, uuidSchema } from "@otelpanel/contracts";
 
 import type { ReservationListUrlState } from "./Reservations.types.js";
 
@@ -18,6 +18,7 @@ export const resolveReservationListUrlState = (searchParams: URLSearchParams): R
   return {
     search: (searchParams.get("q") ?? "").slice(0, 100),
     status: reservationListStatusSchema.catch("all").parse(searchParams.get("status") ?? "all"),
+    source: reservationListSourceSchema.catch("all").parse(searchParams.get("source") ?? "all"),
     sort: reservationListSortSchema.catch("created_desc").parse(searchParams.get("sort") ?? "created_desc"),
     from,
     to: validTo && (!from || validTo >= from) ? validTo : "",
@@ -30,6 +31,7 @@ export const createReservationListSearchParams = (state: ReservationListUrlState
   const params = new URLSearchParams();
   if (state.search) params.set("q", state.search);
   if (state.status !== "all") params.set("status", state.status);
+  if (state.source !== "all") params.set("source", state.source);
   if (state.sort !== "created_desc") params.set("sort", state.sort);
   if (state.from) params.set("from", state.from);
   if (state.to) params.set("to", state.to);

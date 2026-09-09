@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { bookingSourceSchema } from "@otelpanel/contracts";
+
 const reservationRoomFormSchema = z.object({
     roomId: z.string().min(1, "Oda seçin."),
     checkIn: z.iso.date({ error: "Geçerli bir giriş tarihi seçin." }),
@@ -38,6 +40,7 @@ const bookingGuestEditFormSchema = z.object({
 });
 
 export const reservationFormSchema = z.object({
+  source: bookingSourceSchema.default("direct"),
   customerId: z.string().optional(),
   primaryRoomId: z.string().min(1, "Ana misafirin kalacağı odayı seçin."),
   firstName: z.string().trim().min(1, "Ad zorunludur.").max(100, "Ad en fazla 100 karakter olabilir."),

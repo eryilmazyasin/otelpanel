@@ -9,6 +9,7 @@ import {
   bookingHistoryActionSchema,
   bookingListQuerySchema,
   bookingOperationsQuerySchema,
+  bookingSourceSchema,
   cancelBookingActionSchema,
   cancellationReasonSchema,
   createBookingSchema,
@@ -277,6 +278,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         eq(bookings.propertyId, query.propertyId),
         searchCondition,
         stayRangeCondition,
+        query.source === "all" ? undefined : eq(bookings.source, query.source),
       );
       const statusCondition = query.status === "all" ? undefined : eq(bookings.status, query.status);
       const filteredCondition = and(baseCondition, statusCondition);
@@ -301,6 +303,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           confirmationCode: bookings.confirmationCode,
           status: bookings.status,
           currency: bookings.currency,
+          source: bookings.source,
         }).from(bookings)
           .where(filteredCondition)
           .orderBy(...bookingOrder)
@@ -343,6 +346,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           const primaryGuest = assignedGuests.find((guest) => guest.isPrimary);
           return {
             ...booking,
+            source: bookingSourceSchema.catch("other").parse(booking.source),
             primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
             roomNames: [...new Set(assignedRooms.map((room) => room.roomName))],
             guestCount: assignedGuests.length,
