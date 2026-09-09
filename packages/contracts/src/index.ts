@@ -7,4 +7,5 @@ export * from "./common.js";
 export * from "./customers.js";
 export * from "./folios.js";
 export * from "./properties.js";
+export * from "./reports.js";
 export * from "./rooms.js";

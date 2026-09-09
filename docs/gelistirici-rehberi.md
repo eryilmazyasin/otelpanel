@@ -73,6 +73,7 @@ pnpm test:integration
 ```
 
 Bu test paketi `.env` içindeki yerel PostgreSQL sunucusuna bağlanır, benzersiz isimli geçici bir veritabanı oluşturur ve test sonunda yalnızca bu geçici veritabanını kaldırır. Geliştirme veritabanındaki rezervasyonları veya misafirleri kullanmaz.
+Komut, entegrasyon uygulamasını başlatmadan önce `contracts` ve `db` paketlerini otomatik olarak derler; yeni ortak şemaların eski derleme çıktısıyla çalıştırılması önlenir.
 
 ### Veritabanı izolasyon testleri
 

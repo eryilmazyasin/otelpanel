@@ -83,6 +83,10 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 - [ ] `CS-MUS-001` — Misafir arşivleme
 - [ ] `CS-DEN-001` — Son tesis işlemlerini görüntüleme
 
+### 7. Yönetim raporları
+
+- [ ] `CS-RAP-001` — Yedi günlük beklenen doluluk
+
 ## Test sonucu
 
 - [ ] Bütün senaryolar tamamlandı.

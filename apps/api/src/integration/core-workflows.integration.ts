@@ -270,6 +270,20 @@ describe("booking inventory integration", () => {
       vacantRooms: 5,
       occupancyRate: 16.7,
     });
+
+    const forecastResponse = await app.inject({
+      method: "GET",
+      url: `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}&days=7`,
+      headers: authHeaders(),
+    });
+    expect(forecastResponse.statusCode, forecastResponse.body).toBe(200);
+    const forecast = (forecastResponse.json() as {
+      data: { businessDate: string; days: Array<{ date: string; sellableRooms: number; reservedRooms: number; availableRooms: number; outOfServiceRooms: number; occupancyRate: number }> };
+    }).data;
+    expect(forecast.businessDate).toBe(today);
+    expect(forecast.days).toHaveLength(7);
+    expect(forecast.days[0]).toEqual({ date: today, sellableRooms: 6, reservedRooms: 1, availableRooms: 5, outOfServiceRooms: 1, occupancyRate: 16.7 });
+    expect(forecast.days[1]).toEqual({ date: addDays(today, 1), sellableRooms: 7, reservedRooms: 2, availableRooms: 5, outOfServiceRooms: 0, occupancyRate: 28.6 });
   });
 });
 
@@ -399,6 +413,7 @@ describe("authorization and session integration", () => {
     });
     expect(roleChanged.statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getCalendarDateInTimeZone(new Date(), "Europe/Istanbul")}`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
 
     const deactivated = await app.inject({
       method: "PATCH",

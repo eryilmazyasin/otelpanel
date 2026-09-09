@@ -818,3 +818,30 @@ Manuel test:
 14. Güncel işletme gününde `Devam ediyor`, geçmiş bir işletme gününde `Tamamlandı` etiketinin gösterildiğini kontrol edin.
 
 Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez, işletme gününün devam veya tamamlanma durumu otomatik anlaşılır ve kat hizmetleri rolü finansal özete erişemez.
+
+## Yönetim raporları
+
+### CS-RAP-001 — Yedi günlük beklenen doluluk
+
+Mevcut davranış:
+
+- `Raporlar` ekranını yalnızca işletme sahibi ve yönetici rolleri görüntüleyebilir; resepsiyon ve kat hizmetleri rollerine menü bağlantısı ve doğrudan sayfa erişimi verilmez.
+- İlk rapor, tesisin güncel işletme tarihinden başlayan yedi günlük beklenen oda doluluğunu gösterir.
+- Beklenen doluluk, ilgili geceyi kapsayan onaylı ve devam eden rezervasyon odalarını içerir; iptal, gelmedi ve çıkış yapmış oda kayıtlarını içermez.
+- Pasif odalar ile ilgili tarihte aktif satış dışı kaydı bulunan odalar o günün satılabilir kapasitesine dahil edilmez.
+- Her gün için beklenen doluluk yüzdesi, rezerve oda sayısı, satılabilir oda sayısı, müsait oda sayısı ve varsa satış dışı oda sayısı gösterilir.
+- Aynı oda birden fazla sorgu satırına yol açsa bile günlük kapasite ve rezervasyon hesabında bir kez sayılır.
+- Beklenen doluluk ile takvimdeki gerçekleşen günlük doluluk farklı amaçlara sahiptir: beklenen doluluk onaylı rezervasyonları da, gerçekleşen doluluk yalnız check-in yapılmış odaları içerir.
+- Bu aşamada geçmiş doluluk raporu gösterilmez. Odaların geçmiş aktif/pasif kapasite tarihçesi tutulmadan güncel kapasiteyi geçmiş tarihlere uygulayıp yanıltıcı oran üretilmez.
+
+Manuel test:
+
+1. İşletme sahibi veya yönetici olarak `Raporlar` ekranını açın ve bugünden başlayan yedi tarih bulunduğunu kontrol edin.
+2. Gelecek yedi gün içindeki iki gecelik onaylı bir rezervasyon oluşturun; yalnız kapsadığı gecelerde rezerve oda sayısının arttığını doğrulayın.
+3. Rezervasyonu iptal edin veya gelmedi durumuna alın; ilgili günlerde rezerve oda sayısının azaldığını kontrol edin.
+4. Rezervasyonla çakışmayan bir odayı belirli günlerde satış dışına alın; yalnız bu günlerde satılabilir ve satış dışı oda sayılarının değiştiğini kontrol edin.
+5. Bir odayı pasife alın; bütün günlerde satılabilir kapasiteden çıktığını kontrol edin.
+6. Aynı gün için Takvim ekranındaki gerçekleşen dolulukla Raporlar ekranındaki beklenen doluluğu karşılaştırın; henüz check-in yapılmamış onaylı rezervasyon varsa beklenen oranın daha yüksek olabildiğini doğrulayın.
+7. Resepsiyon ve kat hizmetleri rolleriyle `/reports` adresine erişmeyi deneyin.
+
+Beklenen sonuç: Yetkili kullanıcı yaklaşan yedi gecenin beklenen doluluğunu rezervasyon ve oda satış durumu kurallarıyla uyumlu görür; operasyonel gerçekleşen dolulukla projeksiyon birbirine karıştırılmaz ve yetkisiz roller rapora erişemez.
