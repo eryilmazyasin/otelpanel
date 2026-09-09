@@ -25,21 +25,24 @@ export const buildApp = async () => {
   const appDatabase = createDatabase(config.DATABASE_URL);
   const authDatabase = createDatabase(config.DATABASE_ADMIN_URL);
   const app = Fastify({
-    logger: {
-      level: config.NODE_ENV === "production" ? "info" : "debug",
-      redact: {
-        paths: [
-          "req.headers.authorization",
-          "req.headers.cookie",
-          "res.headers.set-cookie",
-          "password",
-          "identityNumber",
-          "phone",
-          "email",
-        ],
-        censor: "[REDACTED]",
-      },
-    },
+    logger:
+      config.NODE_ENV === "test"
+        ? false
+        : {
+            level: config.NODE_ENV === "production" ? "info" : "debug",
+            redact: {
+              paths: [
+                "req.headers.authorization",
+                "req.headers.cookie",
+                "res.headers.set-cookie",
+                "password",
+                "identityNumber",
+                "phone",
+                "email",
+              ],
+              censor: "[REDACTED]",
+            },
+          },
     trustProxy: true,
     requestIdHeader: "x-request-id",
   });

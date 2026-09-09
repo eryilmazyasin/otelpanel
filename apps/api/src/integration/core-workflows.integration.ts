@@ -14,6 +14,7 @@ const ownerPassword = "Integration123!";
 const fixture = {
   tenantId: randomUUID(),
   propertyId: randomUUID(),
+  secondaryPropertyId: randomUUID(),
   ownerId: randomUUID(),
   roomTypeId: randomUUID(),
   roomIds: [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const,
@@ -31,6 +32,24 @@ const addDays = (date: string, days: number) => {
 
 const authHeaders = () => ({ authorization: `Bearer ${accessToken}` });
 const mutationHeaders = () => ({ ...authHeaders(), "idempotency-key": randomUUID() });
+
+const login = async (username: string, password: string) => {
+  const response = await app.inject({ method: "POST", url: "/v1/auth/login", payload: { username, password } });
+  const setCookie = response.headers["set-cookie"];
+  const cookieHeader = (Array.isArray(setCookie) ? setCookie[0] : setCookie)?.split(";")[0] ?? "";
+  const body = response.json() as { data?: { accessToken: string }; error?: { message: string } };
+  return { response, accessToken: body.data?.accessToken ?? "", cookieHeader };
+};
+
+const createStaffMember = async (username: string, password: string, role: "manager" | "reception" | "housekeeping") => {
+  const response = await app.inject({
+    method: "POST",
+    url: `/v1/properties/${fixture.propertyId}/members`,
+    headers: authHeaders(),
+    payload: { name: `Test ${role}`, username, password, role },
+  });
+  return { response, body: response.json() as { data: { userId: string }; error?: { message: string } } };
+};
 
 const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0") => {
   const response = await app.inject({
@@ -95,6 +114,7 @@ beforeAll(async () => {
     await fixtureDatabase.db.insert(users).values({ id: fixture.ownerId, name: "Test Sahibi", username: `${testDatabaseName}.owner`, passwordHash });
     await fixtureDatabase.db.insert(tenantMemberships).values({ tenantId: fixture.tenantId, userId: fixture.ownerId, role: "owner" });
     await fixtureDatabase.db.insert(properties).values({ id: fixture.propertyId, tenantId: fixture.tenantId, name: "Test Oteli", timezone: "Europe/Istanbul", businessDayCutoff: "04:00:00", currency: "TRY" });
+    await fixtureDatabase.db.insert(properties).values({ id: fixture.secondaryPropertyId, tenantId: fixture.tenantId, name: "Diğer Test Oteli", timezone: "Europe/Istanbul", businessDayCutoff: "04:00:00", currency: "TRY" });
     await fixtureDatabase.db.insert(propertyMemberships).values({ tenantId: fixture.tenantId, propertyId: fixture.propertyId, userId: fixture.ownerId, role: "owner" });
     await fixtureDatabase.db.insert(roomTypes).values({ id: fixture.roomTypeId, tenantId: fixture.tenantId, propertyId: fixture.propertyId, name: "Standart", capacityAdults: 2, capacityChildren: 1, defaultNightlyRateMinor: 0n });
     await fixtureDatabase.db.insert(rooms).values(fixture.roomIds.map((id, index) => ({ id, tenantId: fixture.tenantId, propertyId: fixture.propertyId, roomTypeId: fixture.roomTypeId, name: `${101 + index}` })));
@@ -309,5 +329,121 @@ describe("folio and cashier integration", () => {
       payload: { amountMinor: "100", description: "Geç ücret", category: "other" },
     });
     expect(closedCharge.statusCode).toBe(409);
+  });
+});
+
+describe("authorization and session integration", () => {
+  it("applies role and property boundaries immediately, then revokes and restores property access", async () => {
+    const username = `${testDatabaseName}.reception`;
+    const password = "Reception123!";
+    const created = await createStaffMember(username, password, "reception");
+    expect(created.response.statusCode).toBe(201);
+    expect((await createStaffMember(username, password, "reception")).response.statusCode).toBe(409);
+
+    const receptionLogin = await login(username, password);
+    expect(receptionLogin.response.statusCode).toBe(200);
+    const receptionHeaders = { authorization: `Bearer ${receptionLogin.accessToken}` };
+    expect((await app.inject({ method: "GET", url: `/v1/properties/${fixture.propertyId}/members`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/properties/${fixture.propertyId}/activity`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.secondaryPropertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
+
+    const roleChanged = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${created.body.data.userId}`,
+      headers: authHeaders(),
+      payload: { role: "housekeeping" },
+    });
+    expect(roleChanged.statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getCalendarDateInTimeZone(new Date(), "Europe/Istanbul")}`, headers: receptionHeaders })).statusCode).toBe(403);
+
+    const deactivated = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${created.body.data.userId}`,
+      headers: authHeaders(),
+      payload: { isActive: false },
+    });
+    expect(deactivated.statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { cookie: receptionLogin.cookieHeader } })).statusCode).toBe(401);
+    expect((await login(username, password)).response.statusCode).toBe(401);
+
+    const reactivated = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${created.body.data.userId}`,
+      headers: authHeaders(),
+      payload: { isActive: true },
+    });
+    expect(reactivated.statusCode).toBe(200);
+    expect((await login(username, password)).response.statusCode).toBe(200);
+  });
+
+  it("revokes every existing session when a user changes their own password", async () => {
+    const username = `${testDatabaseName}.manager`;
+    const oldPassword = "Manager123!";
+    const newPassword = "Manager456!";
+    expect((await createStaffMember(username, oldPassword, "manager")).response.statusCode).toBe(201);
+    const managerLogin = await login(username, oldPassword);
+    expect(managerLogin.response.statusCode).toBe(200);
+    const managerHeaders = { authorization: `Bearer ${managerLogin.accessToken}` };
+
+    const wrongCurrentPassword = await app.inject({
+      method: "PATCH",
+      url: "/v1/auth/password",
+      headers: managerHeaders,
+      payload: { currentPassword: "YanlisParola123!", newPassword, newPasswordConfirmation: newPassword },
+    });
+    expect(wrongCurrentPassword.statusCode).toBe(400);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: managerHeaders })).statusCode).toBe(200);
+
+    const changed = await app.inject({
+      method: "PATCH",
+      url: "/v1/auth/password",
+      headers: managerHeaders,
+      payload: { currentPassword: oldPassword, newPassword, newPasswordConfirmation: newPassword },
+    });
+    expect(changed.statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: managerHeaders })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { cookie: managerLogin.cookieHeader } })).statusCode).toBe(401);
+    expect((await login(username, oldPassword)).response.statusCode).toBe(401);
+    expect((await login(username, newPassword)).response.statusCode).toBe(200);
+  });
+
+  it("allows only the owner to reset staff passwords and invalidates the staff sessions", async () => {
+    const username = `${testDatabaseName}.reset`;
+    const oldPassword = "ResetUser123!";
+    const newPassword = "ResetUser456!";
+    const created = await createStaffMember(username, oldPassword, "reception");
+    expect(created.response.statusCode).toBe(201);
+    const staffLogin = await login(username, oldPassword);
+    expect(staffLogin.response.statusCode).toBe(200);
+    const staffHeaders = { authorization: `Bearer ${staffLogin.accessToken}` };
+
+    const forbiddenReset = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${created.body.data.userId}/password`,
+      headers: staffHeaders,
+      payload: { newPassword, newPasswordConfirmation: newPassword },
+    });
+    expect(forbiddenReset.statusCode).toBe(403);
+
+    const reset = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${created.body.data.userId}/password`,
+      headers: authHeaders(),
+      payload: { newPassword, newPasswordConfirmation: newPassword },
+    });
+    expect(reset.statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: staffHeaders })).statusCode).toBe(401);
+    expect((await login(username, oldPassword)).response.statusCode).toBe(401);
+    expect((await login(username, newPassword)).response.statusCode).toBe(200);
+
+    const ownerReset = await app.inject({
+      method: "PATCH",
+      url: `/v1/properties/${fixture.propertyId}/members/${fixture.ownerId}/password`,
+      headers: authHeaders(),
+      payload: { newPassword: "OwnerReset123!", newPasswordConfirmation: "OwnerReset123!" },
+    });
+    expect(ownerReset.statusCode).toBe(409);
   });
 });
