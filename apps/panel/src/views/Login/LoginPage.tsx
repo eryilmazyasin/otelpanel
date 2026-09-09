@@ -14,13 +14,13 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "demo@otelpanel.local", password: "Demo1234!" },
+    defaultValues: { username: "demo@otelpanel.local", password: "Demo1234!" },
   });
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
     try {
-      setSession(await login(values.email, values.password));
+      setSession(await login(values.username, values.password));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Giriş yapılamadı.");
     }
@@ -46,9 +46,9 @@ export function LoginPage() {
           <div className="mb-9 lg:hidden"><span className="inline-flex items-center gap-2 font-semibold text-teal-900"><BedDouble size={22} /> OtelPanel</span></div>
           <h2 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Tekrar hoş geldiniz</h2>
           <p className="mb-8 mt-2 text-sm text-slate-500">Tesis operasyonuna devam etmek için giriş yapın.</p>
-          <label className="mb-5 block text-sm font-medium text-slate-700">E-posta
-            <input {...register("email")} type="email" autoComplete="email" className="focus-ring mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" />
-            {errors.email && <span className="mt-1 block text-xs text-red-600">Geçerli bir e-posta girin.</span>}
+          <label className="mb-5 block text-sm font-medium text-slate-700">Kullanıcı adı
+            <input {...register("username")} type="text" autoComplete="username" className="focus-ring mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" />
+            {errors.username && <span className="mt-1 block text-xs text-red-600">{errors.username.message}</span>}
           </label>
           <label className="mb-6 block text-sm font-medium text-slate-700">Parola
             <input {...register("password")} type="password" autoComplete="current-password" className="focus-ring mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" />

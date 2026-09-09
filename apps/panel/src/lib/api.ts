@@ -52,9 +52,9 @@ export const apiRequest = async <T>(path: string, init: RequestInit = {}, retry 
   return payload.data;
 };
 
-export const login = (email: string, password: string) => apiRequest<SessionContext>("/auth/login", {
+export const login = (username: string, password: string) => apiRequest<SessionContext>("/auth/login", {
   method: "POST",
-  body: JSON.stringify({ email, password }),
+  body: JSON.stringify({ username, password }),
 });
 
 export const logout = () => apiRequest<void>("/auth/logout", { method: "POST" });

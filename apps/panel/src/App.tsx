@@ -8,6 +8,7 @@ import { ConfirmationProvider } from "./components/ui/ConfirmationProvider.js";
 import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
 
+const AccountPage = lazy(() => import("./views/Account/AccountPage.js").then((module) => ({ default: module.AccountPage })));
 const CalendarPage = lazy(() => import("./views/Calendar/CalendarPage.js").then((module) => ({ default: module.CalendarPage })));
 const CashierPage = lazy(() => import("./views/Cashier/CashierPage.js").then((module) => ({ default: module.CashierPage })));
 const CustomersPage = lazy(() => import("./views/Customers/CustomersPage.js").then((module) => ({ default: module.CustomersPage })));
@@ -40,6 +41,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
         <Route element={<AppLayout />}>
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/reservations" element={session.role !== "housekeeping" ? <ReservationsPage /> : <Navigate to="/housekeeping" replace />} />
           <Route path="/operations" element={session.role !== "housekeeping" ? <OperationsPage /> : <Navigate to="/housekeeping" replace />} />

@@ -58,7 +58,7 @@ export function TeamPage() {
       title: `${member.name} kullanıcısının erişimini ${member.isActive ? "pasife al" : "aktifleştir"}`,
       description: member.isActive
         ? "Kullanıcının bu tesise erişimi hemen durdurulacak ve açık oturumu geçersiz olacaktır. Geçmiş işlem kayıtları korunur."
-        : "Kullanıcı mevcut e-posta ve parolasıyla bu tesise yeniden giriş yapabilecektir.",
+        : "Kullanıcı mevcut kullanıcı adı ve parolasıyla bu tesise yeniden giriş yapabilecektir.",
       confirmLabel: member.isActive ? "Erişimi pasife al" : "Erişimi aktifleştir",
       variant: member.isActive ? "danger" : "primary",
       onConfirm: async () => {
@@ -101,7 +101,7 @@ export function TeamPage() {
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{member.name.slice(0, 2).toLocaleUpperCase("tr-TR")}</div>
-                        <div className="min-w-0"><p className="m-0 flex items-center gap-2 font-medium text-slate-900">{member.name}{member.userId === session?.user.id && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">Siz</span>}</p><p className="mb-0 mt-0.5 text-xs text-slate-500">{member.email}</p></div>
+                        <div className="min-w-0"><p className="m-0 flex items-center gap-2 font-medium text-slate-900">{member.name}{member.userId === session?.user.id && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">Siz</span>}</p><p className="mb-0 mt-0.5 text-xs text-slate-500">{member.username}</p></div>
                       </div>
                     </td>
                     <td className="px-5 py-4">{member.role === "owner" ? <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><ShieldCheck size={13} /> {roleLabels[member.role]}</span> : <Select value={member.role} options={editableRoleOptions} onValueChange={(role) => { void changeRole(member, role as Exclude<Role, "owner">); }} ariaLabel={`${member.name} kullanıcı rolü`} size="sm" disabled={updateMutation.isPending} className="w-40" />}</td>

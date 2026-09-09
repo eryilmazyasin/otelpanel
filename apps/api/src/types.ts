@@ -11,6 +11,7 @@ export type AuthContext = {
 export type AccessTokenPayload = AuthContext & {
   sub: string;
   type: "access";
+  sessionVersion: number;
 };
 
 export type AppConfig = {

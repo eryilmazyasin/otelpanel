@@ -12,8 +12,8 @@ import type { AccessTokenPayload, AuthContext } from "../types.js";
 
 const refreshCookieName = "otelpanel_refresh";
 
-export const createAccessToken = (app: FastifyInstance, auth: AuthContext) =>
-  app.jwt.sign({ ...auth, sub: auth.userId, type: "access" }, { expiresIn: app.config.ACCESS_TOKEN_TTL });
+export const createAccessToken = (app: FastifyInstance, auth: AuthContext, sessionVersion: number) =>
+  app.jwt.sign({ ...auth, sub: auth.userId, type: "access", sessionVersion }, { expiresIn: app.config.ACCESS_TOKEN_TTL });
 
 export const issueRefreshSession = async (app: FastifyInstance, auth: AuthContext) => {
   const token = createRefreshToken();
@@ -48,7 +48,8 @@ export const findRefreshSession = async (app: FastifyInstance, token: string) =>
       sessionId: refreshSessions.id,
       userId: users.id,
       userName: users.name,
-      userEmail: users.email,
+      username: users.username,
+      sessionVersion: users.sessionVersion,
       tenantId: tenants.id,
       tenantName: tenants.name,
       propertyId: properties.id,
@@ -88,7 +89,7 @@ async function authPlugin(app: FastifyInstance) {
     try {
       const payload = await request.jwtVerify<AccessTokenPayload>();
       if (payload.type !== "access") throw new Error("Wrong token type");
-      const [membership] = await app.authDb.select({ role: propertyMemberships.role })
+      const [membership] = await app.authDb.select({ role: propertyMemberships.role, sessionVersion: users.sessionVersion })
         .from(propertyMemberships)
         .innerJoin(users, eq(users.id, propertyMemberships.userId))
         .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
@@ -104,6 +105,7 @@ async function authPlugin(app: FastifyInstance) {
         ))
         .limit(1);
       if (!membership) throw new Error("Inactive membership");
+      if (membership.sessionVersion !== payload.sessionVersion) throw new Error("Expired session version");
       request.auth = {
         userId: payload.userId,
         tenantId: payload.tenantId,

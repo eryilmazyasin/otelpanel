@@ -20,14 +20,16 @@ export const propertyOperationsSettingsSchema = z.object({
 export const propertyMemberSchema = z.object({
   userId: uuidSchema,
   name: z.string(),
-  email: z.email(),
+  username: z.string(),
   role: roleSchema,
   isActive: z.boolean(),
 });
 
 export const createPropertyMemberSchema = z.object({
   name: z.string().trim().min(2, "Ad en az 2 karakter olmalıdır.").max(200, "Ad en fazla 200 karakter olabilir."),
-  email: z.email("Geçerli bir e-posta adresi girin.").transform((value) => value.toLowerCase()),
+  username: z.string().trim().min(3, "Kullanıcı adı en az 3 karakter olmalıdır.").max(100, "Kullanıcı adı en fazla 100 karakter olabilir.")
+    .regex(/^[a-zA-Z0-9._@-]+$/, "Kullanıcı adı yalnızca harf, rakam, nokta, tire, alt çizgi veya @ içerebilir.")
+    .transform((value) => value.toLowerCase()),
   role: z.enum(["manager", "reception", "housekeeping"], { error: "Geçerli bir kullanıcı rolü seçin." }),
   password: z.string().min(8, "Parola en az 8 karakter olmalıdır.").max(128, "Parola en fazla 128 karakter olabilir."),
 });

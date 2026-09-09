@@ -33,12 +33,17 @@ export const folioEntryTypeEnum = pgEnum("folio_entry_type", ["room_charge", "ex
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 320 }).notNull(),
+  username: varchar("username", { length: 100 }).notNull(),
+  email: varchar("email", { length: 320 }),
   name: varchar("name", { length: 200 }).notNull(),
   passwordHash: text("password_hash").notNull(),
+  sessionVersion: integer("session_version").default(0).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   ...timestamps,
-}, (table) => [uniqueIndex("users_email_lower_uidx").on(sql`lower(${table.email})`)]);
+}, (table) => [
+  uniqueIndex("users_username_lower_uidx").on(sql`lower(${table.username})`),
+  uniqueIndex("users_email_lower_uidx").on(sql`lower(${table.email})`),
+]);
 
 export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),

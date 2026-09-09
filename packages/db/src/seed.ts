@@ -32,7 +32,7 @@ const { client, db } = createDatabase(databaseUrl);
 try {
   const passwordHash = await hash("Demo1234!");
 
-  await db.insert(users).values({ id: ids.user, email: "demo@otelpanel.local", name: "Demo Yönetici", passwordHash }).onConflictDoNothing();
+  await db.insert(users).values({ id: ids.user, username: "demo@otelpanel.local", email: "demo@otelpanel.local", name: "Demo Yönetici", passwordHash }).onConflictDoNothing();
   await db.insert(tenants).values({ id: ids.tenant, name: "Örnek Konaklama", slug: "ornek-konaklama" }).onConflictDoNothing();
   await db.insert(tenantMemberships).values({ tenantId: ids.tenant, userId: ids.user, role: "owner" }).onConflictDoNothing();
   await db.insert(properties).values({ id: ids.property, tenantId: ids.tenant, name: "Örnek Otel" }).onConflictDoNothing();

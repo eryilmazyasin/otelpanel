@@ -18,7 +18,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
     const members = await withTenant(app.db, request.auth, (tx) => tx.select({
       userId: users.id,
       name: users.name,
-      email: users.email,
+      username: users.username,
       role: propertyMemberships.role,
       isActive: sql<boolean>`${users.isActive} and ${propertyMemberships.isActive}`,
     }).from(propertyMemberships)
@@ -38,17 +38,17 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
     const input = createPropertyMemberSchema.parse(request.body);
     const passwordHash = await hash(input.password);
     const member = await withTenant(app.db, request.auth, async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`property-member-email:${input.email}`}, 0))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`property-member-username:${input.username}`}, 0))`);
       const [existingUser] = await tx.select({ id: users.id }).from(users)
-        .where(sql`lower(${users.email}) = ${input.email}`)
+        .where(sql`lower(${users.username}) = ${input.username}`)
         .limit(1);
-      if (existingUser) throw new AppError(409, "CONFLICT", "Bu e-posta adresi kullanılamıyor. Farklı bir e-posta adresi girin.");
+      if (existingUser) throw new AppError(409, "CONFLICT", "Bu kullanıcı adı kullanılıyor. Farklı bir kullanıcı adı girin.");
 
       const [createdUser] = await tx.insert(users).values({
         name: input.name,
-        email: input.email,
+        username: input.username,
         passwordHash,
-      }).returning({ id: users.id, name: users.name, email: users.email, isActive: users.isActive });
+      }).returning({ id: users.id, name: users.name, username: users.username, isActive: users.isActive });
       if (!createdUser) throw new AppError(500, "INTERNAL_ERROR", "Kullanıcı hesabı oluşturulamadı.");
 
       await tx.insert(tenantMemberships).values({
@@ -87,7 +87,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       const [current] = await tx.select({
         userId: users.id,
         name: users.name,
-        email: users.email,
+        username: users.username,
         userIsActive: users.isActive,
         role: propertyMemberships.role,
         membershipIsActive: propertyMemberships.isActive,
@@ -139,7 +139,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       return propertyMemberSchema.parse({
         userId: current.userId,
         name: current.name,
-        email: current.email,
+        username: current.username,
         role: updated.role,
         isActive: current.userIsActive && updated.isActive,
       });

@@ -10,7 +10,7 @@ Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 4. `pnpm db:migrate` ve `pnpm db:seed` çalıştırın.
 5. `pnpm dev` ile API ve paneli başlatın.
 
-Demo kullanıcısı seed işlemi sonrasında `demo@otelpanel.local` / `Demo1234!` bilgileridir.
+Demo kullanıcı adı ve parolası seed işlemi sonrasında `demo@otelpanel.local` / `Demo1234!` bilgileridir.
 
 ## Ürün davranışları
 

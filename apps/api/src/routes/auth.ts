@@ -1,9 +1,9 @@
-import { verify } from "@node-rs/argon2";
-import { and, eq, isNull } from "drizzle-orm";
+import { hash, verify } from "@node-rs/argon2";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { loginSchema } from "@otelpanel/contracts";
-import { properties, propertyMemberships, refreshSessions, tenants, users } from "@otelpanel/db";
+import { changePasswordSchema, loginSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyMemberships, refreshSessions, tenants, users } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import {
@@ -23,8 +23,9 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       .select({
         userId: users.id,
         userName: users.name,
-        userEmail: users.email,
+        username: users.username,
         passwordHash: users.passwordHash,
+        sessionVersion: users.sessionVersion,
         tenantId: tenants.id,
         tenantName: tenants.name,
         propertyId: properties.id,
@@ -38,11 +39,11 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       .innerJoin(propertyMemberships, eq(propertyMemberships.userId, users.id))
       .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
       .innerJoin(properties, eq(properties.id, propertyMemberships.propertyId))
-      .where(and(eq(users.email, input.email), eq(users.isActive, true), eq(tenants.isActive, true), eq(properties.isActive, true), eq(propertyMemberships.isActive, true)))
+      .where(and(sql`lower(${users.username}) = ${input.username}`, eq(users.isActive, true), eq(tenants.isActive, true), eq(properties.isActive, true), eq(propertyMemberships.isActive, true)))
       .limit(1);
 
     if (!account || !(await verify(account.passwordHash, input.password))) {
-      throw new AppError(401, "AUTHENTICATION_REQUIRED", "E-posta veya parola hatalı.");
+      throw new AppError(401, "AUTHENTICATION_REQUIRED", "Kullanıcı adı veya parola hatalı.");
     }
 
     const auth: AuthContext = {
@@ -55,7 +56,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     setRefreshCookie(reply, refresh.token, refresh.expiresAt, app.config.NODE_ENV === "production");
 
     return sendData(request, {
-      user: { id: account.userId, name: account.userName, email: account.userEmail },
+      user: { id: account.userId, name: account.userName, username: account.username },
       tenant: { id: account.tenantId, name: account.tenantName },
       property: {
         id: account.propertyId,
@@ -65,7 +66,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         currency: account.currency,
       },
       role: account.role,
-      accessToken: createAccessToken(app, auth),
+      accessToken: createAccessToken(app, auth, account.sessionVersion),
     });
   });
 
@@ -90,7 +91,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     setRefreshCookie(reply, refresh.token, refresh.expiresAt, app.config.NODE_ENV === "production");
 
     return sendData(request, {
-      user: { id: session.userId, name: session.userName, email: session.userEmail },
+      user: { id: session.userId, name: session.userName, username: session.username },
       tenant: { id: session.tenantId, name: session.tenantName },
       property: {
         id: session.propertyId,
@@ -100,8 +101,43 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         currency: session.currency,
       },
       role: session.role,
-      accessToken: createAccessToken(app, auth),
+      accessToken: createAccessToken(app, auth, session.sessionVersion),
     });
+  });
+
+  app.patch("/password", { preHandler: app.authenticate }, async (request, reply) => {
+    const input = changePasswordSchema.parse(request.body);
+    await app.authDb.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`user-password:${request.auth.userId}`}, 0))`);
+      const [account] = await tx.select({ passwordHash: users.passwordHash }).from(users)
+        .where(and(eq(users.id, request.auth.userId), eq(users.isActive, true)))
+        .limit(1);
+      if (!account || !(await verify(account.passwordHash, input.currentPassword))) {
+        throw new AppError(400, "VALIDATION_ERROR", "Mevcut parola hatalı.");
+      }
+
+      const passwordHash = await hash(input.newPassword);
+      const changedAt = new Date();
+      await tx.update(users).set({
+        passwordHash,
+        sessionVersion: sql`${users.sessionVersion} + 1`,
+        updatedAt: changedAt,
+      }).where(eq(users.id, request.auth.userId));
+      await tx.update(refreshSessions).set({ revokedAt: changedAt }).where(and(
+        eq(refreshSessions.userId, request.auth.userId),
+        isNull(refreshSessions.revokedAt),
+      ));
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId: request.auth.propertyId,
+        actorUserId: request.auth.userId,
+        action: "user.password_changed",
+        entityType: "user",
+        entityId: request.auth.userId,
+      });
+    });
+    clearRefreshCookie(reply);
+    return reply.status(204).send();
   });
 
   app.post("/logout", async (request, reply) => {

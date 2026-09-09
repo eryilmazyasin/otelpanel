@@ -634,14 +634,14 @@ Mevcut davranış:
 
 - `Ekip ve yetkiler` ekranı yalnızca işletme sahibine sunulur.
 - Liste yalnızca oturumda seçili tesise üyeliği bulunan kullanıcıları gösterir; başka tesise ait üyelikler listeye dahil edilmez.
-- Her kullanıcı için ad, e-posta, tesisteki rol ve hesap durumu gösterilir. Oturumdaki kullanıcı `Siz` etiketiyle ayırt edilir.
+- Her kullanıcı için ad, kullanıcı adı, tesisteki rol ve hesap durumu gösterilir. Oturumdaki kullanıcı `Siz` etiketiyle ayırt edilir.
 - Roller `İşletme sahibi`, `Yönetici`, `Resepsiyon` ve `Kat hizmetleri` adlarıyla gösterilir.
 - İşletme sahibi dışındaki kullanıcıların rolü ve tesis erişim durumu liste üzerinden yönetilebilir.
 
 Manuel test:
 
 1. İşletme sahibi hesabıyla `Ekip` ekranını açın.
-2. Listelenen kullanıcıların seçili tesise ait olduğunu; ad, e-posta, rol ve durum bilgilerinin doğru gösterildiğini kontrol edin.
+2. Listelenen kullanıcıların seçili tesise ait olduğunu; ad, kullanıcı adı, rol ve durum bilgilerinin doğru gösterildiğini kontrol edin.
 3. Oturumdaki hesabın `Siz` etiketi taşıdığını doğrulayın.
 4. Yönetici, resepsiyon veya kat hizmetleri rolüyle `/settings/team` adresini açmayı deneyin.
 
@@ -652,20 +652,20 @@ Beklenen sonuç: İşletme sahibi seçili tesisin kullanıcılarını görüntü
 Mevcut davranış:
 
 - Yalnızca işletme sahibi seçili tesise yeni kullanıcı hesabı oluşturabilir.
-- Kullanıcı için ad, benzersiz e-posta adresi, rol ve en az 8 karakterli parola zorunludur.
+- Kullanıcı için ad, benzersiz kullanıcı adı, rol ve en az 8 karakterli parola zorunludur. Çalışanın e-posta adresi olması gerekmez.
 - Yeni kullanıcıya bu akıştan yalnızca `Yönetici`, `Resepsiyon` veya `Kat hizmetleri` rolü verilebilir; `İşletme sahibi` rolü atanamaz.
-- E-posta küçük harfe dönüştürülerek kaydedilir. Sistemde kullanılan bir e-posta adresiyle ikinci hesap oluşturulamaz.
+- Kullanıcı adı küçük harfe dönüştürülerek kaydedilir. Sistemde kullanılan bir kullanıcı adıyla ikinci hesap oluşturulamaz.
 - Parola açık metin olarak saklanmaz; hesap, işletme ve seçili tesis üyelikleriyle birlikte tek transaction içinde oluşturulur.
 - Kayıt tamamlandığında yeni kullanıcı ekip listesinde görünür ve oluşturulan bilgilerle seçili tesise giriş yapabilir.
 
 Manuel test:
 
 1. İşletme sahibi olarak `Ekip` ekranından `Kullanıcı ekle` formunu açın.
-2. Eksik alan, geçersiz e-posta ve 8 karakterden kısa parolayla kaydetmeyi deneyin.
+2. Eksik alan, geçersiz kullanıcı adı ve 8 karakterden kısa parolayla kaydetmeyi deneyin.
 3. Rol seçeneklerinde `İşletme sahibi` bulunmadığını kontrol edin.
 4. Geçerli bilgilerle resepsiyon kullanıcısı oluşturun ve yeni kaydın ekip listesine eklendiğini doğrulayın.
-5. Aynı e-posta adresiyle yeniden kullanıcı oluşturmayı deneyin.
-6. Oturumu kapatıp yeni kullanıcının e-posta ve parolasıyla giriş yapın; yalnız rolüne izin verilen ekranlara erişebildiğini kontrol edin.
+5. Aynı kullanıcı adıyla yeniden kullanıcı oluşturmayı deneyin.
+6. Oturumu kapatıp yeni kullanıcının kullanıcı adı ve parolasıyla giriş yapın; yalnız rolüne izin verilen ekranlara erişebildiğini kontrol edin.
 
 Beklenen sonuç: Yalnız işletme sahibi geçerli ve benzersiz bilgilerle seçili tesise kullanıcı oluşturabilir; geçersiz veya tekrarlanan kayıt hiçbir kısmi üyelik bırakmadan reddedilir.
 
@@ -678,7 +678,7 @@ Mevcut davranış:
 - Kullanıcı rolü `Yönetici`, `Resepsiyon` veya `Kat hizmetleri` arasında değiştirilebilir. Yetki denetimi sunucuda hemen yeni role göre yapılır; hedef kullanıcının menüleri sayfa yenilendiğinde veya yeniden girişte güncellenir.
 - Tesis erişimi pasife alınan kullanıcı o tesise yeniden giriş yapamaz; açık refresh oturumları iptal edilir ve mevcut erişim belirteciyle yapılan sonraki API isteği reddedilir.
 - Pasife alma yalnız seçili tesis üyeliğini etkiler. Kullanıcı hesabı ve geçmiş işlem kayıtları silinmez.
-- Pasif üyelik yeniden aktifleştirildiğinde kullanıcı mevcut e-posta ve parolasıyla tesise tekrar giriş yapabilir.
+- Pasif üyelik yeniden aktifleştirildiğinde kullanıcı mevcut kullanıcı adı ve parolasıyla tesise tekrar giriş yapabilir.
 
 Manuel test:
 
@@ -687,10 +687,31 @@ Manuel test:
 3. Hedef kullanıcının sayfasını yenileyip menülerin `Kat hizmetleri` rolüne göre güncellendiğini doğrulayın.
 4. Aynı kullanıcının tesis erişimini pasife alın ve açık oturumunda yeni bir işlem yapmayı deneyin.
 5. Pasif kullanıcının yeniden giriş yapamadığını ve geçmiş işlemlerindeki kullanıcı adının korunmaya devam ettiğini kontrol edin.
-6. Kullanıcıyı yeniden aktifleştirip mevcut e-posta ve parolasıyla giriş yapın.
+6. Kullanıcıyı yeniden aktifleştirip mevcut kullanıcı adı ve parolasıyla giriş yapın.
 7. İşletme sahibi satırında rol veya erişim değiştirme kontrolü bulunmadığını ve API üzerinden yapılacak denemenin reddedildiğini doğrulayın.
 
 Beklenen sonuç: Rol ve tesis erişimi yalnız işletme sahibi tarafından güvenli biçimde değiştirilir; pasif erişim oturumu etkisizleştirir ancak kullanıcı ve geçmiş kayıtlarını silmez.
+
+### CS-YET-004 — Kullanıcı adıyla giriş ve parola değiştirme
+
+Mevcut davranış:
+
+- Tüm roller sisteme kullanıcı adı ve parola ile giriş yapar. Yeni personel hesabı oluşturmak için e-posta adresi gerekmez.
+- Geçiş sırasında mevcut hesapların e-posta değerleri kullanıcı adı olarak korunur; mevcut kullanıcılar aynı giriş bilgileriyle devam edebilir.
+- Üst alandaki kullanıcı profiline tıklanınca `Hesabım` ekranı açılır.
+- Parola değişikliği için mevcut parola, en az 8 karakterli yeni parola ve yeni parola tekrarı zorunludur. Yeni parola mevcut paroladan farklı ve tekrar alanıyla aynı olmalıdır.
+- Mevcut parola yanlışsa değişiklik reddedilir. Başarılı değişiklik güvenlik denetim kaydına yazılır; kullanıcının tüm açık erişim ve yenileme oturumları geçersizleştirilir ve giriş ekranına yönlendirilir.
+
+Manuel test:
+
+1. İşletme sahibinin oluşturduğu kullanıcı adı ve parola ile giriş yapın.
+2. Üst alandaki kullanıcı profiline tıklayıp `Hesabım` ekranının açıldığını kontrol edin.
+3. Yanlış mevcut parola, 8 karakterden kısa yeni parola, eşleşmeyen tekrar ve mevcut parolayla aynı yeni parola deneyin.
+4. Geçerli ve farklı bir parola girip onaylayın; giriş ekranına yönlendirildiğinizi doğrulayın.
+5. Eski parolayla girişin reddedildiğini, yeni parolayla girişin başarılı olduğunu kontrol edin.
+6. Değişiklik öncesinde başka bir tarayıcıda açık olan aynı kullanıcı oturumuyla API işlemi yapın; oturumun reddedildiğini doğrulayın.
+
+Beklenen sonuç: Kullanıcılar e-posta zorunluluğu olmadan benzersiz kullanıcı adlarıyla giriş yapar ve kendi parolalarını güvenli biçimde değiştirebilir; parola değişikliği hesabın tüm eski oturumlarını hemen kapatır.
 
 ## Kasa ve günlük tahsilat
 

@@ -96,7 +96,7 @@ export function AppLayout() {
             <Building2 size={16} className="text-teal-700" />
             <span className="text-sm font-medium text-slate-800">{session.property.name}</span>
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <NavLink to="/account" aria-label="Hesabım" className="focus-ring ml-auto flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50">
             <div className="text-right">
               <p className="m-0 text-sm font-medium text-slate-800">{session.user.name}</p>
               <p className="m-0 text-xs text-slate-500">{roleLabels[session.role]}</p>
@@ -104,7 +104,7 @@ export function AppLayout() {
             <div className="grid size-9 place-items-center rounded-full bg-teal-100 text-sm font-semibold text-teal-800">
               {session.user.name.slice(0, 2).toUpperCase()}
             </div>
-          </div>
+          </NavLink>
         </header>
         <main className="p-4 md:p-7"><Outlet /></main>
         <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white p-2 lg:hidden">

@@ -18,7 +18,7 @@ describe("propertyMemberSchema", () => {
     expect(propertyMemberSchema.safeParse({
       userId: "e8c56e02-6bed-4a53-ad6c-7f754137b840",
       name: "Ayşe Yılmaz",
-      email: "ayse@example.com",
+      username: "ayse.yilmaz",
       role: "reception",
       isActive: true,
     }).success).toBe(true);
@@ -28,7 +28,7 @@ describe("propertyMemberSchema", () => {
     expect(propertyMemberSchema.safeParse({
       userId: "e8c56e02-6bed-4a53-ad6c-7f754137b840",
       name: "Ayşe Yılmaz",
-      email: "ayse@example.com",
+      username: "ayse.yilmaz",
       role: "admin",
       isActive: true,
     }).success).toBe(false);
@@ -39,15 +39,15 @@ describe("createPropertyMemberSchema", () => {
   it("normalizes a valid staff account", () => {
     expect(createPropertyMemberSchema.parse({
       name: "  Ayşe Yılmaz  ",
-      email: "AYSE@EXAMPLE.COM",
+      username: "AYSE.YILMAZ",
       role: "reception",
       password: "Guvenli123",
-    })).toEqual({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "reception", password: "Guvenli123" });
+    })).toEqual({ name: "Ayşe Yılmaz", username: "ayse.yilmaz", role: "reception", password: "Guvenli123" });
   });
 
   it("rejects owner assignment and short passwords", () => {
-    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "owner", password: "Guvenli123" }).success).toBe(false);
-    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", email: "ayse@example.com", role: "reception", password: "kisa" }).success).toBe(false);
+    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", username: "ayse.yilmaz", role: "owner", password: "Guvenli123" }).success).toBe(false);
+    expect(createPropertyMemberSchema.safeParse({ name: "Ayşe Yılmaz", username: "ayse.yilmaz", role: "reception", password: "kisa" }).success).toBe(false);
   });
 });
 
