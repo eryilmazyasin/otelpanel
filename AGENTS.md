@@ -10,6 +10,7 @@ OtelPanel is a multi-tenant hotel PMS MVP built as a TypeScript pnpm monorepo.
 - `apps/api`: Fastify API
 - `packages/contracts`: Shared Zod schemas and API contracts
 - `packages/db`: Drizzle ORM schema, migrations, tenant isolation, and seed data
+- `docs/gelistirici-rehberi.md`: Developer setup, commands, and verification entry point
 - `docs/calisma-sistemi.md`: Verified product behavior and manual acceptance scenarios
 
 Use Node.js 22 or newer and pnpm. Run project commands through the scripts defined in `package.json`.
@@ -41,6 +42,7 @@ Use Node.js 22 or newer and pnpm. Run project commands through the scripts defin
 ## Product Behavior Documentation
 
 - `docs/calisma-sistemi.md` is the source of truth for verified OtelPanel business rules and manual acceptance scenarios.
+- `docs/gelistirici-rehberi.md` is the source of truth for developer setup, repository commands, and verification workflows. Update it in the same change whenever those workflows or commands change.
 - Review that document whenever a change affects observable PMS behavior. Add, update, or remove the relevant scenario in the same change.
 - Document only behavior that is implemented in code or verified in the running system. Do not present planned or assumed behavior as current behavior.
 - When a business rule changes, update its manual test steps and expected result as well.
@@ -81,6 +83,8 @@ pnpm --filter @otelpanel/api test
 pnpm --filter @otelpanel/api typecheck
 pnpm --filter @otelpanel/contracts test
 pnpm --filter @otelpanel/db typecheck
+pnpm test:all
+pnpm verify
 pnpm db:generate
 pnpm db:migrate
 ```

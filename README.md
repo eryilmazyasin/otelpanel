@@ -2,6 +2,13 @@
 
 Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 
+## Hızlı erişim
+
+- Kurulum, geliştirme, test, veritabanı ve doğrulama komutları: [Geliştirici rehberi](docs/gelistirici-rehberi.md)
+- Doğrulanmış PMS iş kuralları ve ayrıntılı manuel senaryolar: [Çalışma sistemi](docs/calisma-sistemi.md)
+- Sürüm öncesi uygulanabilir kontrol listesi: [Manuel kabul kontrol listesi](docs/manuel-kabul-kontrol-listesi.md)
+- Kod ajanlarının uyması gereken kurallar: [AGENTS.md](AGENTS.md)
+
 ## Yerel geliştirme
 
 1. `.env.example` dosyasını `.env` olarak kopyalayın.
@@ -10,11 +17,13 @@ Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 4. `pnpm db:migrate` ve `pnpm db:seed` çalıştırın.
 5. `pnpm dev` ile API ve paneli başlatın.
 
-API entegrasyon testleri, geliştirme verisini kullanmadan yerel PostgreSQL üzerinde geçici bir veritabanı oluşturur ve test sonunda kaldırır:
+Tüm otomatik testler ve tip kontrolü için:
 
 ```bash
-pnpm test:integration
+pnpm verify
 ```
+
+Test türlerini ayrı ayrı çalıştırmak ve gerekli ön koşulları görmek için [geliştirici rehberine](docs/gelistirici-rehberi.md) bakın.
 
 Demo kullanıcı adı ve parolası seed işlemi sonrasında `demo@otelpanel.local` / `Demo1234!` bilgileridir.
 
