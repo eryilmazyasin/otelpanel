@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, asc, count, desc, eq, exists, gt, gte, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -59,12 +59,6 @@ import { decryptSensitiveValue, encryptSensitiveValue, hashSensitiveValue } from
 import type { BookingView } from "./bookings.types.js";
 
 const activeStatuses: BookingStatus[] = ["confirmed", "checked_in"];
-
-const addDays = (date: string, days: number) => {
-  const value = new Date(`${date}T12:00:00.000Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-};
 
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
@@ -148,16 +142,15 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
       const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
-      const rangeEnd = addDays(businessDate, 7);
-      // Rezervasyon seviyesindeki check-in tüm odaları kapsadığı için planlanan geliş en geç oda girişidir.
-      const scheduledArrivalDate = sql<string>`(select max(${bookingRooms.checkIn}) from ${bookingRooms} where ${bookingRooms.bookingId} = ${bookings.id})`;
-      const upcomingBookings = await tx.select({ scheduledArrivalDate }).from(bookings).where(and(
+      const confirmedBookingRooms = await tx.select({
+        bookingId: bookingRooms.bookingId,
+        checkIn: bookingRooms.checkIn,
+      }).from(bookings).innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id)).where(and(
         eq(bookings.propertyId, query.propertyId),
         eq(bookings.status, "confirmed"),
-        gte(scheduledArrivalDate, businessDate),
-        lt(scheduledArrivalDate, rangeEnd),
       ));
-      return getUpcomingBookingSummary(upcomingBookings.map((booking) => booking.scheduledArrivalDate), businessDate);
+      // Rezervasyon seviyesindeki check-in tüm odaları kapsadığı için özet her rezervasyonu en geç oda girişinde bir kez sayar.
+      return getUpcomingBookingSummary(confirmedBookingRooms, businessDate);
     });
     return sendData(request, data);
   });

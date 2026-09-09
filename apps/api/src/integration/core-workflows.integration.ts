@@ -284,6 +284,19 @@ describe("booking inventory integration", () => {
     expect(forecast.days).toHaveLength(7);
     expect(forecast.days[0]).toEqual({ date: today, sellableRooms: 6, reservedRooms: 1, availableRooms: 5, outOfServiceRooms: 1, occupancyRate: 16.7 });
     expect(forecast.days[1]).toEqual({ date: addDays(today, 1), sellableRooms: 7, reservedRooms: 2, availableRooms: 5, outOfServiceRooms: 0, occupancyRate: 28.6 });
+
+    const upcomingResponse = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/upcoming-summary?propertyId=${fixture.propertyId}`,
+      headers: authHeaders(),
+    });
+    expect(upcomingResponse.statusCode, upcomingResponse.body).toBe(200);
+    const upcoming = (upcomingResponse.json() as {
+      data: { businessDate: string; days: Array<{ date: string; bookingCount: number }> };
+    }).data;
+    expect(upcoming.businessDate).toBe(today);
+    expect(upcoming.days).toHaveLength(7);
+    expect(upcoming.days.map((day) => day.bookingCount)).toEqual([0, 1, 0, 1, 0, 0, 0]);
   });
 });
 
