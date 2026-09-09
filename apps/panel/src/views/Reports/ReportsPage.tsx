@@ -97,7 +97,7 @@ export function ReportsPage() {
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600"><Info className="mt-0.5 shrink-0 text-slate-400" size={14} /><p className="m-0">Beklenen doluluk, henüz check-in yapılmamış onaylı rezervasyonları da içerir. Takvimdeki günlük doluluk ise yalnızca gerçekleşen check-in'leri gösterir.</p></div>
       </>}
 
-      <section className="mt-5" aria-labelledby="open-balances-title">
+      <section id="open-balances" className="mt-5 scroll-mt-5" aria-labelledby="open-balances-title">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div><h2 id="open-balances-title" className="m-0 text-base font-semibold text-slate-900">Açık bakiyeler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Tahsilat veya iade işlemi bekleyen açık folyolar.</p></div>
           <Button size="sm" variant="secondary" disabled={openBalancesQuery.isFetching} onClick={() => openBalancesQuery.refetch()}><RotateCcw size={14} />{openBalancesQuery.isFetching ? "Yenileniyor…" : "Yenile"}</Button>

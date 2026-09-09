@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, Info, Landmark, RotateCcw, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, Info, Landmark, ReceiptText, RotateCcw, WalletCards } from "lucide-react";
 import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { getBusinessDate, type DailyCashSummary, type PaymentMethod } from "@otelpanel/contracts";
+import { getBusinessDate, type DailyCashSummary, type OpenBalancesReport, type PaymentMethod } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -22,6 +22,7 @@ const paymentMethodIcons: Record<PaymentMethod, typeof Banknote> = {
 
 export function CashierPage() {
   const property = useAuthStore((state) => state.session?.property);
+  const role = useAuthStore((state) => state.session?.role);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedDate = searchParams.get("date");
   const currentBusinessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
@@ -30,6 +31,11 @@ export function CashierPage() {
     queryKey: ["daily-cash-summary", property?.id, businessDate],
     queryFn: () => apiRequest<DailyCashSummary>(`/cashier/daily-summary?propertyId=${property?.id}&date=${businessDate}`),
     enabled: Boolean(property),
+  });
+  const openBalancesQuery = useQuery({
+    queryKey: ["open-balances", property?.id],
+    queryFn: () => apiRequest<OpenBalancesReport>(`/reports/open-balances?propertyId=${property?.id}`),
+    enabled: Boolean(property && (role === "owner" || role === "manager")),
   });
 
   useEffect(() => {
@@ -104,6 +110,16 @@ export function CashierPage() {
         </section>
 
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600"><Info className="mt-0.5 shrink-0 text-slate-400" size={14} /><p className="m-0">Ekstra ücret iptali yalnızca yanlış borcu folyodan düşürür; misafire para ödenmediği için ödeme iadesi toplamına eklenmez.</p></div>
+
+        {(role === "owner" || role === "manager") && openBalancesQuery.data && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2 text-sm text-amber-950">
+              <ReceiptText className="shrink-0 text-amber-700" size={16} />
+              <span><strong>{openBalancesQuery.data.receivableCount}</strong> folyoda toplam <strong>{formatCashierMoney(openBalancesQuery.data.totalReceivableMinor, openBalancesQuery.data.currency)}</strong> açık alacak bulunuyor.</span>
+            </div>
+            <Link to="/reports#open-balances" className="focus-ring shrink-0 text-xs font-semibold text-amber-800 underline decoration-amber-300 underline-offset-2 hover:text-amber-950">Görüntüle</Link>
+          </div>
+        )}
 
         <section className="mt-4 rounded-xl border border-slate-200 bg-white">
           <div className="border-b border-slate-200 px-5 py-4">

@@ -778,6 +778,7 @@ Beklenen sonuç: İşletme sahibi seçili tesisteki son denetim hareketlerini sa
 Mevcut davranış:
 
 - Kasa sayfasını işletme sahibi, yönetici ve resepsiyon rolleri görüntüleyebilir; kat hizmetleri rolüne sayfa ve menü bağlantısı sunulmaz.
+- İşletme sahibi ve yönetici için kasa toplamlarının altında güncel açık alacak özeti gösterilir. Bu tutar seçili işletme gününün kasasına dahil değildir; `Görüntüle` bağlantısı Raporlar ekranındaki açık bakiyelere gider.
 - Sayfa varsayılan olarak tesisin saat dilimi ve iş günü kapanış saati kullanılarak hesaplanan güncel işletme gününü gösterir.
 - İşletme günü, seçili tarihteki kapanış saatinden ertesi tarihteki aynı saate kadar olan zaman aralığıdır.
 - Toplam tahsilat yalnızca folyo `payment` hareketlerinden; toplam iade yalnızca folyo `refund` hareketlerinden hesaplanır.
@@ -816,6 +817,8 @@ Manuel test:
 12. Sonraki gün düğmesiyle güncel işletme gününü aşmayı ve URL'ye gelecek veya geçersiz bir tarih yazmayı deneyin.
 13. `Bugün` düğmesiyle güncel işletme gününe dönün.
 14. Güncel işletme gününde `Devam ediyor`, geçmiş bir işletme gününde `Tamamlandı` etiketinin gösterildiğini kontrol edin.
+15. İşletme sahibi veya yönetici olarak Kasa ekranındaki açık alacak özetini kontrol edin; `Görüntüle` bağlantısının Raporlar ekranında açık bakiyeler bölümüne gittiğini doğrulayın.
+16. Açık alacak tutarının net tahsilat ve toplam tahsilat kartlarına eklenmediğini kontrol edin.
 
 Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez, işletme gününün devam veya tamamlanma durumu otomatik anlaşılır ve kat hizmetleri rolü finansal özete erişemez.
 
