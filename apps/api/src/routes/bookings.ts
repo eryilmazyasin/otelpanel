@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, gte, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -18,6 +18,7 @@ import {
   moveBookingRoomSchema,
   reservationListQuerySchema,
   shortenBookingStaySchema,
+  upcomingBookingSummaryQuerySchema,
   updateBookingSchema,
   uuidSchema,
   type BookingOperation,
@@ -50,6 +51,7 @@ import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
+import { getUpcomingBookingSummary } from "../domain/upcoming-bookings.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { createRequestHash, requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
@@ -57,6 +59,12 @@ import { decryptSensitiveValue, encryptSensitiveValue, hashSensitiveValue } from
 import type { BookingView } from "./bookings.types.js";
 
 const activeStatuses: BookingStatus[] = ["confirmed", "checked_in"];
+
+const addDays = (date: string, days: number) => {
+  const value = new Date(`${date}T12:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+};
 
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
@@ -129,6 +137,30 @@ const buildBookingViews = (
 
 const bookingRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
+
+  app.get("/bookings/upcoming-summary", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = upcomingBookingSummaryQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
+        .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+      const rangeEnd = addDays(businessDate, 7);
+      // Rezervasyon seviyesindeki check-in tüm odaları kapsadığı için planlanan geliş en geç oda girişidir.
+      const scheduledArrivalDate = sql<string>`(select max(${bookingRooms.checkIn}) from ${bookingRooms} where ${bookingRooms.bookingId} = ${bookings.id})`;
+      const upcomingBookings = await tx.select({ scheduledArrivalDate }).from(bookings).where(and(
+        eq(bookings.propertyId, query.propertyId),
+        eq(bookings.status, "confirmed"),
+        gte(scheduledArrivalDate, businessDate),
+        lt(scheduledArrivalDate, rangeEnd),
+      ));
+      return getUpcomingBookingSummary(upcomingBookings.map((booking) => booking.scheduledArrivalDate), businessDate);
+    });
+    return sendData(request, data);
+  });
 
   app.get("/bookings/operations", async (request) => {
     requireRoles(request, ["owner", "manager", "reception"]);
@@ -260,7 +292,11 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         ilike(bookings.confirmationCode, searchTerm),
         exists(tx.select({ id: bookingGuests.id }).from(bookingGuests).where(and(
           eq(bookingGuests.bookingId, bookings.id),
-          ilike(sql<string>`concat(${bookingGuests.firstName}, ' ', ${bookingGuests.lastName})`, searchTerm),
+          or(
+            ilike(sql<string>`concat(${bookingGuests.firstName}, ' ', ${bookingGuests.lastName})`, searchTerm),
+            ilike(bookingGuests.phone, searchTerm),
+            ilike(bookingGuests.email, searchTerm),
+          ),
         ))),
         exists(tx.select({ id: bookingRooms.id }).from(bookingRooms)
           .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
@@ -336,6 +372,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           isPrimary: bookingGuests.isPrimary,
           firstName: bookingGuests.firstName,
           lastName: bookingGuests.lastName,
+          phone: bookingGuests.phone,
+          email: bookingGuests.email,
         }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds)),
       ]);
 
@@ -348,6 +386,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             ...booking,
             source: bookingSourceSchema.catch("other").parse(booking.source),
             primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
+            primaryGuestPhone: primaryGuest?.phone ?? null,
+            primaryGuestEmail: primaryGuest?.email ?? null,
             roomNames: [...new Set(assignedRooms.map((room) => room.roomName))],
             guestCount: assignedGuests.length,
             checkIn: assignedRooms.map((room) => room.checkIn).sort()[0]!,

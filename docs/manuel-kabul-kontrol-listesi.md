@@ -57,6 +57,7 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 - [ ] `CS-ODA-002` — Çok odalı rezervasyonda müsaitlik
 - [ ] `CS-ODA-003` — Çok odalı rezervasyonun iptali
 - [ ] `CS-RES-006` — Rezervasyon listesi ve arama
+- [ ] `CS-RES-007` — Yaklaşan rezervasyon özeti
 
 ### 4. Giriş, konaklama ve çıkış operasyonu
 

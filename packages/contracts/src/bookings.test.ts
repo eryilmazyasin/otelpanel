@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingSourceSchema, cancelBookingActionSchema, createBookingSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListQuerySchema, shortenBookingStaySchema } from "./bookings.js";
+import { bookingSourceSchema, cancelBookingActionSchema, createBookingSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListItemSchema, reservationListQuerySchema, shortenBookingStaySchema, upcomingBookingSummarySchema } from "./bookings.js";
 
 describe("bookingSourceSchema", () => {
   it("uses direct by default and rejects unsupported sources", () => {
@@ -141,6 +141,40 @@ describe("reservationListQuerySchema", () => {
   it("accepts a single-day stay filter and rejects a reversed range", () => {
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-08", to: "2026-09-08" }).success).toBe(true);
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-09", to: "2026-09-08" }).success).toBe(false);
+  });
+});
+
+describe("reservationListItemSchema", () => {
+  it("includes the primary guest contact snapshot", () => {
+    expect(reservationListItemSchema.parse({
+      id: "b231ead4-1a23-4f60-9d93-8e9f510d6200",
+      confirmationCode: "OP-260001",
+      status: "confirmed",
+      currency: "TRY",
+      source: "direct",
+      primaryGuestName: "Ayşe Yılmaz",
+      primaryGuestPhone: "05550000000",
+      primaryGuestEmail: "ayse@example.com",
+      roomNames: ["101"],
+      guestCount: 1,
+      checkIn: "2026-09-10",
+      checkOut: "2026-09-12",
+    })).toMatchObject({
+      primaryGuestPhone: "05550000000",
+      primaryGuestEmail: "ayse@example.com",
+    });
+  });
+});
+
+describe("upcomingBookingSummarySchema", () => {
+  it("requires a complete seven-day arrival summary", () => {
+    const days = Array.from({ length: 7 }, (_, index) => ({
+      date: `2026-09-${String(10 + index).padStart(2, "0")}`,
+      bookingCount: index,
+    }));
+
+    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days }).success).toBe(true);
+    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days: days.slice(0, 6) }).success).toBe(false);
   });
 });
 

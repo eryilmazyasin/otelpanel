@@ -224,6 +224,8 @@ export const reservationListItemSchema = z.object({
   currency: currencySchema,
   source: bookingSourceSchema,
   primaryGuestName: z.string().nullable(),
+  primaryGuestPhone: z.string().nullable(),
+  primaryGuestEmail: z.string().nullable(),
   roomNames: z.array(z.string()),
   guestCount: z.number().int().nonnegative(),
   checkIn: dateSchema,
@@ -241,6 +243,20 @@ export const reservationListResponseSchema = z.object({
     cancelled: z.number().int().nonnegative(),
     no_show: z.number().int().nonnegative(),
   }),
+});
+
+export const upcomingBookingSummaryQuerySchema = z.object({
+  propertyId: uuidSchema,
+});
+
+export const upcomingBookingSummaryDaySchema = z.object({
+  date: dateSchema,
+  bookingCount: z.number().int().nonnegative(),
+});
+
+export const upcomingBookingSummarySchema = z.object({
+  businessDate: dateSchema,
+  days: z.array(upcomingBookingSummaryDaySchema).length(7),
 });
 
 export const bookingOperationsQuerySchema = z.object({
@@ -324,3 +340,5 @@ export type ReservationListSource = z.infer<typeof reservationListSourceSchema>;
 export type ReservationListSort = z.infer<typeof reservationListSortSchema>;
 export type ReservationListItem = z.infer<typeof reservationListItemSchema>;
 export type ReservationListResponse = z.infer<typeof reservationListResponseSchema>;
+export type UpcomingBookingSummaryDay = z.infer<typeof upcomingBookingSummaryDaySchema>;
+export type UpcomingBookingSummary = z.infer<typeof upcomingBookingSummarySchema>;

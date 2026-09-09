@@ -162,7 +162,7 @@ Mevcut davranış:
 
 - `Rezervasyonlar` sayfası geçmiş ve gelecek tüm rezervasyonları takvimden bağımsız, sayfalı bir listede gösterir; `Takvim` ekranı oda ve tarih çizelgesi olarak ayrı kalır.
 - Listeye işletme sahibi, yönetici ve resepsiyon rolleri erişebilir; kat hizmetleri rolü menü öğesini göremez ve doğrudan adresle erişemez.
-- Misafir adı, oda adı veya rezervasyon koduyla büyük/küçük harf duyarsız arama yapılabilir.
+- Misafir adı, telefon, e-posta, oda adı veya rezervasyon koduyla büyük/küçük harf duyarsız arama yapılabilir.
 - Liste `Onaylandı`, `Konaklıyor`, `Çıkış yaptı`, `İptal` ve `Gelmedi` durumlarına göre filtrelenebilir.
 - Yeni rezervasyonda kaynak `Doğrudan`, `Telefon`, `Walk-in`, `Booking.com`, `Expedia`, `Airbnb`, `Acente` veya `Diğer` olarak seçilir; form varsayılan olarak `Doğrudan` ile açılır.
 - Rezervasyon kaynağı masaüstü ve mobil listede ve rezervasyon detayında gösterilir. Liste tek bir kaynağa göre filtrelenebilir.
@@ -173,7 +173,7 @@ Mevcut davranış:
 - Arama, durum, kaynak, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
 - Varsayılanlardan farklı arama, durum, kaynak, tarih ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, kaynak, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
-- Liste satırında ana misafir, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum ve rezervasyon kodu gösterilir.
+- Liste satırında ana misafir, ana misafirin varsa telefon/e-posta bilgisi, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum ve rezervasyon kodu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
 - Geçersiz, bulunamayan veya kullanıcının erişemediği rezervasyon kimliği URL'den temizlenir ve detay açılmaz.
 - Aynı sayfadan yeni rezervasyon oluşturulabilir; henüz kaydı bulunmayan yeni rezervasyon formu URL'de kalıcı bir detay durumu oluşturmaz.
@@ -181,7 +181,7 @@ Mevcut davranış:
 Manuel test:
 
 1. Sol menüden `Rezervasyonlar` sayfasını açıp `Takvim` ekranının ayrı menü öğesi olarak kaldığını kontrol edin.
-2. Misafir adı, ek konaklayan adı, oda adı ve rezervasyon koduyla ayrı ayrı arama yapın.
+2. Misafir adı, ek konaklayan adı, telefon, e-posta, oda adı ve rezervasyon koduyla ayrı ayrı arama yapın.
 3. Her durum filtresini seçerek yalnızca ilgili rezervasyonların geldiğini ve sayaçların arama kapsamına göre güncellendiğini kontrol edin.
 4. Yeni rezervasyon formunu açıp kaynak seçiminin `Doğrudan` geldiğini kontrol edin; farklı kaynaklarla rezervasyonlar oluşturun.
 5. Oluşturulan kaynakların masaüstü ve mobil listede ve rezervasyon detayında doğru etiketle gösterildiğini kontrol edin.
@@ -208,6 +208,27 @@ Manuel test:
 26. Birden fazla ölçüt etkinken `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve aktif filtre özetinin gizlendiğini kontrol edin.
 
 Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gelen yeni rezervasyonlar oluşturabilir; kaynak bilgisi listede ve detayda okunur. Tüm rezervasyonlar yükü sınırlı bir listede aranıp durum, kaynak ve konaklama tarihine göre filtrelenebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
+
+### CS-RES-007 — Yaklaşan rezervasyon özeti
+
+Mevcut davranış:
+
+- `Rezervasyonlar` sayfası tesisin işletme tarihine göre bugün ve yarın planlanan giriş sayılarını ve bugün dahil yedi günlük toplamı gösterir.
+- Yalnızca henüz check-in yapılmamış onaylı rezervasyonlar sayılır; iptal, gelmedi, konaklayan ve çıkış yapmış kayıtlar özete dahil edilmez.
+- Çok odalı rezervasyon bir kez sayılır. Rezervasyon seviyesindeki check-in bütün odaları kapsadığı için planlanan geliş günü odaların en geç giriş tarihidir.
+- Yeni rezervasyon oluşturulduğunda veya rezervasyon durumu değiştiğinde özet güncel veriyi yeniden yükler.
+- Özet işletme sahibi, yönetici ve resepsiyon rollerine açıktır; başka bir tesise ait rezervasyonları içermez.
+
+Manuel test:
+
+1. İşletme tarihine bugün, yarın ve sonraki altı gün içinde giriş yapacak onaylı rezervasyonlar oluşturun.
+2. `Rezervasyonlar` sayfasındaki bugün, yarın ve yedi günlük toplam değerlerini oluşturduğunuz kayıtlarla karşılaştırın.
+3. Aynı rezervasyona farklı giriş tarihli iki oda ekleyin; kaydın yalnızca en geç oda giriş gününde ve bir kez sayıldığını kontrol edin.
+4. Bugünkü rezervasyona check-in yapın; kaydın özetten çıktığını kontrol edin.
+5. Yaklaşan rezervasyonlardan birini iptal veya gelmedi durumuna alın; kaydın özetten çıktığını kontrol edin.
+6. Başka tesise geçip önceki tesisin yaklaşan rezervasyonlarının özette görünmediğini doğrulayın.
+
+Beklenen sonuç: Yetkili kullanıcı bugünkü, yarınki ve yedi günlük planlanan rezervasyon geliş yoğunluğunu mükerrer oda sayımı olmadan ve tesisin işletme tarihine uygun biçimde görür; artık yaklaşan onaylı rezervasyon olmayan kayıtlar özetten çıkar.
 
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 

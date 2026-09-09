@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, UsersRound, X } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Mail, Phone, Plus, UsersRound, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListSource, ReservationListStatus } from "@otelpanel/contracts";
+import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListSource, ReservationListStatus, UpcomingBookingSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -79,6 +79,12 @@ export function ReservationsPage() {
     },
     enabled: Boolean(propertyId),
   });
+  const upcomingSummaryQuery = useQuery({
+    queryKey: ["bookings", "upcoming-summary", propertyId],
+    queryFn: () => apiRequest<UpcomingBookingSummary>(`/bookings/upcoming-summary?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
+  });
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId],
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}`),
@@ -92,6 +98,8 @@ export function ReservationsPage() {
   });
   const result = reservationsQuery.data;
   const items = result?.items ?? [];
+  const upcomingSummary = upcomingSummaryQuery.data;
+  const sevenDayArrivalCount = upcomingSummary?.days.reduce((total, day) => total + day.bookingCount, 0) ?? 0;
   const hasActiveFilters = Boolean(search || status !== "all" || source !== "all" || sort !== "created_desc" || from || to);
   const selectedSortLabel = sortOptions.find((option) => option.value === sort)?.label;
   useEffect(() => {
@@ -144,6 +152,17 @@ export function ReservationsPage() {
         </div>
       </div>
 
+      <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="upcoming-reservations-title">
+        <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-lg bg-indigo-50 text-indigo-700"><CalendarClock size={18} /></span><div><h2 id="upcoming-reservations-title" className="m-0 text-sm font-semibold text-slate-900">Yaklaşan rezervasyonlar</h2><p className="mb-0 mt-0.5 text-xs text-slate-500">Planlanan giriş tarihine göre rezervasyon adedi</p></div></div>
+        {upcomingSummaryQuery.isLoading && <p className="mb-0 mt-4 text-sm text-slate-500">Yaklaşan rezervasyonlar yükleniyor…</p>}
+        {upcomingSummaryQuery.error && <p className="mb-0 mt-4 text-sm text-red-600">Yaklaşan rezervasyon özeti yüklenemedi.</p>}
+        {upcomingSummary && <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <article className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2.5"><span className="block text-xs font-medium text-teal-700">Bugün giriş</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{upcomingSummary.days[0]?.bookingCount ?? 0}</strong><span className="text-[11px] text-slate-500">{formatDate(upcomingSummary.businessDate)}</span></article>
+          <article className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2.5"><span className="block text-xs font-medium text-indigo-700">Yarın giriş</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{upcomingSummary.days[1]?.bookingCount ?? 0}</strong><span className="text-[11px] text-slate-500">{upcomingSummary.days[1] ? formatDate(upcomingSummary.days[1].date) : "—"}</span></article>
+          <article className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"><span className="block text-xs font-medium text-slate-600">7 günlük toplam</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{sevenDayArrivalCount}</strong><span className="text-[11px] text-slate-500">Bugün dahil</span></article>
+        </div>}
+      </section>
+
       <div className="mb-3">
         <FilterToolbar
           options={(Object.keys(filterLabels) as ReservationListStatus[]).map((item) => ({ value: item, label: filterLabels[item], count: result?.counts[item] ?? 0 }))}
@@ -152,7 +171,7 @@ export function ReservationsPage() {
           searchValue={search}
           onSearchChange={changeSearch}
           searchLabel="Rezervasyon ara"
-          searchPlaceholder="Misafir, oda veya rezervasyon kodu"
+          searchPlaceholder="Misafir, telefon, e-posta, oda veya kod"
         />
       </div>
       <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:flex-wrap sm:items-end">
@@ -187,7 +206,7 @@ export function ReservationsPage() {
               {items.map((booking) => {
                 const isOpening = bookingId === booking.id && bookingQuery.isLoading;
                 return <tr key={booking.id} tabIndex={0} onClick={() => openBooking(booking)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openBooking(booking); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
-                  <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span></td>
+                  <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span>{booking.primaryGuestPhone && <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Phone size={12} />{booking.primaryGuestPhone}</span>}{booking.primaryGuestEmail && <span className="mt-1 flex max-w-56 items-center gap-1 text-xs text-slate-500"><Mail size={12} className="shrink-0" /><span className="truncate">{booking.primaryGuestEmail}</span></span>}</td>
                   <td className="px-4 py-3"><span className="block text-sm text-slate-700">Oda {booking.roomNames.join(", ")}</span><span className="mt-1 block text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span></td>
                   <td className="px-4 py-3 text-xs font-medium text-slate-600">{getBookingSourceLabel(booking.source)}</td>
                   <td className="px-4 py-3"><span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></td>
@@ -203,6 +222,7 @@ export function ReservationsPage() {
           {items.map((booking) => <button key={booking.id} type="button" onClick={() => openBooking(booking)} className="focus-ring rounded-xl border border-slate-200 bg-white p-4 text-left">
             <span className="flex items-start justify-between gap-3"><strong className="min-w-0 truncate text-sm font-semibold text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></span>
             <span className="mt-2 block text-xs text-slate-500">Oda {booking.roomNames.join(", ")} · {booking.confirmationCode} · {getBookingSourceLabel(booking.source)}</span>
+            {(booking.primaryGuestPhone || booking.primaryGuestEmail) && <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">{booking.primaryGuestPhone && <span className="inline-flex items-center gap-1"><Phone size={12} />{booking.primaryGuestPhone}</span>}{booking.primaryGuestEmail && <span className="inline-flex min-w-0 items-center gap-1"><Mail size={12} className="shrink-0" /><span className="truncate">{booking.primaryGuestEmail}</span></span>}</span>}
             <span className="mt-3 block border-t border-slate-100 pt-3 text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span>
           </button>)}
         </div>
