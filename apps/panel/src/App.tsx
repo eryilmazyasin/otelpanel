@@ -9,6 +9,7 @@ import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
 
 const AccountPage = lazy(() => import("./views/Account/AccountPage.js").then((module) => ({ default: module.AccountPage })));
+const AuditPage = lazy(() => import("./views/Audit/AuditPage.js").then((module) => ({ default: module.AuditPage })));
 const CalendarPage = lazy(() => import("./views/Calendar/CalendarPage.js").then((module) => ({ default: module.CalendarPage })));
 const CashierPage = lazy(() => import("./views/Cashier/CashierPage.js").then((module) => ({ default: module.CashierPage })));
 const CustomersPage = lazy(() => import("./views/Customers/CustomersPage.js").then((module) => ({ default: module.CustomersPage })));
@@ -51,6 +52,7 @@ function AppRoutes() {
           <Route path="/settings/rooms" element={["owner", "manager"].includes(session.role) ? <RoomsPage /> : <Navigate to="/calendar" replace />} />
           <Route path="/settings/properties" element={session.role === "owner" ? <PropertiesPage /> : <Navigate to="/calendar" replace />} />
           <Route path="/settings/team" element={session.role === "owner" ? <TeamPage /> : <Navigate to="/calendar" replace />} />
+          <Route path="/settings/activity" element={session.role === "owner" ? <AuditPage /> : <Navigate to="/calendar" replace />} />
           <Route path="*" element={<Navigate to="/calendar" replace />} />
         </Route>
       </Routes>

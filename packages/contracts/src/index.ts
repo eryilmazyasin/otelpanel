@@ -1,4 +1,5 @@
 export * from "./auth.js";
+export * from "./audit.js";
 export * from "./bookings.js";
 export * from "./business-date.js";
 export * from "./cashier.js";

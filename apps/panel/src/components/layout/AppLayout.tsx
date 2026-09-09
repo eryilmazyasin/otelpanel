@@ -1,4 +1,4 @@
-import { BedDouble, Building2, CalendarCheck2, CalendarDays, ClipboardList, DoorOpen, LogOut, Sparkles, UserCog, UsersRound, WalletCards } from "lucide-react";
+import { BedDouble, Building2, CalendarCheck2, CalendarDays, ClipboardList, DoorOpen, History, LogOut, Sparkles, UserCog, UsersRound, WalletCards } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
@@ -37,6 +37,7 @@ const housekeepingNavItems = [
 const ownerNavItems = [
   { to: "/settings/properties", label: "Tesisler", icon: Building2 },
   { to: "/settings/team", label: "Ekip", icon: UserCog },
+  { to: "/settings/activity", label: "İşlem geçmişi", icon: History },
 ];
 
 const managementNavItems = [

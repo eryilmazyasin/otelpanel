@@ -735,6 +735,30 @@ Manuel test:
 
 Beklenen sonuç: Yalnız işletme sahibi tesis personeline güvenli biçimde yeni parola belirleyebilir; işlem eski parolayı açığa çıkarmaz, bütün eski oturumları kapatır ve diğer roller tarafından çalıştırılamaz.
 
+## İşlem geçmişi
+
+### CS-DEN-001 — Son tesis işlemlerini görüntüleme
+
+Mevcut davranış:
+
+- `İşlem geçmişi` ekranı yalnızca işletme sahibine sunulur ve yalnız oturumda seçili tesise ait kayıtları gösterir.
+- Ekranda en yeni kayıt önce olacak şekilde son 50 denetim kaydı listelenir.
+- Her satırda kullanıcıya uygun işlem açıklaması, etkilenen kayıt türü, işlemi yapan kullanıcı ve tesis saat dilimindeki işlem tarihi gösterilir.
+- Rezervasyon, konaklama, folyo, misafir, oda, tesis ayarı, ekip erişimi ve parola işlemleri mevcut denetim kayıtları üzerinden gösterilir.
+- Teknik aksiyon ve kayıt türü kodları son kullanıcıya gösterilmez. Sistem tarafından henüz tanımlanmamış bir aksiyon oluşursa genel bir işlem adı kullanılır.
+- İlk sürümde filtreleme, sayfalama, dışa aktarma ve teknik metadata gösterimi bulunmaz.
+
+Manuel test:
+
+1. İşletme sahibi olarak bir rezervasyon, folyo veya oda işlemi gerçekleştirin.
+2. `İşlem geçmişi` ekranını açıp en son işlemin listenin üstünde yer aldığını kontrol edin.
+3. İşlem açıklamasının Türkçe, kayıt türünün anlaşılır, kullanıcı ve tarih bilgilerinin doğru olduğunu doğrulayın.
+4. Seçili tesisten farklı bir tesise ait kaydın listede bulunmadığını kontrol edin.
+5. Yönetici, resepsiyon veya kat hizmetleri rolüyle menü bağlantısını ve `/settings/activity` adresini açmayı deneyin.
+6. API üzerinden 50'den fazla kayıt bulunduğunda yalnız en yeni 50 kaydın döndüğünü kontrol edin.
+
+Beklenen sonuç: İşletme sahibi seçili tesisteki son denetim hareketlerini sade ve anlaşılır biçimde görür; diğer roller ve diğer tesislerin kayıtları bu ekrana erişemez.
+
 ## Kasa ve günlük tahsilat
 
 ### CS-KASA-001 — Günlük kasa özeti

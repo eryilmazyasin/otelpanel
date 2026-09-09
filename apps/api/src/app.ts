@@ -11,6 +11,7 @@ import { createDatabase } from "@otelpanel/db";
 import { loadConfig } from "./config.js";
 import { errorHandler, sendData } from "./lib/api-error.js";
 import authPlugin from "./plugins/auth.js";
+import auditRoutes from "./routes/audit.js";
 import authRoutes from "./routes/auth.js";
 import bookingRoutes from "./routes/bookings.js";
 import cashierRoutes from "./routes/cashier.js";
@@ -73,6 +74,7 @@ export const buildApp = async () => {
   });
 
   await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(auditRoutes, { prefix: "/v1" });
   await app.register(roomRoutes, { prefix: "/v1" });
   await app.register(bookingRoutes, { prefix: "/v1" });
   await app.register(cashierRoutes, { prefix: "/v1" });
