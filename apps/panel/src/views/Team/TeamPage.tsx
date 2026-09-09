@@ -107,7 +107,7 @@ export function TeamPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4">{member.role === "owner" ? <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><ShieldCheck size={13} /> {roleLabels[member.role]}</span> : <Select value={member.role} options={editableRoleOptions} onValueChange={(role) => { void changeRole(member, role as Exclude<Role, "owner">); }} ariaLabel={`${member.name} kullanıcı rolü`} size="sm" disabled={updateMutation.isPending} className="w-40" />}</td>
-                    <td className="px-5 py-4"><span className={member.isActive ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700" : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"}>{member.isActive ? "Aktif" : "Pasif"}</span></td>
+                    <td className="px-5 py-4"><span className={member.isActive ? "rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700" : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"}>{member.isActive ? "Aktif" : "Pasif"}</span></td>
                     <td className="px-5 py-4 text-right">{member.role === "owner" ? <span className="text-xs text-slate-400">—</span> : <div className="flex items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setPasswordMember(member)}><KeyRound size={14} /> Parola</Button><Button size="sm" variant={member.isActive ? "secondary" : "primary"} disabled={updateMutation.isPending} onClick={() => { void changeAccess(member); }}>{member.isActive ? "Pasife al" : "Aktifleştir"}</Button></div>}</td>
                   </tr>
                 ))}

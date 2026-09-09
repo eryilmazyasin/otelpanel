@@ -63,6 +63,9 @@ export function CustomersPage() {
           options={(Object.keys(filterLabels) as CustomerStayStatus[]).map((status) => ({ value: status, label: filterLabels[status], count: result?.counts[status] ?? 0 }))}
           value={filter}
           onValueChange={changeFilter}
+          filterLabel="Misafir konaklama durumu"
+          compactFilterLabel="Konaklama"
+          countNoun="misafir"
           searchValue={search}
           onSearchChange={changeSearch}
           searchLabel="Misafir ara"

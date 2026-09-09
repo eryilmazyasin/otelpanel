@@ -196,6 +196,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       form.reset();
       setSelectedCustomer(null);
@@ -222,6 +223,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setCancellationDialogOpen(false);
       setNoShowDialogOpen(false);
@@ -243,6 +245,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setStayExtensionDialogOpen(false);
       onOpenChange(false);
@@ -261,6 +264,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setRoomMoveDialogOpen(false);
       onOpenChange(false);
@@ -280,6 +284,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setStayShorteningDialogOpen(false);
       onOpenChange(false);
@@ -390,8 +395,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>}
-          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
-          {booking.status === "checked_in" && <Button size="sm" className="whitespace-nowrap" disabled={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>{folioQuery.isFetching ? "Bakiye kontrol ediliyor…" : "Check-out yap"}</Button>}
+          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" loading={actionMutation.isPending} disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
+          {booking.status === "checked_in" && <Button size="sm" className="whitespace-nowrap" loading={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>Check-out yap</Button>}
           {booking.status === "confirmed" && !hasFutureArrival && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
           {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
         </div>
@@ -590,7 +595,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} placeholder="Örn. Geç giriş, bebek yatağı, sessiz oda talebi" className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
         <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-xs leading-5 text-orange-950"><input type="checkbox" {...form.register("isImportantNote")} className="mt-0.5 size-4 accent-orange-600" /><span><strong className="block font-semibold">Önemli not</strong>Operasyon ekranında ve rezervasyon listesinde öne çıkar.</span></label>
         {createMutation.error && <p className="text-sm text-red-600">{createMutation.error.message}</p>}
-        <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button disabled={createMutation.isPending}>{createMutation.isPending ? "Kaydediliyor…" : "Rezervasyonu kaydet"}</Button></div>
+        <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button loading={createMutation.isPending}>Rezervasyonu kaydet</Button></div>
       </form>
     </Drawer>
   );

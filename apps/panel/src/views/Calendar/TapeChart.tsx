@@ -5,10 +5,10 @@ import { tr } from "date-fns/locale";
 import { cn } from "../../lib/cn.js";
 import type { CalendarBoardProps } from "./Calendar.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
-import { bookingStatusStyles } from "./bookingStatusStyles.js";
+import { bookingStatusStyles, outOfServiceStyles } from "./bookingStatusStyles.js";
 import { getTapeChartLaneLayout } from "./tapeChartLayout.js";
 
-const dayWidth = 120;
+const dayWidth = 160;
 const labelWidth = 168;
 
 const formatNightlyRate = (amountMinor: string, currency: string) => new Intl.NumberFormat("tr-TR", {
@@ -94,37 +94,59 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                 const arrivalAttention = bookingRoom.occupancyStatus === "checked_in" ? getBookingArrivalAttention(booking, businessDate) : null;
                 const clippedStart = Math.max(0, starts);
                 const lane = laneByBookingRoomId.get(bookingRoom.id) ?? 0;
+                const status = booking.status === "cancelled" || booking.status === "no_show" ? booking.status : bookingRoom.occupancyStatus;
+                const statusStyle = bookingStatusStyles[status];
+                const cardWidth = Math.max(40, (ends - clippedStart) * dayWidth - 10);
+                const guestName = leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış";
+                const totalAmount = nightlyRate * nights;
+                const tooltipId = `booking-tooltip-${bookingRoom.id}`;
                 return (
-                  <button
+                  <div
                     key={bookingRoom.id}
-                    onClick={() => onSelectBooking(booking)}
-                    style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }}
-                    aria-label={`${leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış"}, ${guestCount} misafir, ${nights} gece`}
-                    className={cn(
-                      "focus-ring absolute z-10 overflow-hidden rounded-xl border px-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
-                      booking.status === "cancelled" ? "h-9" : "h-[52px]",
-                      bookingStatusStyles[bookingRoom.occupancyStatus].tape,
-                      booking.status === "cancelled" && "opacity-60",
-                    )}
+                    style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth, height: booking.status === "cancelled" ? 36 : 52 }}
+                    className="group/booking absolute z-10 hover:z-40 focus-within:z-40"
                   >
-                    <span className={cn("flex items-center gap-1.5", booking.status === "cancelled" ? "h-full leading-none" : "leading-5")}>
-                      <span className="min-w-0 truncate text-xs font-semibold">{leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : "Misafir atanmamış"}</span>
-                      {booking.status === "cancelled" ? <span className="ml-auto shrink-0 text-[9px] font-semibold uppercase tracking-wide">İptal</span> : guestCount > 1 && <span title={`Toplam ${guestCount} misafir`} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/65 px-1.5 py-0.5 text-[9px] font-semibold"><UsersRound size={10} />{guestCount}</span>}
+                    <button
+                      onClick={() => onSelectBooking(booking)}
+                      aria-describedby={tooltipId}
+                      aria-label={`${guestName}, ${statusStyle.label}, ${guestCount} misafir, ${nights} gece`}
+                      className={cn(
+                        "focus-ring h-full w-full overflow-hidden rounded-xl border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+                        cardWidth < 84 ? "grid place-items-center px-0" : "px-3",
+                        statusStyle.tape,
+                        booking.status === "cancelled" && "opacity-50",
+                      )}
+                    >
+                      {cardWidth < 84 ? <i className={cn("size-2.5 rounded-full ring-4", statusStyle.dot, statusStyle.dotRing)} /> : <>
+                        <span className={cn("flex min-w-0 items-center gap-1.5", booking.status === "cancelled" ? "h-full leading-none" : "leading-5")}>
+                          <span className="min-w-0 truncate text-xs font-semibold">{guestName}</span>
+                          {cardWidth >= 220 && guestCount > 1 && <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold"><UsersRound size={10} />{guestCount}</span>}
+                          {booking.status === "cancelled" && <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-white/65 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"><i className={cn("size-1.5 rounded-full", statusStyle.dot)} />{statusStyle.compactLabel}</span>}
+                        </span>
+                        {booking.status !== "cancelled" && <span className="flex min-w-0 items-center gap-1 truncate text-[10px] leading-4">
+                          <span className="inline-flex shrink-0 items-center gap-1 font-semibold uppercase tracking-wide"><i className={cn("size-1.5 rounded-full", statusStyle.dot)} />{statusStyle.compactLabel}</span>
+                          {cardWidth >= 360 && arrivalAttention && <span className={cn(
+                            "inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 font-medium",
+                            arrivalAttention.kind === "overdue" ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-800",
+                          )}><CircleAlert size={10} />{arrivalAttention.label}</span>}
+                          {cardWidth >= 220 && <span className="truncate opacity-75">{nights} gece{cardWidth >= 300 && nightlyRate > 0 ? ` · ${formatNightlyRate(bookingRoom.nightlyRateMinor, booking.currency)}/gece` : ""}</span>}
+                        </span>}
+                      </>}
+                    </button>
+                    <span id={tooltipId} role="tooltip" className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/booking:visible group-hover/booking:translate-y-0 group-hover/booking:opacity-100 group-focus-within/booking:visible group-focus-within/booking:translate-y-0 group-focus-within/booking:opacity-100">
+                      <strong className="block truncate text-sm font-semibold">{guestName}</strong>
+                      <span className="mt-1 block text-slate-300">Oda {room.name} · {format(new Date(`${bookingRoom.checkIn}T12:00:00`), "d MMM", { locale: tr })}–{format(new Date(`${bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
+                      <span className="mt-1 block">{nights} gece{nightlyRate > 0 ? ` · Toplam ${formatNightlyRate(String(totalAmount), booking.currency)}` : ""}</span>
+                      <span className="mt-1.5 inline-flex items-center gap-1.5 font-medium"><i className={cn("size-2 rounded-full", statusStyle.dot)} />{statusStyle.label}</span>
                     </span>
-                    {booking.status !== "cancelled" && <span className="flex items-center gap-1 truncate text-[10px] leading-4">
-                      {arrivalAttention && <span className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 font-medium",
-                        arrivalAttention.kind === "overdue" ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-800",
-                      )}><CircleAlert size={10} />{arrivalAttention.label}</span>}
-                      <span className="truncate opacity-75">{nights} gece{nightlyRate > 0 ? ` · ${formatNightlyRate(bookingRoom.nightlyRateMinor, booking.currency)}/gece` : ""}</span>
-                    </span>}
-                  </button>
+                  </div>
                 );
               })}
               {visibleOutOfServiceEntries.map(({ entry, starts, ends }) => {
                 const clippedStart = Math.max(0, starts);
                 const lane = laneByBookingRoomId.get(`out-of-service:${entry.id}`) ?? 0;
-                return <div key={entry.id} title={entry.reason} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: Math.max(40, (ends - clippedStart) * dayWidth - 10) }} className="absolute z-10 flex h-[52px] items-center gap-2 overflow-hidden rounded-xl border border-dashed border-slate-400 bg-slate-100 px-3 text-left text-slate-600 shadow-sm"><CalendarOff size={14} className="shrink-0" /><span className="min-w-0"><strong className="block truncate text-xs font-semibold">Satış dışı</strong><span className="block truncate text-[10px] leading-4 opacity-80">{entry.reason}</span></span></div>;
+                const cardWidth = Math.max(40, (ends - clippedStart) * dayWidth - 10);
+                return <div key={entry.id} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth }} className="group/out-of-service absolute z-10 h-[52px] hover:z-40"><div className={cn("flex h-full items-center overflow-hidden rounded-xl border text-left shadow-sm", cardWidth < 84 ? "justify-center px-0" : "gap-2 px-3", outOfServiceStyles.tape)}><CalendarOff size={16} className="shrink-0 text-slate-700" />{cardWidth >= 84 && <span className="min-w-0"><strong className="block truncate text-xs font-bold uppercase tracking-wide">{outOfServiceStyles.compactLabel}</strong>{cardWidth >= 240 && <span className="block truncate text-[10px] leading-4 text-slate-600">{entry.reason}</span>}</span>}</div><span role="tooltip" className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/out-of-service:visible group-hover/out-of-service:translate-y-0 group-hover/out-of-service:opacity-100"><strong className="block text-sm font-semibold">{outOfServiceStyles.label}</strong><span className="mt-1 block text-slate-300">Oda {room.name} · {entry.startsOn}–{entry.endsOn}</span><span className="mt-1 block leading-5">{entry.reason}</span></span></div>;
               })}
             </div>
           );

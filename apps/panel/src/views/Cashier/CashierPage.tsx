@@ -71,8 +71,8 @@ export function CashierPage() {
           <div className="flex flex-wrap items-center gap-2">
             <p className="m-0 text-sm font-medium text-slate-800">{formatCashierBusinessDate(businessDate)} işletme günü</p>
             {businessDayStatus === "active"
-              ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"><Clock3 size={12} />Devam ediyor</span>
-              : <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"><CheckCircle2 size={12} />Tamamlandı</span>}
+              ? <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700"><Clock3 size={12} />Devam ediyor</span>
+              : <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"><CheckCircle2 size={12} />Tamamlandı</span>}
           </div>
           <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, displayedBusinessDayCutoff)} · {property.timezone}</p>
         </div>
@@ -83,7 +83,7 @@ export function CashierPage() {
             <button type="button" disabled={businessDate >= currentBusinessDate} onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, 1))} className="focus-ring grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent" aria-label="Sonraki işletme günü"><ChevronRight size={16} /></button>
           </div>
           <Button size="sm" variant="ghost" disabled={businessDate === currentBusinessDate} onClick={() => setBusinessDate(currentBusinessDate)}>Bugün</Button>
-          <Button size="sm" variant="secondary" disabled={summaryQuery.isFetching} onClick={() => summaryQuery.refetch()}><RotateCcw size={14} />{summaryQuery.isFetching ? "Yenileniyor…" : "Yenile"}</Button>
+          <Button size="sm" variant="secondary" loading={summaryQuery.isFetching} onClick={() => summaryQuery.refetch()}><RotateCcw size={14} />Yenile</Button>
         </div>
       </div>
 
@@ -92,20 +92,20 @@ export function CashierPage() {
 
       {summary && <>
         <section className="grid gap-3 md:grid-cols-3" aria-label="Günlük kasa toplamları">
-          <article className="rounded-xl border border-teal-200 bg-teal-50 p-5">
+          <article className="rounded-xl bg-teal-50 p-5">
             <p className="m-0 text-xs font-medium text-teal-700">Net tahsilat</p>
             <p className="mb-0 mt-2 text-2xl font-semibold tabular-nums text-teal-950">{formatCashierMoney(summary.netCollectedMinor, summary.currency)}</p>
             <p className="mb-0 mt-2 text-xs text-teal-700">Tahsilatlar eksi ödeme iadeleri</p>
           </article>
-          <article className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-emerald-700"><ArrowDownToLine size={14} />Toplam tahsilat</p>
-            <p className="mb-0 mt-2 text-2xl font-semibold tabular-nums text-emerald-950">{formatCashierMoney(summary.totalPaymentsMinor, summary.currency)}</p>
-            <p className="mb-0 mt-2 text-xs text-emerald-700">Folyolara kaydedilen ödemeler</p>
+          <article className="rounded-xl bg-teal-50 p-5">
+            <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-teal-700"><ArrowDownToLine size={14} />Toplam tahsilat</p>
+            <p className="mb-0 mt-2 text-2xl font-semibold tabular-nums text-teal-950">{formatCashierMoney(summary.totalPaymentsMinor, summary.currency)}</p>
+            <p className="mb-0 mt-2 text-xs text-teal-700">Folyolara kaydedilen ödemeler</p>
           </article>
-          <article className="rounded-xl border border-rose-200 bg-rose-50 p-5">
-            <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-rose-700"><ArrowUpFromLine size={14} />Toplam ödeme iadesi</p>
-            <p className="mb-0 mt-2 text-2xl font-semibold tabular-nums text-rose-950">{formatCashierMoney(summary.totalRefundsMinor, summary.currency)}</p>
-            <p className="mb-0 mt-2 text-xs text-rose-700">Misafire geri ödenen tutar</p>
+          <article className="rounded-xl bg-orange-50 p-5">
+            <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-700"><ArrowUpFromLine size={14} />Toplam ödeme iadesi</p>
+            <p className="mb-0 mt-2 text-2xl font-semibold tabular-nums text-orange-950">{formatCashierMoney(summary.totalRefundsMinor, summary.currency)}</p>
+            <p className="mb-0 mt-2 text-xs text-orange-700">Misafire geri ödenen tutar</p>
           </article>
         </section>
 
@@ -151,7 +151,7 @@ export function CashierPage() {
               const isPayment = movement.type === "payment";
               const MovementIcon = isPayment ? ArrowDownToLine : ArrowUpFromLine;
               return <article key={movement.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_minmax(180px,auto)_auto]">
-                <span className={`row-span-2 grid size-9 place-items-center rounded-full sm:row-span-1 ${isPayment ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}><MovementIcon size={16} /></span>
+                <span className={`row-span-2 grid size-9 place-items-center rounded-full sm:row-span-1 ${isPayment ? "bg-teal-50 text-teal-700" : "bg-orange-50 text-orange-700"}`}><MovementIcon size={16} /></span>
                 <div className="min-w-0">
                   <p className="m-0 truncate text-sm font-medium text-slate-900">{movement.primaryGuestName ?? "Misafir bilgisi yok"}</p>
                   <p className="mb-0 mt-1 truncate text-xs text-slate-500">{movement.confirmationCode} · {movement.description}</p>
@@ -160,7 +160,7 @@ export function CashierPage() {
                   <p className="m-0 truncate"><span className="font-medium text-slate-700">{isPayment ? "Tahsilat" : "Ödeme iadesi"}</span> · {cashierPaymentMethodLabels[movement.paymentMethod]}</p>
                   <p className="mb-0 mt-1 truncate">{formatCashierMovementTime(movement.createdAt, summary.timezone)} · {movement.createdByName}</p>
                 </div>
-                <p className={`m-0 text-right text-sm font-semibold tabular-nums ${isPayment ? "text-emerald-700" : "text-rose-700"}`}>{isPayment ? "+" : "−"}{formatCashierMoney(movement.amountMinor, summary.currency)}</p>
+                <p className={`m-0 text-right text-sm font-semibold tabular-nums ${isPayment ? "text-teal-700" : "text-orange-700"}`}>{isPayment ? "+" : "−"}{formatCashierMoney(movement.amountMinor, summary.currency)}</p>
               </article>;
             })}
           </div> : <div className="px-5 py-10 text-center"><WalletCards className="mx-auto text-slate-300" size={26} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Bu işletme gününde kasa hareketi yok</p><p className="mb-0 mt-1 text-xs text-slate-500">Tahsilat veya ödeme iadesi kaydedildiğinde burada gösterilir.</p></div>}

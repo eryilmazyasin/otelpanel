@@ -390,7 +390,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const bookingIds = bookingRows.map((booking) => booking.id);
       if (bookingIds.length === 0) return { items: [], total: totalRow[0]?.value ?? 0, counts };
 
-      const [roomRows, guestRows] = await Promise.all([
+      const [roomRows, guestRows, folioRows, reservationFolioEntryRows] = await Promise.all([
         tx.select({
           bookingId: bookingRooms.bookingId,
           roomName: rooms.name,
@@ -407,6 +407,16 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           phone: bookingGuests.phone,
           email: bookingGuests.email,
         }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds)),
+        tx.select({ id: folios.id, bookingId: folios.bookingId })
+          .from(folios)
+          .where(inArray(folios.bookingId, bookingIds)),
+        tx.select({
+          bookingId: folios.bookingId,
+          type: folioEntries.type,
+          amountMinor: folioEntries.amountMinor,
+        }).from(folioEntries)
+          .innerJoin(folios, eq(folios.id, folioEntries.folioId))
+          .where(inArray(folios.bookingId, bookingIds)),
       ]);
 
       return {
@@ -414,6 +424,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           const assignedRooms = roomRows.filter((room) => room.bookingId === booking.id);
           const assignedGuests = guestRows.filter((guest) => guest.bookingId === booking.id);
           const primaryGuest = assignedGuests.find((guest) => guest.isPrimary);
+          const bookingFolio = folioRows.find((folio) => folio.bookingId === booking.id);
           return {
             ...booking,
             source: bookingSourceSchema.catch("other").parse(booking.source),
@@ -422,6 +433,9 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             primaryGuestEmail: primaryGuest?.email ?? null,
             roomNames: [...new Set(assignedRooms.map((room) => room.roomName))],
             guestCount: assignedGuests.length,
+            folioBalanceMinor: bookingFolio
+              ? getFolioBalance(reservationFolioEntryRows.filter((entry) => entry.bookingId === booking.id)).toString()
+              : null,
             checkIn: assignedRooms.map((room) => room.checkIn).sort()[0]!,
             checkOut: assignedRooms.map((room) => room.checkOut).sort().at(-1)!,
           };

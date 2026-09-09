@@ -177,7 +177,7 @@ export function RoomsPage() {
                     <td className="px-5 py-4"><span className="flex items-center gap-2 font-medium"><BedDouble size={16} className="text-teal-700" /> {room.name}</span></td>
                     <td className="px-5 py-4">{room.roomTypeName}</td>
                     <td className="px-5 py-4">{room.floor || "—"}</td>
-                    <td className="px-5 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span></td>
+                    <td className="px-5 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} /> Düzenle</Button>
@@ -205,7 +205,7 @@ export function RoomsPage() {
             <tbody className="divide-y divide-slate-100">
               {outOfServiceEntries.map((entry) => {
                 const status = entry.cancelledAt ? "İptal edildi" : entry.endsOn <= businessDate ? "Tamamlandı" : entry.startsOn <= businessDate ? "Devam ediyor" : "Planlandı";
-                const statusClass = entry.cancelledAt ? "bg-slate-100 text-slate-500" : entry.endsOn <= businessDate ? "bg-slate-100 text-slate-600" : entry.startsOn <= businessDate ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700";
+                const statusClass = entry.cancelledAt ? "bg-slate-100 text-slate-500" : entry.endsOn <= businessDate ? "bg-slate-100 text-slate-600" : entry.startsOn <= businessDate ? "bg-orange-100 text-orange-800" : "bg-orange-50 text-orange-700";
                 const canCancel = !entry.cancelledAt && entry.endsOn > businessDate;
                 return <tr key={entry.id} className={cn(entry.cancelledAt && "opacity-60")}><td className="px-5 py-3 font-medium text-slate-900">Oda {entry.roomName}</td><td className="px-5 py-3 text-slate-600">{formatDate(entry.startsOn)} – {formatDate(entry.endsOn)}</td><td className="max-w-sm px-5 py-3 text-slate-600"><span className="block truncate" title={entry.reason}>{entry.reason}</span></td><td className="px-5 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", statusClass)}>{status}</span></td><td className="px-5 py-3 text-right">{canCancel ? <Button size="sm" variant="ghost" disabled={cancelOutOfServiceMutation.isPending} onClick={() => cancelOutOfService(entry)}>İptal et</Button> : <span className="text-xs text-slate-400">—</span>}</td></tr>;
               })}

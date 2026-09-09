@@ -1,11 +1,12 @@
-import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, exists, gt, gte, inArray, isNull, lt, notExists } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, uuidSchema } from "@otelpanel/contracts";
+import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, sourcePerformanceQuerySchema, uuidSchema } from "@otelpanel/contracts";
 import { bookingGuests, bookingRooms, bookings, folioEntries, folios, properties, roomOutOfService, rooms, withTenant } from "@otelpanel/db";
 
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance } from "../domain/folio-balance.js";
+import { getSourcePerformanceReport } from "../domain/source-performance.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -133,6 +134,40 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
         totalCreditMinor: credits.reduce((total, item) => total + -BigInt(item.balanceMinor), 0n).toString(),
         items,
       });
+    });
+    return sendData(request, result);
+  });
+
+  app.get("/reports/source-performance", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const query = sourcePerformanceQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      // Reservation-level planned arrival is the latest check-in among all assigned rooms.
+      const arrivalRangeCondition = and(
+        exists(tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.bookingId, bookings.id),
+          gte(bookingRooms.checkIn, query.from),
+        ))),
+        notExists(tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.bookingId, bookings.id),
+          gt(bookingRooms.checkIn, query.to),
+        ))),
+      );
+      const bookingRows = await tx.select({
+        id: bookings.id,
+        source: bookings.source,
+        status: bookings.status,
+      }).from(bookings).where(and(eq(bookings.propertyId, query.propertyId), arrivalRangeCondition));
+      const bookingIds = bookingRows.map((booking) => booking.id);
+      const roomRows = bookingIds.length === 0 ? [] : await tx.select({
+        bookingId: bookingRooms.bookingId,
+        checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
+      }).from(bookingRooms).where(inArray(bookingRooms.bookingId, bookingIds));
+
+      return getSourcePerformanceReport(query.from, query.to, bookingRows, roomRows);
     });
     return sendData(request, result);
   });

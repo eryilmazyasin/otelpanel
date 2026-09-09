@@ -55,7 +55,7 @@ export function LoginPage() {
             {errors.password && <span className="mt-1 block text-xs text-red-600">Parola en az 8 karakter olmalı.</span>}
           </label>
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          <Button className="mt-2 w-full" disabled={isSubmitting}>{isSubmitting ? "Giriş yapılıyor…" : "Giriş yap"}</Button>
+          <Button className="mt-2 w-full" loading={isSubmitting}>Giriş yap</Button>
           <p className="mt-5 text-center text-xs text-slate-400">Demo bilgileri formda hazırdır.</p>
         </form>
       </section>

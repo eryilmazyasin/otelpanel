@@ -70,7 +70,7 @@ export function PropertiesPage() {
               </p>
             </div>
           </div>
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700">
             <CheckCircle2 size={14} /> Aktif
           </span>
         </div>
@@ -109,12 +109,10 @@ export function PropertiesPage() {
                   }}
                   className="focus-ring h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 disabled:cursor-wait disabled:bg-slate-50"
                 />
-                <Button disabled={mutation.isPending || !businessDayCutoff || businessDayCutoff === savedBusinessDayCutoff}>
-                  {mutation.isPending ? "Kaydediliyor…" : "Kaydet"}
-                </Button>
+                <Button loading={mutation.isPending} disabled={!businessDayCutoff || businessDayCutoff === savedBusinessDayCutoff}>Kaydet</Button>
               </div>
               {mutation.error && <p className="mb-0 mt-3 text-sm text-red-600">{mutation.error.message}</p>}
-              {mutation.isSuccess && businessDayCutoff === savedBusinessDayCutoff && <p className="mb-0 mt-3 inline-flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 size={15} />Kapanış saati güncellendi.</p>}
+              {mutation.isSuccess && businessDayCutoff === savedBusinessDayCutoff && <p className="mb-0 mt-3 inline-flex items-center gap-1.5 text-sm text-teal-700"><CheckCircle2 size={15} />Kapanış saati güncellendi.</p>}
             </div>
           </div>
         </form>

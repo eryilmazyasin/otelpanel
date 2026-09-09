@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { occupancyForecastQuerySchema, occupancyForecastSchema, openBalancesReportSchema } from "./reports.js";
+import { occupancyForecastQuerySchema, occupancyForecastSchema, openBalancesReportSchema, sourcePerformanceQuerySchema, sourcePerformanceReportSchema } from "./reports.js";
 
 describe("occupancy forecast contracts", () => {
   it("defaults to seven days and limits the forecast range", () => {
@@ -36,6 +36,24 @@ describe("open balances report contract", () => {
         checkOut: "2026-09-09",
         balanceMinor: "250000",
       }],
+    }).success).toBe(true);
+  });
+});
+
+describe("source performance report contract", () => {
+  it("requires an ordered, bounded date range", () => {
+    const propertyId = "b231ead4-1a23-4f60-9d93-8e9f510d6200";
+    expect(sourcePerformanceQuerySchema.safeParse({ propertyId, from: "2026-09-01", to: "2026-09-30" }).success).toBe(true);
+    expect(sourcePerformanceQuerySchema.safeParse({ propertyId, from: "2026-09-30", to: "2026-09-01" }).success).toBe(false);
+    expect(sourcePerformanceQuerySchema.safeParse({ propertyId, from: "2025-01-01", to: "2026-09-30" }).success).toBe(false);
+  });
+
+  it("accepts source totals and loss rates", () => {
+    expect(sourcePerformanceReportSchema.safeParse({
+      from: "2026-09-01",
+      to: "2026-09-30",
+      totals: { bookingCount: 2, roomNightCount: 5, cancelledCount: 1, noShowCount: 0, lossRate: 50 },
+      sources: [{ source: "direct", bookingCount: 2, roomNightCount: 5, cancelledCount: 1, noShowCount: 0, lossRate: 50 }],
     }).success).toBe(true);
   });
 });

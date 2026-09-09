@@ -188,12 +188,14 @@ describe("reservationListItemSchema", () => {
       isImportantNote: true,
       roomNames: ["101"],
       guestCount: 1,
+      folioBalanceMinor: "125000",
       checkIn: "2026-09-10",
       checkOut: "2026-09-12",
     })).toMatchObject({
       primaryGuestPhone: "05550000000",
       primaryGuestEmail: "ayse@example.com",
       isImportantNote: true,
+      folioBalanceMinor: "125000",
     });
   });
 });

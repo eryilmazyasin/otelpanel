@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowRight, BedDouble, CalendarClock, CalendarOff, Hash, Sparkles, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarClock, CalendarOff, CircleCheck, Hash, Sparkles, UserRound, UsersRound } from "lucide-react";
 import { useMemo } from "react";
 
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
@@ -8,15 +8,15 @@ import { cn } from "../../lib/cn.js";
 import { useCalendarStore } from "../../store/calendar.js";
 import type { Booking } from "../../types.js";
 import type { RoomCardState, RoomStatusBoardProps, RoomStatusFilter, RoomStatusSnapshot } from "./Calendar.types.js";
-import { bookingStatusStyles } from "./bookingStatusStyles.js";
+import { bookingStatusStyles, outOfServiceStyles } from "./bookingStatusStyles.js";
 
 const activeBookingStatuses: Booking["status"][] = ["confirmed", "checked_in"];
 
-const stateInfo: Record<RoomCardState, { label: string; badge: string; accent: string }> = {
-  occupied: { label: "Konaklıyor", badge: bookingStatusStyles.checked_in.roomBadge, accent: bookingStatusStyles.checked_in.roomCard },
-  arriving: { label: "Giriş bekliyor", badge: bookingStatusStyles.confirmed.roomBadge, accent: bookingStatusStyles.confirmed.roomCard },
-  available: { label: "Müsait", badge: "bg-emerald-50 text-emerald-700", accent: "border-l-emerald-500 bg-white" },
-  attention: { label: "Hazır değil", badge: "bg-rose-100 text-rose-700", accent: "border-l-rose-500 bg-rose-50/30" },
+const stateInfo: Record<RoomCardState, { label: string; badge: string; accent: string; icon: string }> = {
+  occupied: { label: "Konaklıyor", badge: bookingStatusStyles.checked_in.tape, accent: bookingStatusStyles.checked_in.roomCard, icon: "text-teal-700" },
+  arriving: { label: "Giriş bekliyor", badge: bookingStatusStyles.confirmed.tape, accent: bookingStatusStyles.confirmed.roomCard, icon: "text-violet-700" },
+  available: { label: "Müsait", badge: "border border-emerald-700 bg-emerald-600 text-white shadow-sm", accent: "border-emerald-300 border-l-emerald-600 bg-white", icon: "text-emerald-700" },
+  attention: { label: "Hazır değil", badge: bookingStatusStyles.no_show.tape, accent: bookingStatusStyles.no_show.roomCard, icon: "text-orange-700" },
 };
 
 const housekeepingLabels = {
@@ -28,11 +28,11 @@ const housekeepingLabels = {
 } as const;
 
 const housekeepingStyles = {
-  clean: "bg-emerald-50 text-emerald-700",
-  dirty: "bg-amber-50 text-amber-700",
-  in_progress: "bg-sky-50 text-sky-700",
+  clean: "bg-teal-50 text-teal-700",
+  dirty: "bg-orange-50 text-orange-700",
+  in_progress: "bg-teal-50 text-teal-700",
   inspected: "bg-teal-50 text-teal-700",
-  out_of_service: "bg-rose-50 text-rose-700",
+  out_of_service: "bg-orange-50 text-orange-700",
 } as const;
 
 const filterLabels: Record<RoomStatusFilter, string> = {
@@ -87,6 +87,9 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
         options={(Object.keys(filterLabels) as RoomStatusFilter[]).map((item) => ({ value: item, label: filterLabels[item], count: counts[item] }))}
         value={filter}
         onValueChange={setFilter}
+        filterLabel="Oda durumu"
+        compactFilterLabel="Durum"
+        countNoun="oda"
         searchValue={search}
         onSearchChange={setSearch}
         searchLabel="Oda veya misafir ara"
@@ -95,7 +98,7 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(245px,1fr))] gap-4">
         {visibleRooms.map((item) => {
-          const info = item.outOfServiceEntry ? { label: "Satış dışı", badge: "bg-slate-200 text-slate-700", accent: "border-l-slate-500 bg-slate-50/50" } : stateInfo[item.state];
+          const info = item.outOfServiceEntry ? { label: outOfServiceStyles.label, badge: outOfServiceStyles.tape, accent: outOfServiceStyles.tape, icon: "text-slate-700" } : stateInfo[item.state];
           const roomGuests = item.booking?.guests.filter((guest) => guest.roomId === item.room.id) ?? [];
           const leadRoomGuest = roomGuests.find((guest) => guest.isPrimary) ?? roomGuests[0];
           const guestName = leadRoomGuest ? `${leadRoomGuest.firstName} ${leadRoomGuest.lastName}` : null;
@@ -111,13 +114,13 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
             >
               <span className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
                 <span>
-                  <span className="flex items-center gap-2 text-base font-semibold text-slate-950"><BedDouble size={17} className="text-teal-700" /> Oda {item.room.name}</span>
+                  <span className="flex items-center gap-2 text-base font-semibold text-slate-950"><BedDouble size={17} className={info.icon} /> Oda {item.room.name}</span>
                   <span className="mt-1.5 block text-xs text-slate-500">{item.room.roomTypeName}{item.room.floor ? ` · ${item.room.floor}. kat` : ""}</span>
                 </span>
                 <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide", info.badge)}>{info.label}</span>
               </span>
 
-              <span className="mx-4 block min-h-[66px] rounded-xl border border-slate-100 bg-white/70 px-3 py-3">
+              <span className={cn("mx-4 block min-h-[66px] rounded-xl border border-slate-100 bg-white/70 px-3 py-3", item.state === "available" && "border-emerald-200 bg-emerald-50/50")}>
                 {guestName ? (
                   <>
                     <span className="flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -128,18 +131,18 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
                     <span className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500"><Hash size={12} />{item.booking?.confirmationCode}</span>
                   </>
                 ) : (
-                  <span className={cn("flex h-full min-h-10 items-center text-sm leading-5", item.booking ? "font-medium text-amber-700" : "text-slate-600")}>{item.booking ? "Misafir atanmamış" : item.outOfServiceEntry ? item.outOfServiceEntry.reason : item.state === "attention" ? "Oda satışa açılmadan önce işlem gerekli." : "Yeni rezervasyon için hazır."}</span>
+                  <span className={cn("flex h-full min-h-10 items-center gap-2 text-sm leading-5", item.booking ? "font-medium text-amber-700" : "text-slate-600", item.state === "available" && "font-medium text-emerald-900")}>{item.booking ? "Misafir atanmamış" : item.outOfServiceEntry ? item.outOfServiceEntry.reason : item.state === "attention" ? "Oda satışa açılmadan önce işlem gerekli." : <><CircleCheck size={16} className="shrink-0 text-emerald-600" />Yeni rezervasyon için hazır.</>}</span>
                 )}
               </span>
 
-              <span className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 bg-white/60 px-4 py-3 text-xs text-slate-500">
+              <span className={cn("mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 bg-white/60 px-4 py-3 text-xs text-slate-500", item.state === "available" && "border-emerald-200 bg-emerald-50/70")}>
                 <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium", housekeepingStyle)}><Sparkles size={13} /> {housekeeping}</span>
                 {item.bookingRoom ? (
                   <span className="flex items-center gap-1.5 whitespace-nowrap"><CalendarClock size={14} /> Çıkış {format(new Date(`${item.bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
                 ) : item.outOfServiceEntry ? (
                   <span className="flex items-center gap-1.5 whitespace-nowrap"><CalendarOff size={14} /> {format(new Date(`${item.outOfServiceEntry.endsOn}T12:00:00`), "d MMM", { locale: tr })} tarihinde açılır</span>
                 ) : item.state === "available" ? (
-                  <span className="flex items-center gap-1 font-medium text-teal-700 opacity-0 transition group-hover:opacity-100">Rezervasyon ekle <ArrowRight size={13} /></span>
+                  <span className="flex items-center gap-1 font-semibold text-emerald-800">Rezervasyon ekle <ArrowRight size={13} /></span>
                 ) : null}
               </span>
             </button>

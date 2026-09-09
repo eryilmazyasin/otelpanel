@@ -1,10 +1,12 @@
-import { BedDouble, Building2, CalendarCheck2, CalendarDays, ChartColumn, ClipboardList, DoorOpen, History, LogOut, Sparkles, UserCog, UsersRound, WalletCards } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { BedDouble, Building2, CalendarCheck2, CalendarDays, ChartColumn, ChevronDown, ClipboardList, DoorOpen, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, UserCog, UsersRound, WalletCards, X } from "lucide-react";
+import { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { logout } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { RoleLabelMap } from "../../types.js";
+import type { NavigationGroup } from "./AppLayout.types.js";
 
 const roleLabels: RoleLabelMap = {
   owner: "İşletme sahibi",
@@ -13,53 +15,65 @@ const roleLabels: RoleLabelMap = {
   housekeeping: "Kat hizmetleri",
 };
 
-const navItems = [
-  { to: "/calendar", label: "Takvim", icon: CalendarDays },
-];
-
-const reservationNavItems = [
-  { to: "/reservations", label: "Rezervasyonlar", icon: ClipboardList },
-];
-
-const customerNavItems = [
-  { to: "/guests", label: "Misafirler", icon: UsersRound },
-];
-
-const operationsNavItems = [
-  { to: "/operations", label: "Operasyon", icon: CalendarCheck2 },
-  { to: "/cashier", label: "Kasa", icon: WalletCards },
-];
-
-const housekeepingNavItems = [
-  { to: "/housekeeping", label: "Kat hizmetleri", icon: Sparkles },
-];
-
-const ownerNavItems = [
-  { to: "/settings/properties", label: "Tesisler", icon: Building2 },
-  { to: "/settings/team", label: "Ekip", icon: UserCog },
-  { to: "/settings/activity", label: "İşlem geçmişi", icon: History },
-];
-
-const managementNavItems = [
-  { to: "/reports", label: "Raporlar", icon: ChartColumn },
-  { to: "/settings/rooms", label: "Odalar", icon: DoorOpen },
+const navigationGroups: NavigationGroup[] = [
+  {
+    id: "front-office",
+    label: "Ön büro",
+    items: [
+      { to: "/calendar", label: "Takvim", icon: CalendarDays },
+      { to: "/reservations", label: "Rezervasyonlar", icon: ClipboardList, roles: ["owner", "manager", "reception"] },
+      { to: "/operations", label: "Operasyon", icon: CalendarCheck2, roles: ["owner", "manager", "reception"] },
+      { to: "/guests", label: "Misafirler", icon: UsersRound, roles: ["owner", "manager", "reception"] },
+    ],
+  },
+  {
+    id: "property",
+    label: "Tesis",
+    items: [
+      { to: "/housekeeping", label: "Kat hizmetleri", icon: Sparkles },
+      { to: "/settings/rooms", label: "Odalar", icon: DoorOpen, roles: ["owner", "manager"] },
+    ],
+  },
+  {
+    id: "finance",
+    label: "Finans ve rapor",
+    items: [
+      { to: "/cashier", label: "Kasa", icon: WalletCards, roles: ["owner", "manager", "reception"] },
+      { to: "/reports", label: "Raporlar", icon: ChartColumn, roles: ["owner", "manager"] },
+    ],
+  },
+  {
+    id: "management",
+    label: "Yönetim",
+    items: [
+      { to: "/settings/properties", label: "Tesisler", icon: Building2, roles: ["owner"] },
+      { to: "/settings/team", label: "Ekip", icon: UserCog, roles: ["owner"] },
+      { to: "/settings/activity", label: "İşlem geçmişi", icon: History, roles: ["owner"] },
+    ],
+  },
 ];
 
 export function AppLayout() {
   const session = useAuthStore((state) => state.session);
   const setSession = useAuthStore((state) => state.setSession);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [isSidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
   if (!session) return null;
 
-  const visibleNavItems = [
-    ...navItems,
-    ...(session.role !== "housekeeping" ? reservationNavItems : []),
-    ...(session.role !== "housekeeping" ? operationsNavItems : []),
-    ...(session.role !== "housekeeping" ? customerNavItems : []),
-    ...housekeepingNavItems,
-    ...(["owner", "manager"].includes(session.role) ? managementNavItems : []),
-    ...(session.role === "owner" ? ownerNavItems : []),
-  ];
+  const visibleNavigationGroups = navigationGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.roles || item.roles.includes(session.role)),
+  })).filter((group) => group.items.length > 0);
+  const visibleNavItems = visibleNavigationGroups.flatMap((group) => group.items);
+  const mobilePrimaryPaths = new Set(["/calendar", "/reservations", "/operations", "/housekeeping"]);
+  const mobilePrimaryItems = visibleNavItems.filter((item) => mobilePrimaryPaths.has(item.to));
+  const mobileSecondaryGroups = visibleNavigationGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !mobilePrimaryPaths.has(item.to)),
+  })).filter((group) => group.items.length > 0);
+  const hasActiveMobileSecondaryItem = mobileSecondaryGroups.some((group) => group.items.some((item) => location.pathname.startsWith(item.to)));
 
   const handleLogout = async () => {
     await logout().catch(() => undefined);
@@ -68,25 +82,36 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] lg:grid lg:grid-cols-[232px_1fr]">
-      <aside className="hidden border-r border-slate-200 bg-[#173f3b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start lg:flex-col lg:overflow-hidden">
-        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5">
+    <div className={cn("min-h-screen bg-[#f7f7f5] lg:grid", isSidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[240px_1fr]")}>
+      <aside className="hidden bg-[#173f3b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start lg:flex-col lg:overflow-hidden">
+        <div className={cn("flex h-16 shrink-0 items-center gap-3 px-4", isSidebarCollapsed && "justify-center px-2")}>
           <div className="grid size-8 place-items-center rounded-lg bg-white text-teal-800"><BedDouble size={18} /></div>
-          <span className="font-semibold tracking-tight">OtelPanel</span>
+          {!isSidebarCollapsed && <span className="font-semibold tracking-tight">OtelPanel</span>}
         </div>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3 pt-5">
-          {visibleNavItems.map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
-              "focus-ring flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition",
-              isActive ? "bg-white text-teal-950" : "text-teal-50/80 hover:bg-white/10 hover:text-white",
-            )}>
-              <item.icon size={17} /> {item.label}
-            </NavLink>
+        <nav className={cn("min-h-0 flex-1 overflow-y-auto py-3", isSidebarCollapsed ? "px-2" : "px-3")} aria-label="Ana menü">
+          {visibleNavigationGroups.map((group) => (
+            <details key={`${group.id}-${isSidebarCollapsed}`} open className="group mb-3">
+              {!isSidebarCollapsed && <summary className="focus-ring mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-100/60 hover:text-teal-50 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><ChevronDown size={13} className="transition group-open:rotate-180" /></summary>}
+              <div className="space-y-1">
+                {group.items.map((item) => (
+                  <NavLink key={item.to} to={item.to} title={isSidebarCollapsed ? item.label : undefined} aria-label={isSidebarCollapsed ? item.label : undefined} className={({ isActive }) => cn(
+                    "focus-ring relative flex h-10 items-center rounded-lg text-sm transition",
+                    isSidebarCollapsed ? "justify-center px-2" : "gap-3 px-3",
+                    isActive ? "bg-teal-50 text-teal-950 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-full before:bg-teal-600" : "text-teal-50/75 hover:bg-white/10 hover:text-white",
+                  )}>
+                    <item.icon size={17} className="shrink-0" /> {!isSidebarCollapsed && item.label}
+                  </NavLink>
+                ))}
+              </div>
+            </details>
           ))}
         </nav>
-        <div className="shrink-0 border-t border-white/10 p-3">
-          <button onClick={handleLogout} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-teal-50/80 hover:bg-white/10">
-            <LogOut size={17} /> Çıkış yap
+        <div className="shrink-0 space-y-1 p-3">
+          <button type="button" onClick={() => setSidebarCollapsed((current) => !current)} title={isSidebarCollapsed ? "Menüyü genişlet" : "Menüyü daralt"} aria-label={isSidebarCollapsed ? "Menüyü genişlet" : "Menüyü daralt"} className={cn("focus-ring flex h-9 w-full items-center rounded-lg text-sm text-teal-50/75 hover:bg-white/10 hover:text-white", isSidebarCollapsed ? "justify-center" : "gap-3 px-3")}>
+            {isSidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}{!isSidebarCollapsed && "Menüyü daralt"}
+          </button>
+          <button onClick={handleLogout} title={isSidebarCollapsed ? "Çıkış yap" : undefined} className={cn("focus-ring flex w-full items-center rounded-lg py-2 text-left text-sm text-teal-50/75 hover:bg-white/10 hover:text-white", isSidebarCollapsed ? "justify-center px-2" : "gap-3 px-3")}>
+            <LogOut size={17} /> {!isSidebarCollapsed && "Çıkış yap"}
           </button>
         </div>
       </aside>
@@ -109,13 +134,19 @@ export function AppLayout() {
           </NavLink>
         </header>
         <main className="p-4 md:p-7"><Outlet /></main>
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white p-2 lg:hidden">
-          {visibleNavItems.map((item) => (
+        {isMobileMenuOpen && <div className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />}
+        {isMobileMenuOpen && <section id="mobile-navigation-menu" aria-label="Diğer sayfalar" className="fixed inset-x-3 bottom-[76px] z-40 max-h-[70vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-xl lg:hidden">
+          <div className="mb-3 flex items-center justify-between"><div><strong className="text-sm font-semibold text-slate-900">Menü</strong><p className="mb-0 mt-0.5 text-xs text-slate-500">Diğer çalışma alanları</p></div><button type="button" onClick={() => setMobileMenuOpen(false)} className="focus-ring grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Menüyü kapat"><X size={18} /></button></div>
+          <div className="space-y-4">{mobileSecondaryGroups.map((group) => <div key={group.id}><p className="mb-1.5 mt-0 px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{group.label}</p><div className="grid grid-cols-2 gap-2">{group.items.map((item) => <NavLink key={item.to} to={item.to} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => cn("focus-ring flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-medium", isActive ? "bg-teal-50 text-teal-800" : "bg-slate-50 text-slate-700 hover:bg-slate-100")}><item.icon size={17} />{item.label}</NavLink>)}</div></div>)}</div>
+        </section>}
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white p-2 lg:hidden" aria-label="Mobil ana menü">
+          {mobilePrimaryItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
-              "focus-ring flex min-w-20 flex-1 flex-col items-center gap-1 rounded-lg py-2 text-xs",
+              "focus-ring flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-2 text-[11px]",
               isActive ? "bg-teal-50 text-teal-800" : "text-slate-500",
             )}><item.icon size={18} />{item.label}</NavLink>
           ))}
+          {mobileSecondaryGroups.length > 0 && <button type="button" aria-expanded={isMobileMenuOpen} aria-controls="mobile-navigation-menu" onClick={() => setMobileMenuOpen((current) => !current)} className={cn("focus-ring flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-2 text-[11px]", isMobileMenuOpen || hasActiveMobileSecondaryItem ? "bg-teal-50 text-teal-800" : "text-slate-500")}><Menu size={18} />Menü</button>}
         </nav>
       </div>
     </div>

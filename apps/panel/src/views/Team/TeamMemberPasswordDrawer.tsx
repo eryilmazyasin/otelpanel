@@ -55,7 +55,7 @@ export function TeamMemberPasswordDrawer({ propertyId, member, open, onOpenChang
         {mutation.error && <p role="alert" className="m-0 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{mutation.error.message}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
           <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={() => { void closeSafely(false); }}>Vazgeç</Button>
-          <Button disabled={mutation.isPending}>{mutation.isPending ? "Değiştiriliyor…" : "Parolayı değiştir"}</Button>
+          <Button loading={mutation.isPending}>Parolayı değiştir</Button>
         </div>
       </form>
     </Drawer>

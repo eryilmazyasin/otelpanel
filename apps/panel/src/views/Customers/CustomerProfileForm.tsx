@@ -68,7 +68,7 @@ export function CustomerProfileForm({
       {errorMessage && <p className="m-0 text-sm text-red-600 sm:col-span-2">{errorMessage}</p>}
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5 sm:col-span-2">
         <Button type="button" variant="secondary" onClick={cancelSafely}>Vazgeç</Button>
-        <Button disabled={isPending}>{isPending ? "Kaydediliyor…" : submitLabel}</Button>
+        <Button loading={isPending}>{submitLabel}</Button>
       </div>
     </form>
   );

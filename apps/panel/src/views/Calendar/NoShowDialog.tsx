@@ -35,7 +35,7 @@ export function NoShowDialog({ roomNames, open, isPending, errorMessage, onOpenC
           {errorMessage && <p className="mb-0 mt-4 text-sm text-red-600">{errorMessage}</p>}
           <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Vazgeç</Button>
-            <Button type="button" variant="danger" onClick={onConfirm} disabled={isPending}>{isPending ? "İşaretleniyor…" : "Gelmedi olarak işaretle"}</Button>
+            <Button type="button" variant="danger" onClick={onConfirm} loading={isPending}>Gelmedi olarak işaretle</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

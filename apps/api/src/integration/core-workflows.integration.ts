@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { FastifyInstance } from "fastify";
 
-import { getCalendarDateInTimeZone } from "@otelpanel/contracts";
+import { getCalendarDateInTimeZone, type BookingSource } from "@otelpanel/contracts";
 import { createDatabase, properties, propertyMemberships, roomHousekeeping, rooms, roomTypes, tenantMemberships, tenants, users } from "@otelpanel/db";
 
 import { buildApp } from "../app.js";
@@ -52,7 +52,7 @@ const createStaffMember = async (username: string, password: string, role: "mana
   return { response, body: response.json() as { data: { userId: string }; error?: { message: string } } };
 };
 
-const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0", notes?: string, isImportantNote = false) => {
+const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0", notes?: string, isImportantNote = false, source: BookingSource = "direct") => {
   const response = await app.inject({
     method: "POST",
     url: "/v1/bookings",
@@ -60,7 +60,7 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
     payload: {
       propertyId: fixture.propertyId,
       currency: "TRY",
-      source: "direct",
+      source,
       notes,
       isImportantNote,
       rooms: roomIds.map((roomId) => ({ roomId, checkIn, checkOut, nightlyRateMinor })),
@@ -80,7 +80,7 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
       })),
     },
   });
-  return { response, body: response.json() as { data: { id: string; version: number; folioId: string; rooms: Array<{ id: string; roomId: string }> }; error?: { message: string } } };
+  return { response, body: response.json() as { data: { id: string; version: number; confirmationCode: string; folioId: string; rooms: Array<{ id: string; roomId: string }> }; error?: { message: string } } };
 };
 
 const runBookingAction = (bookingId: string, action: "cancel" | "no-show" | "check-in" | "check-out", version: number) => app.inject({
@@ -204,6 +204,31 @@ describe("booking inventory integration", () => {
     const salesOutId = (salesOut.json() as { data: { id: string } }).data.id;
     expect((await app.inject({ method: "DELETE", url: `/v1/rooms/out-of-service/${salesOutId}`, headers: authHeaders() })).statusCode).toBe(200);
     expect((await createBooking([fixture.roomIds[4]], startsOn, endsOn)).response.statusCode).toBe(201);
+  });
+
+  it("reports reservation volume, room nights, and losses by planned-arrival source", async () => {
+    const checkIn = addDays(today, 100);
+    const direct = await createBooking([fixture.roomIds[0], fixture.roomIds[1]], checkIn, addDays(today, 102));
+    const cancelledOta = await createBooking([fixture.roomIds[2]], checkIn, addDays(today, 103), undefined, "0", undefined, false, "booking_com");
+    expect(direct.response.statusCode, direct.response.body).toBe(201);
+    expect(cancelledOta.response.statusCode, cancelledOta.response.body).toBe(201);
+    expect((await runBookingAction(cancelledOta.body.data.id, "cancel", cancelledOta.body.data.version)).statusCode).toBe(200);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/reports/source-performance?propertyId=${fixture.propertyId}&from=${checkIn}&to=${checkIn}`,
+      headers: authHeaders(),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect((response.json() as { data: unknown }).data).toEqual({
+      from: checkIn,
+      to: checkIn,
+      totals: { bookingCount: 2, roomNightCount: 7, cancelledCount: 1, noShowCount: 0, lossRate: 50 },
+      sources: [
+        { source: "direct", bookingCount: 1, roomNightCount: 4, cancelledCount: 0, noShowCount: 0, lossRate: 0 },
+        { source: "booking_com", bookingCount: 1, roomNightCount: 3, cancelledCount: 1, noShowCount: 0, lossRate: 100 },
+      ],
+    });
   });
 
   it("keeps a same-day room turnover prioritized until the arriving booking is resolved", async () => {
@@ -510,6 +535,15 @@ describe("folio and cashier integration", () => {
       payload: { amountMinor: "2000", description: "Nakit iade", method: "cash" },
     })).statusCode).toBe(201);
 
+    const reservationSearch = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/search?propertyId=${fixture.propertyId}&search=${booking.body.data.confirmationCode}`,
+      headers: authHeaders(),
+    });
+    expect(reservationSearch.statusCode, reservationSearch.body).toBe(200);
+    expect((reservationSearch.json() as { data: { items: Array<{ id: string; folioBalanceMinor: string | null }> } }).data.items)
+      .toContainEqual(expect.objectContaining({ id: booking.body.data.id, folioBalanceMinor: "2000" }));
+
     const excessiveRefund = await app.inject({
       method: "POST",
       url: `/v1/folios/${folioId}/refunds`,
@@ -617,6 +651,7 @@ describe("authorization and session integration", () => {
     expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getCalendarDateInTimeZone(new Date(), "Europe/Istanbul")}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/reports/source-performance?propertyId=${fixture.propertyId}&from=2026-09-01&to=2026-09-30`, headers: receptionHeaders })).statusCode).toBe(403);
 
     const deactivated = await app.inject({
       method: "PATCH",

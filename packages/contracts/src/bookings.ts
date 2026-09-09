@@ -246,6 +246,7 @@ export const reservationListItemSchema = z.object({
   isImportantNote: z.boolean(),
   roomNames: z.array(z.string()),
   guestCount: z.number().int().nonnegative(),
+  folioBalanceMinor: z.string().regex(/^-?\d+$/).nullable(),
   checkIn: dateSchema,
   checkOut: dateSchema,
 });

@@ -96,6 +96,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+        queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
         booking.folioId ? queryClient.invalidateQueries({ queryKey: ["folio", booking.folioId] }) : Promise.resolve(),
       ]);
       onSaved();
@@ -180,7 +181,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
 
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
         <Button type="button" variant="secondary" onClick={cancelSafely}>Vazgeç</Button>
-        <Button disabled={mutation.isPending}>{mutation.isPending ? "Kaydediliyor…" : "Değişiklikleri kaydet"}</Button>
+        <Button loading={mutation.isPending}>Değişiklikleri kaydet</Button>
       </div>
     </form>
   );

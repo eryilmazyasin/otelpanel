@@ -115,7 +115,7 @@ export function RoomMoveDialog({ booking, rooms, propertyId, businessDate, open,
           {errorMessage && <p className="mb-0 mt-4 text-sm text-red-600">{errorMessage}</p>}
           <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Vazgeç</Button>
-            <Button type="button" onClick={submit} disabled={isPending || !targetRoomId || !reason}>{isPending ? "Taşınıyor…" : "Odayı değiştir"}</Button>
+            <Button type="button" onClick={submit} loading={isPending} disabled={!targetRoomId || !reason}>Odayı değiştir</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

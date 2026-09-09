@@ -79,7 +79,7 @@ export function ConfirmationProvider({ children }: ConfirmationProviderProps) {
             )}
             <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
               <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => settle(false)}>{pending?.cancelLabel ?? "Vazgeç"}</Button>
-              <Button type="button" variant={pending?.variant ?? "primary"} disabled={isSubmitting} onClick={handleConfirm}>{isSubmitting ? "İşleniyor..." : pending?.confirmLabel ?? "Onayla"}</Button>
+              <Button type="button" variant={pending?.variant ?? "primary"} loading={isSubmitting} onClick={handleConfirm}>{pending?.confirmLabel ?? "Onayla"}</Button>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

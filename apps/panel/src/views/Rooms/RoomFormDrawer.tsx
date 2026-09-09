@@ -82,7 +82,7 @@ export function RoomFormDrawer({ room, roomTypes, open, onOpenChange }: RoomForm
         {mutation.error && <p className="text-sm text-red-600">{mutation.error.message}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
           <Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button>
-          <Button disabled={mutation.isPending || roomTypes.length === 0}>{mutation.isPending ? "Kaydediliyor…" : "Kaydet"}</Button>
+          <Button loading={mutation.isPending} disabled={roomTypes.length === 0}>Kaydet</Button>
         </div>
       </form>
     </Drawer>

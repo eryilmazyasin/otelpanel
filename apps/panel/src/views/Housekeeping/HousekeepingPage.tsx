@@ -18,9 +18,9 @@ import { HousekeepingHistoryDrawer } from "./HousekeepingHistoryDrawer.js";
 import type { HousekeepingFilter } from "./Housekeeping.types.js";
 
 const statusInfo: Record<HousekeepingStatus, { label: string; className: string }> = {
-  clean: { label: "Temiz", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  dirty: { label: "Kirli", className: "bg-amber-50 text-amber-800 border-amber-200" },
-  in_progress: { label: "Temizleniyor", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  clean: { label: "Temiz", className: "bg-teal-50 text-teal-700 border-teal-200" },
+  dirty: { label: "Kirli", className: "bg-orange-50 text-orange-800 border-orange-200" },
+  in_progress: { label: "Temizleniyor", className: "bg-teal-50 text-teal-700 border-teal-200" },
   inspected: { label: "Kontrol edildi", className: "bg-teal-50 text-teal-700 border-teal-200" },
   out_of_service: { label: "Eski kullanım dışı", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
@@ -132,6 +132,9 @@ export function HousekeepingPage() {
           options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "turnover" ? "Öncelikli dönüş" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}
           value={filter}
           onValueChange={setFilter}
+          filterLabel="Kat hizmetleri filtresi"
+          compactFilterLabel="Odalar"
+          countNoun="oda"
           searchValue={search}
           onSearchChange={setSearch}
           searchLabel="Oda ara"
@@ -165,7 +168,7 @@ export function HousekeepingPage() {
                 <div><p className="m-0 flex items-center gap-1.5 text-base font-semibold text-slate-900"><BedDouble size={15} className="text-teal-700" /> {room.name}</p><p className="mb-0 mt-0.5 text-[11px] text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
                 <div className="flex flex-wrap justify-end gap-1.5">
                   <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
-                  {turnover && <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", isTurnoverReady ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-orange-200 bg-orange-50 text-orange-800")}><RefreshCw size={10} /> {isTurnoverReady ? "Dönüşe hazır" : "Öncelikli dönüş"}</span>}
+                  {turnover && <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", isTurnoverReady ? "border-teal-200 bg-teal-50 text-teal-700" : "border-orange-200 bg-orange-50 text-orange-800")}><RefreshCw size={10} /> {isTurnoverReady ? "Dönüşe hazır" : "Öncelikli dönüş"}</span>}
                   {outOfServiceEntry && <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">Satış dışı</span>}
                 </div>
               </div>

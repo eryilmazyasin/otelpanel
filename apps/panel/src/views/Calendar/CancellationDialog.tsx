@@ -80,7 +80,7 @@ export function CancellationDialog({ booking, open, isPending, errorMessage, onO
             {errorMessage && <p className="m-0 text-sm text-red-600">{errorMessage}</p>}
             <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
               <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Vazgeç</Button>
-              <Button type="submit" variant="danger" disabled={!cancellationReason || isPending}>{isPending ? "İptal ediliyor…" : "Rezervasyonu iptal et"}</Button>
+              <Button type="submit" variant="danger" loading={isPending} disabled={!cancellationReason}>Rezervasyonu iptal et</Button>
             </div>
           </form>
         </Dialog.Content>

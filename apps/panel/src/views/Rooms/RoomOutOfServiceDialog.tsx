@@ -78,7 +78,7 @@ export function RoomOutOfServiceDialog({ room, businessDate, open, onOpenChange 
           {mutation.error && <p className="mb-0 mt-4 flex items-start gap-2 text-sm text-red-600"><CircleAlert size={16} className="mt-0.5 shrink-0" />{mutation.error.message}</p>}
           <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>Vazgeç</Button>
-            <Button type="button" onClick={submit} disabled={mutation.isPending || !room || !reason.trim() || endsOn <= startsOn}>{mutation.isPending ? "Kaydediliyor…" : "Satış dışı bırak"}</Button>
+            <Button type="button" onClick={submit} loading={mutation.isPending} disabled={!room || !reason.trim() || endsOn <= startsOn}>Satış dışı bırak</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

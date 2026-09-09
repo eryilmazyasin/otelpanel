@@ -171,7 +171,7 @@ Mevcut davranış:
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
 - Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
 - Arama, durum, kaynak, konaklama veya planlanan giriş tarih aralığı, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
-- Varsayılanlardan farklı arama, durum, kaynak, konaklama/planlanan giriş tarihi ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
+- Durum seçenekleri, arama ve `Filtreler` aksiyonu tek araç çubuğunda gösterilir. Durum chip'leri yalnız yeterli alan bulunan geniş ekranlarda birlikte görünür; daha dar genişliklerde yatay kaydırma oluşturmadan sayaçları içeren kompakt durum seçicisine dönüşür. Konaklama tarihleri, kaynak ve sıralama listeyi aşağı itmeyen bir popover içinde düzenlenir; düğmedeki sayaç tüm aktif filtrelerin sayısını belirtir. Akıştan uygulanan planlanan giriş ve çıkış tarihleri popover içinde ayrı ayrı kaldırılabilir; `Tümünü temizle` yalnız popover içinde ve aktif filtre varken gösterilir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, kaynak, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
 - Liste satırında ana misafir, ana misafirin varsa telefon/e-posta bilgisi, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum, rezervasyon kodu ve varsa resepsiyon notu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
@@ -203,9 +203,9 @@ Manuel test:
 21. Oluşturulma, giriş ve çıkış tarihi sıralamalarını iki yönde de seçip kayıtların doğru sıraya geldiğini kontrol edin.
 22. Farklı giriş veya çıkış tarihleri olan birden fazla odalı rezervasyonda sıralamanın en erken giriş ve en geç çıkış tarihine göre yapıldığını kontrol edin.
 23. Sıralamayı değiştirince listenin ilk sayfaya döndüğünü ve sayfa yenilendiğinde seçimin korunduğunu kontrol edin.
-24. Birden fazla arama, durum, kaynak, tarih ve sıralama ölçütü seçip aktif filtre etiketlerinin doğru bilgileri gösterdiğini kontrol edin.
-25. Etiketleri ayrı ayrı kaldırın; yalnızca seçilen ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
-26. Birden fazla ölçüt etkinken `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve aktif filtre özetinin gizlendiğini kontrol edin.
+24. Durum veya arama filtresi uygulayın; seçimin aynı araç çubuğunda görünür kaldığını kontrol edin. `Filtreler` popover'ından kaynak, sıralama ve konaklama tarihi seçip düğmedeki sayacı doğrulayın.
+25. Özet kartından planlanan giriş veya çıkış filtresi uygulayın; popover içindeki ilgili etiketi kaldırınca yalnız bu ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
+26. Birden fazla ölçüt etkinken `Filtreler` popover'ındaki `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve araç çubuğunun yer değiştirmediğini doğrulayın.
 
 Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gelen yeni rezervasyonlar oluşturabilir; kaynak bilgisi listede ve detayda okunur. Tüm rezervasyonlar yükü sınırlı bir listede aranıp durum, kaynak ve konaklama tarihine göre filtrelenebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
 
@@ -215,7 +215,7 @@ Mevcut davranış:
 
 - `Rezervasyonlar` sayfası tesisin işletme tarihine göre bugün ve yarın planlanan giriş sayılarını ve bugün dahil yedi günlük toplamı gösterir.
 - Özet kartları tıklanabilir. Bugün ve yarın kartları ilgili tek giriş gününü, yedi günlük toplam kartı işletme tarihinden başlayan yedi günlük giriş aralığını rezervasyon listesine uygular.
-- Kart seçimi listeyi onaylı rezervasyonlara ve giriş tarihi artan sıralamaya getirir; önceki arama, kaynak ve konaklama tarihi ölçütlerini temizler. Planlanan giriş filtresi URL'de ve aktif filtreler arasında gösterilir.
+- Kart seçimi listeyi onaylı rezervasyonlara ve giriş tarihi artan sıralamaya getirir; önceki arama, kaynak ve konaklama tarihi ölçütlerini temizler. Planlanan giriş filtresi URL'de korunur ve `Filtreler` popover'ında kaldırılabilir bir etiketle gösterilir.
 - Yalnızca henüz check-in yapılmamış onaylı rezervasyonlar sayılır; iptal, gelmedi, konaklayan ve çıkış yapmış kayıtlar özete dahil edilmez.
 - Çok odalı rezervasyon bir kez sayılır. Rezervasyon seviyesindeki check-in bütün odaları kapsadığı için planlanan geliş günü odaların en geç giriş tarihidir.
 - Yeni rezervasyon oluşturulduğunda veya rezervasyon durumu değiştiğinde özet güncel veriyi yeniden yükler.
@@ -231,7 +231,7 @@ Manuel test:
 6. Başka tesise geçip önceki tesisin yaklaşan rezervasyonlarının özette görünmediğini doğrulayın.
 7. Bugün ve yarın kartlarını ayrı ayrı seçip liste toplamının kart sayısıyla ve kayıtların planlanan giriş günüyle eşleştiğini kontrol edin.
 8. Yedi günlük toplam kartını seçip yedi güne ait onaylı girişlerin listelendiğini, giriş sıralamasının uygulandığını ve önceki arama/kaynak/konaklama filtrelerinin temizlendiğini kontrol edin.
-9. Sayfayı yenileyip planlanan giriş filtresinin URL üzerinden korunduğunu; aktif filtre etiketinden kaldırıldığında listenin tekrar genişlediğini doğrulayın.
+9. Sayfayı yenileyip planlanan giriş filtresinin URL üzerinden korunduğunu; `Filtreler` popover'ındaki etiketten kaldırıldığında listenin tekrar genişlediğini doğrulayın.
 
 Beklenen sonuç: Yetkili kullanıcı bugünkü, yarınki ve yedi günlük planlanan rezervasyon geliş yoğunluğunu mükerrer oda sayımı olmadan ve tesisin işletme tarihine uygun biçimde görür; artık yaklaşan onaylı rezervasyon olmayan kayıtlar özetten çıkar.
 
@@ -243,7 +243,7 @@ Mevcut davranış:
 - Her kartta hazırlanacak oda yükünün yanında bu odaların kaç benzersiz rezervasyona ait olduğu gösterilir. Farklı günlerde odası çıkacak çok odalı bir rezervasyon, yedi günlük rezervasyon toplamında bir kez sayılır.
 - Yalnız onaylı veya konaklayan rezervasyonların aktif oda tahsisleri sayılır. Oda taşıma sonrasında kapanan eski oda segmentleri ile iptal, gelmedi ve çıkış yapmış rezervasyonlar özete dahil edilmez.
 - Kayıt bulunan çıkış kartları tıklanabilir. Seçilen gün veya yedi günlük aralık, yalnız aktif ve ilgili tarihte en az bir odası çıkacak rezervasyonları listeye getirir.
-- Kart seçimi çıkış tarihi artan sıralamayı uygular; önceki arama, kaynak, konaklama ve planlanan giriş filtrelerini temizler. Planlanan çıkış filtresi URL'de ve aktif filtreler arasında gösterilir.
+- Kart seçimi çıkış tarihi artan sıralamayı uygular; önceki arama, kaynak, konaklama ve planlanan giriş filtrelerini temizler. Planlanan çıkış filtresi URL'de korunur ve `Filtreler` popover'ında kaldırılabilir bir etiketle gösterilir.
 
 Manuel test:
 
@@ -252,7 +252,7 @@ Manuel test:
 3. Aynı rezervasyondaki iki odaya farklı çıkış tarihleri verin; odaların kendi günlerinde sayıldığını ve yedi günlük rezervasyon toplamında kaydın bir kez yer aldığını kontrol edin.
 4. Oda taşıma yapıp önceki oda segmentinin dönüş yüküne ikinci kez eklenmediğini doğrulayın.
 5. Bugün, yarın ve yedi günlük kartları seçip liste sonuçlarının ilgili karttaki rezervasyon adedi ve çıkış tarihleriyle eşleştiğini kontrol edin.
-6. Seçili çıkış filtresiyle sayfayı yenileyin; URL ve aktif filtre etiketinin korunduğunu, etiketi kaldırınca listenin genişlediğini doğrulayın.
+6. Seçili çıkış filtresiyle sayfayı yenileyin; URL ve `Filtreler` popover'ındaki etiketin korunduğunu, etiketi kaldırınca listenin genişlediğini doğrulayın.
 7. Bir rezervasyonu iptal, gelmedi veya çıkış yaptı durumuna getirip artık yaklaşan oda dönüşü özetinde bulunmadığını kontrol edin.
 
 Beklenen sonuç: Yetkili kullanıcı yaklaşan oda dönüş yükünü oda ve benzersiz rezervasyon adetleriyle görür; kartlardan ilgili aktif rezervasyonlara ulaşır ve geçmiş/pasif oda segmentleri hazırlık yükünü şişirmez.
@@ -1009,3 +1009,73 @@ Manuel test:
 9. Resepsiyon ve kat hizmetleri rolleriyle `/reports` adresine erişmeyi deneyin.
 
 Beklenen sonuç: Yetkili kullanıcı tahsilat bekleyen alacakları ve misafire ait fazla ödemeleri ayrı toplamlarla izler; sıfırlanan folyolar rapordan çıkar, rezervasyon operasyonel olarak bitse bile kapanmamış finansal bakiye kaybolmaz ve yetkisiz roller rapora erişemez.
+
+### CS-RAP-003 — Rezervasyon kaynağı performansı
+
+Mevcut davranış:
+
+- `Raporlar` ekranındaki rezervasyon kaynağı performansını yalnız işletme sahibi ve yönetici rolleri görüntüleyebilir.
+- Rapor varsayılan olarak güncel işletme tarihinin bulunduğu takvim ayını gösterir; kullanıcı planlanan giriş başlangıç ve bitiş tarihlerini değiştirebilir.
+- Rezervasyon, kendisine atanmış odalar içindeki en geç giriş tarihi seçilen aralıktaysa rapora dahil edilir. Bu tarih, sistemdeki rezervasyon seviyesi planlanan giriş kuralıyla aynıdır.
+- Her kaynak için rezervasyon sayısı, rezervasyondaki bütün odaların planlanan toplam oda gecesi, iptal sayısı ve oranı, gelmedi sayısı ve oranı gösterilir.
+- `Toplam kayıp oranı`, iptal ve gelmedi durumundaki rezervasyonların seçilen kaynak veya genel rezervasyon sayısına oranıdır. Oranlar bir ondalık basamağa yuvarlanır.
+- İptal ve gelmedi kayıtları kaynak talebini olduğundan düşük göstermemek için rezervasyon ve planlanan oda gecesi hacmine dahil edilir.
+- Veritabanında geçmişten kalan ve tanımlı kaynaklardan biriyle eşleşmeyen değerler `Diğer` altında toplanır.
+- Bu raporda gelir gösterilmez; gelir raporlaması ayrı bir geliştirme olarak ertelenmiştir.
+
+Manuel test:
+
+1. İşletme sahibi veya yönetici olarak `Raporlar` ekranını açın; kaynak raporunun güncel işletme ayının ilk ve son günleriyle açıldığını kontrol edin.
+2. Aynı giriş aralığında doğrudan, telefon ve çevrim içi kanal gibi farklı kaynaklardan rezervasyonlar oluşturun; her kaynağın rezervasyon sayısını doğrulayın.
+3. Birden fazla odalı ve farklı uzunlukta konaklamaları olan bir rezervasyon oluşturun; tüm odaların planlanan gecelerinin kaynak toplamına eklendiğini kontrol edin.
+4. Aynı kaynaktaki rezervasyonlardan birini iptal, birini gelmedi durumuna alın; ilgili sayıların, ayrı oranların ve toplam kayıp oranının güncellendiğini doğrulayın.
+5. Tarih aralığını değiştirin; yalnız rezervasyon seviyesi planlanan giriş tarihi yeni aralıkta olan kayıtların kaldığını kontrol edin.
+6. Rezervasyonların tamamının kayıp durumunda olduğu ve hiç rezervasyon bulunmadığı ayrı aralıkları deneyin; oranların sırasıyla `%100` ve `%0` olarak hatasız gösterildiğini doğrulayın.
+7. Resepsiyon ve kat hizmetleri rolleriyle kaynak raporu API adresine erişmeyi deneyin.
+
+Beklenen sonuç: Yetkili kullanıcı seçilen planlanan giriş aralığında her rezervasyon kaynağının hacmini, planlanan oda gecesini ve iptal/gelmedi kaybını gelir verisiyle karıştırmadan karşılaştırır; yetkisiz roller rapora erişemez.
+
+## Uygulama kabuğu ve görsel durum dili
+
+### CS-ARA-001 — Gruplandırılmış navigasyon ve sade durum renkleri
+
+Mevcut davranış:
+
+- Masaüstü sol menü `Ön büro`, `Tesis`, `Finans ve rapor` ve `Yönetim` başlıkları altında gruplanır. Kullanıcı yalnız rolünün erişebildiği grupları ve bağlantıları görür.
+- Menü grupları ayrı ayrı kapatılıp açılabilir; tüm sol menü ikon görünümüne daraltılabilir ve yeniden genişletilebilir.
+- Mobil alt menü en sık kullanılan Takvim, Rezervasyonlar, Operasyon ve Kat hizmetleri bağlantılarını doğrudan gösterir. Yetkiye göre kalan bağlantılar gruplandırılmış `Menü` çekmecesinde bulunur.
+- Aktif menü bağlantısı açık turkuaz zemin ve sol turkuaz vurgu çizgisiyle diğer bağlantılardan ayrılır.
+- Temel durum paletinde turkuaz normal, hazır, aktif veya devam eden durumları; mor onaylı veya yaklaşan rezervasyonları; turuncu dikkat veya operasyon takibi gerektiren durumları ifade eder.
+- Kırmızı durum sınıflandırması için kullanılmaz; doğrulama hataları, başarısız sistem işlemleri ve geri dönüşü zor tehlikeli aksiyonlar için ayrılır.
+- `Raporlar` ekranı beklenen doluluk, rezervasyon kaynakları ve açık bakiyeleri ayrı sekmelerde gösterir. Yalnız aktif sekmenin rapor isteği yapılır.
+- Kasa ekranındaki açık bakiye bağlantısı `Açık bakiyeler` sekmesini doğrudan açar; bilinmeyen veya boş rapor bağlantısı beklenen doluluğa döner.
+- Rapor kartlarında renkli sınırlar yerine boşluk, yumuşak zemin ve gölge hiyerarşisi tercih edilir.
+- Rezervasyonlar ekranındaki yedi günlük geliş ve çıkış özeti iki kompakt grup halinde gösterilir; özet değerleri mevcut liste filtrelerini çalıştırmaya devam eder.
+- Yedi günlük özetin kapsadığı başlangıç ve bitiş tarihleri görünür. Geliş sayaçları rezervasyon, çıkış sayaçları oda ve rezervasyon adetlerini açıkça belirtir; sıfır değerleri açıklayıcı boş durum metniyle gösterilir.
+- Rezervasyon durumu, arama ve `Filtreler` aksiyonu tek araç çubuğunda yer alır. Durum chip'leri alan daraldığında yatay kaydırma yerine kompakt durum seçicisine dönüşür. Konaklama tarihleri, kaynak ve sıralama kontrolleri listeyi aşağı itmeyen popover'da açılır; düğmedeki sayaç tüm aktif filtre sayısını gösterir. Akış özetinden uygulanan geliş ve çıkış tarihleri popover içinde ayrı ayrı kaldırılabilir; `Tümünü temizle` araç çubuğunda boşluk veya kayma yaratmadan popover'ın altında bulunur.
+- Rezervasyon listesinin masaüstü görünümü yatay kaymaz. Misafir, konaklama, oda, durum ve ödeme her masaüstü genişliğinde korunur; kaynak ile rezervasyon kodu tek düşük öncelikli sütunda birleştirilir ve yalnız geniş ekranlarda gösterilir. Özel not misafir bilgisinin altında yer alır, konaklama alanı gece sayısını, durum rozeti ikonla birlikte metni gösterir. Ödeme alanı folyo bakiyesine göre tamamlandı, tahsil edilecek, fazla ödeme/iade veya bilgi yok durumunu tutarıyla açıklar.
+- Rezervasyon satırları bütünüyle tıklanarak detay çekmecesini açar; satır içinde ayrıca check-in düğmesi veya üç nokta menüsü bulunmaz. Operasyonel check-in ve check-out işlemleri doğrulama kurallarıyla birlikte detay çekmecesinde kalır.
+- `Listeyi yazdır` menüsü işletme tarihine göre bugünkü girişleri, gelecek yedi günlük girişleri ve içinde bulunulan ayın girişlerini hazır seçeneklerle açar. `Mevcut filtreler` seçeneği ekrandaki arama, durum, kaynak, konaklama, planlanan giriş/çıkış ve sıralama ölçütlerini korur. Yazdırma görünümü sayfalama sınırına takılmadan eşleşen bütün rezervasyonları getirir.
+- Filtreli arama sonuç vermediğinde filtreleri temizleme aksiyonu sunulur; tesiste hiç rezervasyon yoksa yeni kayıtların burada görüneceği açıklanır.
+- Operasyon ekranındaki geliş ve çıkış yazdırma bağlantıları tek `Günlük listeler` menüsünde gruplanır. Operasyon kartlarında ayırıcı çizgiler yerine zemin, boşluk ve gölge katmanları kullanılır.
+- CTA butonlarının etiketi işlem sırasında daha uzun bir yüklenme metniyle değiştirilmez. Buton kendi genişliğini korur, mevcut içerik alanında spinner gösterir ve erişilebilir yüklenme durumu bildirir.
+
+Manuel test:
+
+1. İşletme sahibi olarak masaüstünde sol menü gruplarını kapatıp açın; ardından tüm menüyü daraltıp ikonların erişilebilir başlıklarını kontrol edin.
+2. Farklı sayfalara geçerek aktif bağlantının açık turkuaz zemin ve sol çizgiyle güncellendiğini doğrulayın.
+3. Yönetici, resepsiyon ve kat hizmetleri rolleriyle giriş yapıp yalnız yetkili menü bağlantılarının kaldığını kontrol edin.
+4. Takvim, Rezervasyonlar, Operasyon, Kat hizmetleri, Odalar ve Kasa ekranlarındaki durum renklerini karşılaştırın; normal durumların turkuaz, onaylı/yaklaşan kayıtların mor, dikkat kayıtlarının turuncu olduğunu doğrulayın.
+5. `Raporlar` ekranındaki üç sekme arasında geçiş yapın; yalnız seçili raporun içeriğinin gösterildiğini ve yenile düğmesinin seçili raporu yenilediğini kontrol edin.
+6. Kasa ekranındaki açık bakiye bağlantısını seçin; Raporlar ekranının doğrudan `Açık bakiyeler` sekmesiyle açıldığını doğrulayın.
+7. Mobil genişlikte alt menüde en fazla dört ana sayfa ile `Menü` düğmesinin bulunduğunu; diğer yetkili sayfaların açılan gruplu menüden erişilebildiğini doğrulayın.
+8. Rezervasyonlar ekranında durum, arama ve `Filtreler` kontrollerinin tek araç çubuğunda kaldığını doğrulayın. Geliş ve çıkış özetlerinden filtre uygulayıp popover içindeki etiketlerin ve `Tümünü temizle` aksiyonunun sonuçlarla birlikte güncellendiğini kontrol edin.
+9. Özet tarih aralığını, gelişlerde rezervasyon sayısını ve çıkışlarda oda ile rezervasyon sayısını kontrol edin; sıfır olan bir günde açıklayıcı boş durum metninin gösterildiğini doğrulayın.
+10. Masaüstü rezervasyon listesinin gece sayısını, ikonlu durum rozetini, folyo bakiyesine uygun ödeme metnini ve önemli not uyarısını kontrol edin. Pencereyi daraltın; listenin yatay kaymadığını, temel beş alanın kaldığını ve kaynak/kod sütununun düşük öncelikli olarak gizlendiğini doğrulayın.
+11. Herhangi bir rezervasyon satırına tıklayarak detay çekmecesini açın; satır içinde ayrıca check-in düğmesi, üç nokta menüsü veya seçim kutusu bulunmadığını doğrulayın.
+12. `Listeyi yazdır` menüsünden bugün, gelecek yedi gün ve bu ay seçeneklerini açıp planlanan giriş aralıklarını karşılaştırın. Ardından arama ve filtre uygulayarak `Mevcut filtreler` çıktısında bütün eşleşen kayıtların sayfalama olmadan yer aldığını doğrulayın.
+13. Sonuç üretmeyen bir filtre uygulayıp `Filtreleri temizle` aksiyonunu kullanın; filtresiz ve kayıtsız tesiste farklı boş durum açıklamasının gösterildiğini doğrulayın.
+14. Operasyon ekranındaki `Günlük listeler` menüsünden geliş ve çıkış listelerini ayrı ayrı açın; kartlardaki işlem düğmelerinin ve hazırlık uyarılarının çalışmaya devam ettiğini kontrol edin.
+15. Kaydetme, yenileme, giriş, check-in/out ve onay CTA’larını çalıştırın; yüklenme sırasında buton genişliğinin, yanındaki öğelerin ve sayfa yerleşiminin değişmediğini doğrulayın.
+
+Beklenen sonuç: Kullanıcı rolüne uygun navigasyonu daha az görsel yükle tarar, aktif konumunu kolayca anlar ve aynı renk ailesini uygulamanın farklı ekranlarında aynı operasyonel anlamla yorumlar.
