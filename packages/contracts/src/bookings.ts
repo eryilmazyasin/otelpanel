@@ -212,6 +212,8 @@ export const reservationListQuerySchema = z.object({
   to: dateSchema.optional(),
   arrivalFrom: dateSchema.optional(),
   arrivalTo: dateSchema.optional(),
+  departureFrom: dateSchema.optional(),
+  departureTo: dateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().nonnegative().default(0),
 }).refine((value) => !value.from || !value.to || value.to >= value.from, {
@@ -220,6 +222,9 @@ export const reservationListQuerySchema = z.object({
 }).refine((value) => !value.arrivalFrom || !value.arrivalTo || value.arrivalTo >= value.arrivalFrom, {
   message: "Geliş aralığı bitiş tarihi başlangıç tarihinden önce olamaz.",
   path: ["arrivalTo"],
+}).refine((value) => !value.departureFrom || !value.departureTo || value.departureTo >= value.departureFrom, {
+  message: "Çıkış aralığı bitiş tarihi başlangıç tarihinden önce olamaz.",
+  path: ["departureTo"],
 });
 
 export const reservationListItemSchema = z.object({
@@ -257,11 +262,14 @@ export const upcomingBookingSummaryQuerySchema = z.object({
 export const upcomingBookingSummaryDaySchema = z.object({
   date: dateSchema,
   bookingCount: z.number().int().nonnegative(),
+  departureRoomCount: z.number().int().nonnegative(),
+  departureBookingCount: z.number().int().nonnegative(),
 });
 
 export const upcomingBookingSummarySchema = z.object({
   businessDate: dateSchema,
   days: z.array(upcomingBookingSummaryDaySchema).length(7),
+  sevenDayDepartureBookingCount: z.number().int().nonnegative(),
 });
 
 export const bookingOperationsQuerySchema = z.object({

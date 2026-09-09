@@ -9,6 +9,8 @@ export type ReservationListUrlState = {
   to: string;
   arrivalFrom: string;
   arrivalTo: string;
+  departureFrom: string;
+  departureTo: string;
   page: number;
   bookingId: string | null;
 };

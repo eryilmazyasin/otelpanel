@@ -13,10 +13,14 @@ export const resolveReservationListUrlState = (searchParams: URLSearchParams): R
   const requestedBookingId = searchParams.get("booking");
   const requestedArrivalFrom = searchParams.get("arrivalFrom");
   const requestedArrivalTo = searchParams.get("arrivalTo");
+  const requestedDepartureFrom = searchParams.get("departureFrom");
+  const requestedDepartureTo = searchParams.get("departureTo");
   const from = requestedFrom && dateSchema.safeParse(requestedFrom).success ? requestedFrom : "";
   const validTo = requestedTo && dateSchema.safeParse(requestedTo).success ? requestedTo : "";
   const arrivalFrom = requestedArrivalFrom && dateSchema.safeParse(requestedArrivalFrom).success ? requestedArrivalFrom : "";
   const validArrivalTo = requestedArrivalTo && dateSchema.safeParse(requestedArrivalTo).success ? requestedArrivalTo : "";
+  const departureFrom = requestedDepartureFrom && dateSchema.safeParse(requestedDepartureFrom).success ? requestedDepartureFrom : "";
+  const validDepartureTo = requestedDepartureTo && dateSchema.safeParse(requestedDepartureTo).success ? requestedDepartureTo : "";
   const bookingId = uuidSchema.safeParse(requestedBookingId);
 
   return {
@@ -28,6 +32,8 @@ export const resolveReservationListUrlState = (searchParams: URLSearchParams): R
     to: validTo && (!from || validTo >= from) ? validTo : "",
     arrivalFrom,
     arrivalTo: validArrivalTo && (!arrivalFrom || validArrivalTo >= arrivalFrom) ? validArrivalTo : "",
+    departureFrom,
+    departureTo: validDepartureTo && (!departureFrom || validDepartureTo >= departureFrom) ? validDepartureTo : "",
     page: resolvePage(searchParams.get("page")),
     bookingId: bookingId.success ? bookingId.data : null,
   };
@@ -43,6 +49,8 @@ export const createReservationListSearchParams = (state: ReservationListUrlState
   if (state.to) params.set("to", state.to);
   if (state.arrivalFrom) params.set("arrivalFrom", state.arrivalFrom);
   if (state.arrivalTo) params.set("arrivalTo", state.arrivalTo);
+  if (state.departureFrom) params.set("departureFrom", state.departureFrom);
+  if (state.departureTo) params.set("departureTo", state.departureTo);
   if (state.page > 1) params.set("page", String(state.page));
   if (state.bookingId) params.set("booking", state.bookingId);
   return params;

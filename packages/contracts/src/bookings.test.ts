@@ -147,6 +147,11 @@ describe("reservationListQuerySchema", () => {
     expect(reservationListQuerySchema.safeParse({ propertyId, arrivalFrom: "2026-09-09", arrivalTo: "2026-09-15" }).success).toBe(true);
     expect(reservationListQuerySchema.safeParse({ propertyId, arrivalFrom: "2026-09-15", arrivalTo: "2026-09-09" }).success).toBe(false);
   });
+
+  it("accepts a planned-departure range and rejects reversed dates", () => {
+    expect(reservationListQuerySchema.safeParse({ propertyId, departureFrom: "2026-09-09", departureTo: "2026-09-15" }).success).toBe(true);
+    expect(reservationListQuerySchema.safeParse({ propertyId, departureFrom: "2026-09-15", departureTo: "2026-09-09" }).success).toBe(false);
+  });
 });
 
 describe("reservationListItemSchema", () => {
@@ -176,10 +181,12 @@ describe("upcomingBookingSummarySchema", () => {
     const days = Array.from({ length: 7 }, (_, index) => ({
       date: `2026-09-${String(10 + index).padStart(2, "0")}`,
       bookingCount: index,
+      departureRoomCount: index,
+      departureBookingCount: index,
     }));
 
-    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days }).success).toBe(true);
-    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days: days.slice(0, 6) }).success).toBe(false);
+    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days, sevenDayDepartureBookingCount: 12 }).success).toBe(true);
+    expect(upcomingBookingSummarySchema.safeParse({ businessDate: "2026-09-10", days: days.slice(0, 6), sevenDayDepartureBookingCount: 12 }).success).toBe(false);
   });
 });
 

@@ -142,15 +142,18 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         .from(properties).where(eq(properties.id, query.propertyId)).limit(1);
       if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
       const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
-      const confirmedBookingRooms = await tx.select({
+      const activeBookingRooms = await tx.select({
         bookingId: bookingRooms.bookingId,
+        bookingStatus: bookings.status,
         checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
       }).from(bookings).innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id)).where(and(
         eq(bookings.propertyId, query.propertyId),
-        eq(bookings.status, "confirmed"),
+        inArray(bookings.status, activeStatuses),
+        inArray(bookingRooms.occupancyStatus, activeStatuses),
       ));
       // Rezervasyon seviyesindeki check-in tüm odaları kapsadığı için özet her rezervasyonu en geç oda girişinde bir kez sayar.
-      return getUpcomingBookingSummary(confirmedBookingRooms, businessDate);
+      return getUpcomingBookingSummary(activeBookingRooms, businessDate);
     });
     return sendData(request, data);
   });
@@ -318,11 +321,21 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           )),
         ) : undefined,
       ) : undefined;
+      const departureRangeCondition = query.departureFrom || query.departureTo ? and(
+        inArray(bookings.status, activeStatuses),
+        exists(tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+          eq(bookingRooms.bookingId, bookings.id),
+          inArray(bookingRooms.occupancyStatus, activeStatuses),
+          query.departureFrom ? gte(bookingRooms.checkOut, query.departureFrom) : undefined,
+          query.departureTo ? lte(bookingRooms.checkOut, query.departureTo) : undefined,
+        ))),
+      ) : undefined;
       const baseCondition = and(
         eq(bookings.propertyId, query.propertyId),
         searchCondition,
         stayRangeCondition,
         arrivalRangeCondition,
+        departureRangeCondition,
         query.source === "all" ? undefined : eq(bookings.source, query.source),
       );
       const statusCondition = query.status === "all" ? undefined : eq(bookings.status, query.status);

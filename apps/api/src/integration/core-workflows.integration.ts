@@ -292,11 +292,18 @@ describe("booking inventory integration", () => {
     });
     expect(upcomingResponse.statusCode, upcomingResponse.body).toBe(200);
     const upcoming = (upcomingResponse.json() as {
-      data: { businessDate: string; days: Array<{ date: string; bookingCount: number }> };
+      data: {
+        businessDate: string;
+        days: Array<{ date: string; bookingCount: number; departureRoomCount: number; departureBookingCount: number }>;
+        sevenDayDepartureBookingCount: number;
+      };
     }).data;
     expect(upcoming.businessDate).toBe(today);
     expect(upcoming.days).toHaveLength(7);
     expect(upcoming.days.map((day) => day.bookingCount)).toEqual([0, 1, 0, 1, 0, 0, 0]);
+    expect(upcoming.days.map((day) => day.departureRoomCount)).toEqual([0, 0, 0, 1, 0, 1, 1]);
+    expect(upcoming.days.map((day) => day.departureBookingCount)).toEqual([0, 0, 0, 1, 0, 1, 1]);
+    expect(upcoming.sevenDayDepartureBookingCount).toBe(3);
 
     const tomorrowArrivalsResponse = await app.inject({
       method: "GET",
@@ -309,6 +316,18 @@ describe("booking inventory integration", () => {
     }).data;
     expect(tomorrowArrivals.total).toBe(1);
     expect(tomorrowArrivals.items).toEqual([expect.objectContaining({ status: "confirmed" })]);
+
+    const departureResponse = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/search?propertyId=${fixture.propertyId}&departureFrom=${addDays(today, 3)}&departureTo=${addDays(today, 3)}`,
+      headers: authHeaders(),
+    });
+    expect(departureResponse.statusCode, departureResponse.body).toBe(200);
+    const departures = (departureResponse.json() as {
+      data: { total: number; items: Array<{ status: string }> };
+    }).data;
+    expect(departures.total).toBe(1);
+    expect(departures.items).toEqual([expect.objectContaining({ status: "checked_in" })]);
   });
 });
 

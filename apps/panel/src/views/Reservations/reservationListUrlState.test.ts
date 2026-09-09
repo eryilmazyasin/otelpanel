@@ -13,6 +13,8 @@ describe("reservation list URL state", () => {
       to: "2026-09-12",
       arrivalFrom: "2026-09-09",
       arrivalTo: "2026-09-15",
+      departureFrom: "",
+      departureTo: "",
       page: 3,
       bookingId: "550e8400-e29b-41d4-a716-446655440000",
     });
@@ -28,6 +30,8 @@ describe("reservation list URL state", () => {
       to: "2026-02-01",
       arrivalFrom: "",
       arrivalTo: "",
+      departureFrom: "",
+      departureTo: "",
       page: 1,
       bookingId: null,
     });
@@ -35,8 +39,8 @@ describe("reservation list URL state", () => {
   });
 
   it("omits default values from the canonical URL", () => {
-    expect(createReservationListSearchParams({ search: "", status: "all", source: "all", sort: "created_desc", from: "", to: "", arrivalFrom: "", arrivalTo: "", page: 1, bookingId: null }).toString()).toBe("");
-    expect(createReservationListSearchParams({ search: "Akif", status: "cancelled", source: "agency", sort: "check_out_desc", from: "", to: "", arrivalFrom: "2026-09-09", arrivalTo: "2026-09-15", page: 2, bookingId: "550e8400-e29b-41d4-a716-446655440000" }).toString()).toBe("q=Akif&status=cancelled&source=agency&sort=check_out_desc&arrivalFrom=2026-09-09&arrivalTo=2026-09-15&page=2&booking=550e8400-e29b-41d4-a716-446655440000");
+    expect(createReservationListSearchParams({ search: "", status: "all", source: "all", sort: "created_desc", from: "", to: "", arrivalFrom: "", arrivalTo: "", departureFrom: "", departureTo: "", page: 1, bookingId: null }).toString()).toBe("");
+    expect(createReservationListSearchParams({ search: "Akif", status: "cancelled", source: "agency", sort: "check_out_desc", from: "", to: "", arrivalFrom: "2026-09-09", arrivalTo: "2026-09-15", departureFrom: "", departureTo: "", page: 2, bookingId: "550e8400-e29b-41d4-a716-446655440000" }).toString()).toBe("q=Akif&status=cancelled&source=agency&sort=check_out_desc&arrivalFrom=2026-09-09&arrivalTo=2026-09-15&page=2&booking=550e8400-e29b-41d4-a716-446655440000");
   });
 
   it("removes an invalid reservation detail id from the canonical URL", () => {
@@ -54,5 +58,10 @@ describe("reservation list URL state", () => {
   it("cleans invalid and reversed planned-arrival ranges", () => {
     expect(resolveReservationListUrlState(new URLSearchParams("arrivalFrom=2026-02-30&arrivalTo=2026-09-15"))).toMatchObject({ arrivalFrom: "", arrivalTo: "2026-09-15" });
     expect(resolveReservationListUrlState(new URLSearchParams("arrivalFrom=2026-09-15&arrivalTo=2026-09-09"))).toMatchObject({ arrivalFrom: "2026-09-15", arrivalTo: "" });
+  });
+
+  it("restores and cleans planned-departure ranges", () => {
+    expect(resolveReservationListUrlState(new URLSearchParams("departureFrom=2026-09-10&departureTo=2026-09-16"))).toMatchObject({ departureFrom: "2026-09-10", departureTo: "2026-09-16" });
+    expect(resolveReservationListUrlState(new URLSearchParams("departureFrom=2026-09-16&departureTo=2026-09-10"))).toMatchObject({ departureFrom: "2026-09-16", departureTo: "" });
   });
 });

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Mail, Phone, Plus, UsersRound, X } from "lucide-react";
+import { BedDouble, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Mail, Phone, Plus, UsersRound, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -58,11 +58,11 @@ export function ReservationsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [detailOpenError, setDetailOpenError] = useState<string | null>(null);
   const urlState = resolveReservationListUrlState(searchParams);
-  const { search, status, source, sort, from, to, arrivalFrom, arrivalTo, page, bookingId } = urlState;
+  const { search, status, source, sort, from, to, arrivalFrom, arrivalTo, departureFrom, departureTo, page, bookingId } = urlState;
   const canonicalSearch = createReservationListSearchParams(urlState).toString();
   const deferredSearch = useDeferredValue(search.trim());
   const reservationsQuery = useQuery({
-    queryKey: ["bookings", "search", propertyId, deferredSearch, status, source, sort, from, to, arrivalFrom, arrivalTo, page],
+    queryKey: ["bookings", "search", propertyId, deferredSearch, status, source, sort, from, to, arrivalFrom, arrivalTo, departureFrom, departureTo, page],
     queryFn: () => {
       const params = new URLSearchParams({
         propertyId,
@@ -77,6 +77,8 @@ export function ReservationsPage() {
       if (to) params.set("to", to);
       if (arrivalFrom) params.set("arrivalFrom", arrivalFrom);
       if (arrivalTo) params.set("arrivalTo", arrivalTo);
+      if (departureFrom) params.set("departureFrom", departureFrom);
+      if (departureTo) params.set("departureTo", departureTo);
       return apiRequest<ReservationListResponse>(`/bookings/search?${params.toString()}`);
     },
     enabled: Boolean(propertyId),
@@ -102,8 +104,9 @@ export function ReservationsPage() {
   const items = result?.items ?? [];
   const upcomingSummary = upcomingSummaryQuery.data;
   const sevenDayArrivalCount = upcomingSummary?.days.reduce((total, day) => total + day.bookingCount, 0) ?? 0;
+  const sevenDayDepartureRoomCount = upcomingSummary?.days.reduce((total, day) => total + day.departureRoomCount, 0) ?? 0;
   const sevenDayArrivalEnd = upcomingSummary?.days[6]?.date ?? "";
-  const hasActiveFilters = Boolean(search || status !== "all" || source !== "all" || sort !== "created_desc" || from || to || arrivalFrom || arrivalTo);
+  const hasActiveFilters = Boolean(search || status !== "all" || source !== "all" || sort !== "created_desc" || from || to || arrivalFrom || arrivalTo || departureFrom || departureTo);
   const selectedSortLabel = sortOptions.find((option) => option.value === sort)?.label;
   useEffect(() => {
     if (canonicalSearch !== searchParams.toString()) setSearchParams(new URLSearchParams(canonicalSearch), { replace: true });
@@ -130,7 +133,7 @@ export function ReservationsPage() {
   const changeSearch = (value: string) => updateUrlState({ search: value, page: 1 }, true);
   const changeFrom = (value: string) => updateUrlState({ from: value, to: to && to < value ? value : to, page: 1 });
   const changeTo = (value: string) => updateUrlState({ to: value, from: from && from > value ? value : from, page: 1 });
-  const clearFilters = () => updateUrlState({ search: "", status: "all", source: "all", sort: "created_desc", from: "", to: "", arrivalFrom: "", arrivalTo: "", page: 1 });
+  const clearFilters = () => updateUrlState({ search: "", status: "all", source: "all", sort: "created_desc", from: "", to: "", arrivalFrom: "", arrivalTo: "", departureFrom: "", departureTo: "", page: 1 });
   const filterByArrivalRange = (nextArrivalFrom: string, nextArrivalTo: string) => updateUrlState({
     search: "",
     status: "confirmed",
@@ -140,6 +143,22 @@ export function ReservationsPage() {
     to: "",
     arrivalFrom: nextArrivalFrom,
     arrivalTo: nextArrivalTo,
+    departureFrom: "",
+    departureTo: "",
+    page: 1,
+    bookingId: null,
+  });
+  const filterByDepartureRange = (nextDepartureFrom: string, nextDepartureTo: string) => updateUrlState({
+    search: "",
+    status: "all",
+    source: "all",
+    sort: "check_out_asc",
+    from: "",
+    to: "",
+    arrivalFrom: "",
+    arrivalTo: "",
+    departureFrom: nextDepartureFrom,
+    departureTo: nextDepartureTo,
     page: 1,
     bookingId: null,
   });
@@ -176,6 +195,14 @@ export function ReservationsPage() {
           <button type="button" disabled={(upcomingSummary.days[1]?.bookingCount ?? 0) === 0} onClick={() => { const tomorrow = upcomingSummary.days[1]?.date; if (tomorrow) filterByArrivalRange(tomorrow, tomorrow); }} className={cn("focus-ring rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2.5 text-left transition hover:border-indigo-300 hover:bg-indigo-100/70 disabled:cursor-default disabled:opacity-60 disabled:hover:border-indigo-100 disabled:hover:bg-indigo-50", Boolean(upcomingSummary.days[1] && arrivalFrom === upcomingSummary.days[1].date && arrivalTo === upcomingSummary.days[1].date) && "ring-2 ring-indigo-500 ring-offset-1")}><span className="block text-xs font-medium text-indigo-700">Yarın giriş</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{upcomingSummary.days[1]?.bookingCount ?? 0}</strong><span className="text-[11px] text-slate-500">{upcomingSummary.days[1] ? formatDate(upcomingSummary.days[1].date) : "—"}</span></button>
           <button type="button" disabled={sevenDayArrivalCount === 0 || !sevenDayArrivalEnd} onClick={() => filterByArrivalRange(upcomingSummary.businessDate, sevenDayArrivalEnd)} className={cn("focus-ring rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:border-slate-200 disabled:hover:bg-slate-50", arrivalFrom === upcomingSummary.businessDate && arrivalTo === sevenDayArrivalEnd && "ring-2 ring-slate-500 ring-offset-1")}><span className="block text-xs font-medium text-slate-600">7 günlük toplam</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{sevenDayArrivalCount}</strong><span className="text-[11px] text-slate-500">Bugün dahil</span></button>
         </div>}
+        {upcomingSummary && <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><BedDouble size={16} /></span><div><h3 className="m-0 text-sm font-semibold text-slate-900">Yaklaşan oda dönüşü</h3><p className="mb-0 mt-0.5 text-xs text-slate-500">Planlanan çıkışlara göre hazırlanacak oda yükü</p></div></div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <button type="button" disabled={(upcomingSummary.days[0]?.departureRoomCount ?? 0) === 0} onClick={() => filterByDepartureRange(upcomingSummary.businessDate, upcomingSummary.businessDate)} className={cn("focus-ring rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-left transition hover:border-amber-300 hover:bg-amber-100/70 disabled:cursor-default disabled:opacity-60 disabled:hover:border-amber-100 disabled:hover:bg-amber-50", departureFrom === upcomingSummary.businessDate && departureTo === upcomingSummary.businessDate && "ring-2 ring-amber-500 ring-offset-1")}><span className="block text-xs font-medium text-amber-700">Bugün çıkacak</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{upcomingSummary.days[0]?.departureRoomCount ?? 0} oda</strong><span className="text-[11px] text-slate-500">{upcomingSummary.days[0]?.departureBookingCount ?? 0} rezervasyon</span></button>
+            <button type="button" disabled={(upcomingSummary.days[1]?.departureRoomCount ?? 0) === 0} onClick={() => { const tomorrow = upcomingSummary.days[1]?.date; if (tomorrow) filterByDepartureRange(tomorrow, tomorrow); }} className={cn("focus-ring rounded-lg border border-orange-100 bg-orange-50 px-3 py-2.5 text-left transition hover:border-orange-300 hover:bg-orange-100/70 disabled:cursor-default disabled:opacity-60 disabled:hover:border-orange-100 disabled:hover:bg-orange-50", Boolean(upcomingSummary.days[1] && departureFrom === upcomingSummary.days[1].date && departureTo === upcomingSummary.days[1].date) && "ring-2 ring-orange-500 ring-offset-1")}><span className="block text-xs font-medium text-orange-700">Yarın çıkacak</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{upcomingSummary.days[1]?.departureRoomCount ?? 0} oda</strong><span className="text-[11px] text-slate-500">{upcomingSummary.days[1]?.departureBookingCount ?? 0} rezervasyon</span></button>
+            <button type="button" disabled={sevenDayDepartureRoomCount === 0 || !sevenDayArrivalEnd} onClick={() => filterByDepartureRange(upcomingSummary.businessDate, sevenDayArrivalEnd)} className={cn("focus-ring rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:border-slate-200 disabled:hover:bg-slate-50", departureFrom === upcomingSummary.businessDate && departureTo === sevenDayArrivalEnd && "ring-2 ring-slate-500 ring-offset-1")}><span className="block text-xs font-medium text-slate-600">7 günlük çıkış</span><strong className="mt-1 block text-xl font-semibold tabular-nums text-slate-900">{sevenDayDepartureRoomCount} oda</strong><span className="text-[11px] text-slate-500">{upcomingSummary.sevenDayDepartureBookingCount} rezervasyon · bugün dahil</span></button>
+          </div>
+        </div>}
       </section>
 
       <div className="mb-3">
@@ -204,6 +231,7 @@ export function ReservationsPage() {
           {from && <button type="button" onClick={() => updateUrlState({ from: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Başlangıç tarihi filtresini kaldır"><span>Başlangıç: {formatDate(from)}</span><X size={12} className="text-slate-400" /></button>}
           {to && <button type="button" onClick={() => updateUrlState({ to: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Bitiş tarihi filtresini kaldır"><span>Bitiş: {formatDate(to)}</span><X size={12} className="text-slate-400" /></button>}
           {(arrivalFrom || arrivalTo) && <button type="button" onClick={() => updateUrlState({ arrivalFrom: "", arrivalTo: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Planlanan giriş filtresini kaldır"><span>Planlanan giriş: {arrivalFrom && arrivalTo && arrivalFrom !== arrivalTo ? `${formatDate(arrivalFrom)} – ${formatDate(arrivalTo)}` : formatDate(arrivalFrom || arrivalTo)}</span><X size={12} className="text-slate-400" /></button>}
+          {(departureFrom || departureTo) && <button type="button" onClick={() => updateUrlState({ departureFrom: "", departureTo: "", page: 1 })} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Planlanan çıkış filtresini kaldır"><span>Planlanan çıkış: {departureFrom && departureTo && departureFrom !== departureTo ? `${formatDate(departureFrom)} – ${formatDate(departureTo)}` : formatDate(departureFrom || departureTo)}</span><X size={12} className="text-slate-400" /></button>}
           {sort !== "created_desc" && <button type="button" onClick={() => changeSort("created_desc")} className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1 pl-2.5 pr-2 text-xs text-slate-700 hover:border-slate-300" aria-label="Sıralama seçimini sıfırla"><span>Sıralama: {selectedSortLabel}</span><X size={12} className="text-slate-400" /></button>}
         </div>
         <Button type="button" size="sm" variant="ghost" onClick={clearFilters}>Tümünü temizle</Button>

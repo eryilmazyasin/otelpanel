@@ -235,6 +235,28 @@ Manuel test:
 
 Beklenen sonuç: Yetkili kullanıcı bugünkü, yarınki ve yedi günlük planlanan rezervasyon geliş yoğunluğunu mükerrer oda sayımı olmadan ve tesisin işletme tarihine uygun biçimde görür; artık yaklaşan onaylı rezervasyon olmayan kayıtlar özetten çıkar.
 
+### CS-RES-008 — Yaklaşan çıkış ve oda dönüşü özeti
+
+Mevcut davranış:
+
+- `Rezervasyonlar` sayfası bugün, yarın ve bugün dahil yedi gün içinde planlanan çıkışa sahip aktif oda sayılarını gösterir.
+- Her kartta hazırlanacak oda yükünün yanında bu odaların kaç benzersiz rezervasyona ait olduğu gösterilir. Farklı günlerde odası çıkacak çok odalı bir rezervasyon, yedi günlük rezervasyon toplamında bir kez sayılır.
+- Yalnız onaylı veya konaklayan rezervasyonların aktif oda tahsisleri sayılır. Oda taşıma sonrasında kapanan eski oda segmentleri ile iptal, gelmedi ve çıkış yapmış rezervasyonlar özete dahil edilmez.
+- Kayıt bulunan çıkış kartları tıklanabilir. Seçilen gün veya yedi günlük aralık, yalnız aktif ve ilgili tarihte en az bir odası çıkacak rezervasyonları listeye getirir.
+- Kart seçimi çıkış tarihi artan sıralamayı uygular; önceki arama, kaynak, konaklama ve planlanan giriş filtrelerini temizler. Planlanan çıkış filtresi URL'de ve aktif filtreler arasında gösterilir.
+
+Manuel test:
+
+1. Bugün, yarın ve sonraki beş gün içinde çıkacak tek ve çok odalı aktif rezervasyonlar oluşturun.
+2. Özet kartlarındaki oda ve rezervasyon adetlerini planlanan çıkışlarla karşılaştırın.
+3. Aynı rezervasyondaki iki odaya farklı çıkış tarihleri verin; odaların kendi günlerinde sayıldığını ve yedi günlük rezervasyon toplamında kaydın bir kez yer aldığını kontrol edin.
+4. Oda taşıma yapıp önceki oda segmentinin dönüş yüküne ikinci kez eklenmediğini doğrulayın.
+5. Bugün, yarın ve yedi günlük kartları seçip liste sonuçlarının ilgili karttaki rezervasyon adedi ve çıkış tarihleriyle eşleştiğini kontrol edin.
+6. Seçili çıkış filtresiyle sayfayı yenileyin; URL ve aktif filtre etiketinin korunduğunu, etiketi kaldırınca listenin genişlediğini doğrulayın.
+7. Bir rezervasyonu iptal, gelmedi veya çıkış yaptı durumuna getirip artık yaklaşan oda dönüşü özetinde bulunmadığını kontrol edin.
+
+Beklenen sonuç: Yetkili kullanıcı yaklaşan oda dönüş yükünü oda ve benzersiz rezervasyon adetleriyle görür; kartlardan ilgili aktif rezervasyonlara ulaşır ve geçmiş/pasif oda segmentleri hazırlık yükünü şişirmez.
+
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 
 ### CS-ODA-001 — Envanteri bloke eden rezervasyonlar
