@@ -2,7 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
+import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
 import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
@@ -145,6 +145,51 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       });
     });
     return sendData(request, member);
+  });
+
+  app.patch("/properties/:propertyId/members/:userId/password", async (request, reply) => {
+    requireRoles(request, ["owner"]);
+    const params = request.params as { propertyId: string; userId: string };
+    const propertyId = uuidSchema.parse(params.propertyId);
+    const userId = uuidSchema.parse(params.userId);
+    requireProperty(request, propertyId);
+    const input = resetPropertyMemberPasswordSchema.parse(request.body);
+    const passwordHash = await hash(input.newPassword);
+
+    await withTenant(app.db, request.auth, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`user-password:${userId}`}, 0))`);
+      const [member] = await tx.select({ role: propertyMemberships.role }).from(propertyMemberships)
+        .innerJoin(users, eq(users.id, propertyMemberships.userId))
+        .where(and(
+          eq(propertyMemberships.tenantId, request.auth.tenantId),
+          eq(propertyMemberships.propertyId, propertyId),
+          eq(propertyMemberships.userId, userId),
+        ))
+        .limit(1);
+      if (!member) throw new AppError(404, "NOT_FOUND", "Tesis kullanıcısı bulunamadı.");
+      if (member.role === "owner") throw new AppError(409, "CONFLICT", "İşletme sahibi parolasını Hesabım ekranından değiştirmelidir.");
+
+      const changedAt = new Date();
+      await tx.update(users).set({
+        passwordHash,
+        sessionVersion: sql`${users.sessionVersion} + 1`,
+        updatedAt: changedAt,
+      }).where(eq(users.id, userId));
+      // Parola kullanıcı hesabına ait olduğundan diğer tesislerdeki oturumlar da geçersizleştirilir.
+      await tx.update(refreshSessions).set({ revokedAt: changedAt }).where(and(
+        eq(refreshSessions.userId, userId),
+        isNull(refreshSessions.revokedAt),
+      ));
+      await tx.insert(auditLogs).values({
+        tenantId: request.auth.tenantId,
+        propertyId,
+        actorUserId: request.auth.userId,
+        action: "property_member.password_reset",
+        entityType: "user",
+        entityId: userId,
+      });
+    });
+    return reply.status(204).send();
   });
 
   app.patch("/properties/:propertyId/operations", async (request) => {

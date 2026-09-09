@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPropertyMemberSchema, propertyMemberSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
+import { createPropertyMemberSchema, propertyMemberSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
 
 describe("updatePropertyOperationsSchema", () => {
   it("accepts a valid hour and minute", () => {
@@ -60,5 +60,16 @@ describe("updatePropertyMemberSchema", () => {
   it("rejects empty updates and owner assignment", () => {
     expect(updatePropertyMemberSchema.safeParse({}).success).toBe(false);
     expect(updatePropertyMemberSchema.safeParse({ role: "owner" }).success).toBe(false);
+  });
+});
+
+describe("resetPropertyMemberPasswordSchema", () => {
+  it("accepts matching passwords", () => {
+    expect(resetPropertyMemberPasswordSchema.safeParse({ newPassword: "YeniParola123", newPasswordConfirmation: "YeniParola123" }).success).toBe(true);
+  });
+
+  it("rejects short or mismatched passwords", () => {
+    expect(resetPropertyMemberPasswordSchema.safeParse({ newPassword: "kisa", newPasswordConfirmation: "kisa" }).success).toBe(false);
+    expect(resetPropertyMemberPasswordSchema.safeParse({ newPassword: "YeniParola123", newPasswordConfirmation: "FarkliParola123" }).success).toBe(false);
   });
 });

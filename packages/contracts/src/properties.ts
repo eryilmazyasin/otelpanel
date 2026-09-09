@@ -39,8 +39,17 @@ export const updatePropertyMemberSchema = z.object({
   isActive: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { message: "En az bir alan değiştirilmelidir." });
 
+export const resetPropertyMemberPasswordSchema = z.object({
+  newPassword: z.string().min(8, "Yeni parola en az 8 karakter olmalıdır.").max(128, "Yeni parola en fazla 128 karakter olabilir."),
+  newPasswordConfirmation: z.string().min(1, "Yeni parolayı tekrar girin."),
+}).refine((value) => value.newPassword === value.newPasswordConfirmation, {
+  message: "Yeni parolalar eşleşmiyor.",
+  path: ["newPasswordConfirmation"],
+});
+
 export type UpdatePropertyOperationsInput = z.infer<typeof updatePropertyOperationsSchema>;
 export type PropertyOperationsSettings = z.infer<typeof propertyOperationsSettingsSchema>;
 export type PropertyMember = z.infer<typeof propertyMemberSchema>;
 export type CreatePropertyMemberInput = z.infer<typeof createPropertyMemberSchema>;
 export type UpdatePropertyMemberInput = z.infer<typeof updatePropertyMemberSchema>;
+export type ResetPropertyMemberPasswordInput = z.infer<typeof resetPropertyMemberPasswordSchema>;

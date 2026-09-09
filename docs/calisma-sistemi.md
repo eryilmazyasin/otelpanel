@@ -713,6 +713,28 @@ Manuel test:
 
 Beklenen sonuç: Kullanıcılar e-posta zorunluluğu olmadan benzersiz kullanıcı adlarıyla giriş yapar ve kendi parolalarını güvenli biçimde değiştirebilir; parola değişikliği hesabın tüm eski oturumlarını hemen kapatır.
 
+### CS-YET-005 — Personel parolasını değiştirme
+
+Mevcut davranış:
+
+- Yalnızca işletme sahibi, seçili tesisteki yönetici, resepsiyon veya kat hizmetleri kullanıcısına yeni parola belirleyebilir.
+- İşletme sahibinin parolası ekip ekranından değiştirilemez; işletme sahibi kendi parolasını `Hesabım` ekranından yönetir.
+- Yeni parola en az 8 karakter olmalı ve tekrar alanıyla eşleşmelidir. Mevcut parola hiçbir kullanıcıya gösterilmez veya geri getirilemez.
+- Parola kullanıcı hesabına ait olduğu için değişiklikten sonra kullanıcının bütün tesislerdeki açık erişim ve yenileme oturumları geçersizleştirilir.
+- Parola değişikliği, işlemi yapan işletme sahibi ve hedef kullanıcı bilgisiyle güvenlik denetim kaydına yazılır.
+
+Manuel test:
+
+1. İşletme sahibi olarak `Ekip` ekranını açın ve işletme sahibi dışındaki bir kullanıcıda `Parola` işlemini seçin.
+2. Kısa veya birbiriyle eşleşmeyen parolalarla kaydetmeyi deneyin.
+3. Geçerli bir parola belirleyin ve drawer'ın kapanmasını doğrulayın.
+4. Hedef kullanıcının başka bir tarayıcıdaki açık oturumunda API işlemi yapın; oturumun reddedildiğini kontrol edin.
+5. Hedef kullanıcının eski parolayla giriş yapamadığını, yeni parolayla giriş yapabildiğini doğrulayın.
+6. İşletme sahibi satırında `Parola` işlemi bulunmadığını kontrol edin.
+7. Yönetici, resepsiyon veya kat hizmetleri rolüyle parola değiştirme API isteği göndermeyi deneyin.
+
+Beklenen sonuç: Yalnız işletme sahibi tesis personeline güvenli biçimde yeni parola belirleyebilir; işlem eski parolayı açığa çıkarmaz, bütün eski oturumları kapatır ve diğer roller tarafından çalıştırılamaz.
+
 ## Kasa ve günlük tahsilat
 
 ### CS-KASA-001 — Günlük kasa özeti

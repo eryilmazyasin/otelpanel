@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, ShieldCheck, UsersRound } from "lucide-react";
+import { KeyRound, Plus, ShieldCheck, UsersRound } from "lucide-react";
 import { useState } from "react";
 
 import type { PropertyMember, Role } from "@otelpanel/contracts";
@@ -12,6 +12,7 @@ import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { TeamMemberUpdateVariables } from "./Team.types.js";
 import { TeamMemberCreateDrawer } from "./TeamMemberCreateDrawer.js";
+import { TeamMemberPasswordDrawer } from "./TeamMemberPasswordDrawer.js";
 
 const roleLabels: Record<Role, string> = {
   owner: "İşletme sahibi",
@@ -24,6 +25,7 @@ const editableRoleOptions = (["manager", "reception", "housekeeping"] as const).
 export function TeamPage() {
   const session = useAuthStore((state) => state.session);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [passwordMember, setPasswordMember] = useState<PropertyMember | null>(null);
   const queryClient = useQueryClient();
   const confirm = useConfirmDialog();
   const membersQuery = useQuery({
@@ -106,7 +108,7 @@ export function TeamPage() {
                     </td>
                     <td className="px-5 py-4">{member.role === "owner" ? <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><ShieldCheck size={13} /> {roleLabels[member.role]}</span> : <Select value={member.role} options={editableRoleOptions} onValueChange={(role) => { void changeRole(member, role as Exclude<Role, "owner">); }} ariaLabel={`${member.name} kullanıcı rolü`} size="sm" disabled={updateMutation.isPending} className="w-40" />}</td>
                     <td className="px-5 py-4"><span className={member.isActive ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700" : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"}>{member.isActive ? "Aktif" : "Pasif"}</span></td>
-                    <td className="px-5 py-4 text-right">{member.role === "owner" ? <span className="text-xs text-slate-400">—</span> : <Button size="sm" variant={member.isActive ? "secondary" : "primary"} disabled={updateMutation.isPending} onClick={() => { void changeAccess(member); }}>{member.isActive ? "Pasife al" : "Aktifleştir"}</Button>}</td>
+                    <td className="px-5 py-4 text-right">{member.role === "owner" ? <span className="text-xs text-slate-400">—</span> : <div className="flex items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setPasswordMember(member)}><KeyRound size={14} /> Parola</Button><Button size="sm" variant={member.isActive ? "secondary" : "primary"} disabled={updateMutation.isPending} onClick={() => { void changeAccess(member); }}>{member.isActive ? "Pasife al" : "Aktifleştir"}</Button></div>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -115,6 +117,7 @@ export function TeamPage() {
         )}
       </section>
       {session && <TeamMemberCreateDrawer propertyId={session.property.id} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />}
+      {session && passwordMember && <TeamMemberPasswordDrawer propertyId={session.property.id} member={passwordMember} open onOpenChange={(open) => { if (!open) setPasswordMember(null); }} />}
     </PageContainer>
   );
 }
