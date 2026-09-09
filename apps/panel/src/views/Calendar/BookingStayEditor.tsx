@@ -38,6 +38,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
         identityNumber: "",
       })),
       notes: booking.notes ?? "",
+      isImportantNote: booking.isImportantNote,
       rooms: booking.rooms.map((room) => ({
         roomId: room.roomId,
         checkIn: room.checkIn,
@@ -62,6 +63,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
       body: JSON.stringify({
         version: booking.version,
         notes: values.notes || null,
+        isImportantNote: values.isImportantNote,
         primaryGuest: {
           firstName: values.firstName,
           lastName: values.lastName,
@@ -173,6 +175,7 @@ export function BookingStayEditor({ booking, rooms, onCancel, onDirtyChange, onS
       {!canEditStay && <p className="m-0 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Konaklama başladığı için oda ve tarihler burada değiştirilemez. Misafir bilgileri ve resepsiyon notu düzenlenebilir.</p>}
 
       <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
+      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-xs leading-5 text-orange-950"><input type="checkbox" {...form.register("isImportantNote")} className="mt-0.5 size-4 accent-orange-600" /><span><strong className="block font-semibold">Önemli not</strong>Operasyon ekranında ve rezervasyon listesinde öne çıkar.</span></label>
       {mutation.error && <p className="m-0 text-sm text-red-600">{mutation.error.message}</p>}
 
       <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">

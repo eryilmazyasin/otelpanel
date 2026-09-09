@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, lt, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -10,6 +10,7 @@ import {
   inventoryRoomListQuerySchema,
   roomOutOfServiceListQuerySchema,
   roomListQuerySchema,
+  sameDayTurnoverQuerySchema,
   updateHousekeepingSchema,
   updateRoomSchema,
   updateRoomTypeSchema,
@@ -17,6 +18,7 @@ import {
 } from "@otelpanel/contracts";
 import {
   auditLogs,
+  bookings,
   bookingRooms,
   housekeepingHistory,
   properties,
@@ -28,6 +30,7 @@ import {
   withTenant,
 } from "@otelpanel/db";
 
+import { getSameDayTurnoverRooms } from "../domain/same-day-turnover.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -135,6 +138,42 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
         defaultNightlyRateMinor: room.defaultNightlyRateMinor.toString(),
         housekeepingUpdatedAt: room.housekeepingUpdatedAt?.toISOString() ?? null,
       }))));
+    return sendData(request, data);
+  });
+
+  app.get("/rooms/same-day-turnovers", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception", "housekeeping"]);
+    const query = sameDayTurnoverQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const data = await withTenant(app.db, request.auth, async (tx) => {
+      const [property] = await tx.select({
+        timezone: properties.timezone,
+        businessDayCutoff: properties.businessDayCutoff,
+      }).from(properties).where(eq(properties.id, query.propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+
+      const businessDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+      const candidates = await tx.select({
+        roomId: bookingRooms.roomId,
+        roomName: rooms.name,
+        housekeepingStatus: roomHousekeeping.status,
+        bookingId: bookings.id,
+        confirmationCode: bookings.confirmationCode,
+        bookingStatus: bookings.status,
+        occupancyStatus: bookingRooms.occupancyStatus,
+        checkIn: bookingRooms.checkIn,
+        checkOut: bookingRooms.checkOut,
+      }).from(bookingRooms)
+        .innerJoin(bookings, eq(bookings.id, bookingRooms.bookingId))
+        .innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .leftJoin(roomHousekeeping, eq(roomHousekeeping.roomId, rooms.id))
+        .where(and(
+          eq(bookingRooms.propertyId, query.propertyId),
+          or(eq(bookingRooms.checkIn, businessDate), eq(bookingRooms.checkOut, businessDate)),
+        ));
+
+      return { businessDate, rooms: getSameDayTurnoverRooms(candidates, businessDate) };
+    });
     return sendData(request, data);
   });
 

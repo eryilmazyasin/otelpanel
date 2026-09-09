@@ -1,0 +1,1 @@
+ALTER TABLE "bookings" ADD COLUMN "is_important_note" boolean DEFAULT false NOT NULL;

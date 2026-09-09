@@ -12,11 +12,14 @@ const operation = (bookingId: string, kind: BookingOperation["kind"], scheduledD
   kind,
   scheduledDate,
   primaryGuestName: "Test Misafir",
+  primaryGuestPhone: "05550000000",
   roomNames: ["101"],
   currency: "TRY",
   folioBalanceMinor: "0",
   missingIdentityGuestCount: 0,
   unreadyRoomNames: [],
+  notes: null,
+  isImportantNote: false,
 });
 
 describe("daily operations overview", () => {

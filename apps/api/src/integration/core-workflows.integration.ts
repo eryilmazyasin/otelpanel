@@ -51,7 +51,7 @@ const createStaffMember = async (username: string, password: string, role: "mana
   return { response, body: response.json() as { data: { userId: string }; error?: { message: string } } };
 };
 
-const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0") => {
+const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0", notes?: string, isImportantNote = false) => {
   const response = await app.inject({
     method: "POST",
     url: "/v1/bookings",
@@ -60,12 +60,15 @@ const createBooking = async (roomIds: string[], checkIn: string, checkOut: strin
       propertyId: fixture.propertyId,
       currency: "TRY",
       source: "direct",
+      notes,
+      isImportantNote,
       rooms: roomIds.map((roomId) => ({ roomId, checkIn, checkOut, nightlyRateMinor })),
       primaryGuest: {
         roomId: roomIds[0],
         occupancyType: "adult",
         firstName: "Test",
         lastName: randomUUID().slice(0, 8),
+        phone: "05550000000",
         ...(identityNumber ? { identityType: "passport", identityNumber } : {}),
       },
       additionalGuests: roomIds.slice(1).map((roomId) => ({
@@ -199,6 +202,87 @@ describe("booking inventory integration", () => {
     const salesOutId = (salesOut.json() as { data: { id: string } }).data.id;
     expect((await app.inject({ method: "DELETE", url: `/v1/rooms/out-of-service/${salesOutId}`, headers: authHeaders() })).statusCode).toBe(200);
     expect((await createBooking([fixture.roomIds[4]], startsOn, endsOn)).response.statusCode).toBe(201);
+  });
+
+  it("keeps a same-day room turnover prioritized until the arriving booking is resolved", async () => {
+    const departing = await createBooking([fixture.roomIds[4]], addDays(today, -2), today, `P-${randomUUID()}`);
+    expect(departing.response.statusCode).toBe(201);
+    const checkedIn = await runBookingAction(departing.body.data.id, "check-in", departing.body.data.version);
+    expect(checkedIn.statusCode).toBe(200);
+    const checkedInVersion = (checkedIn.json() as { data: { version: number } }).data.version;
+
+    const arriving = await createBooking([fixture.roomIds[4]], today, addDays(today, 1));
+    expect(arriving.response.statusCode).toBe(201);
+    const getTurnovers = () => app.inject({
+      method: "GET",
+      url: `/v1/rooms/same-day-turnovers?propertyId=${fixture.propertyId}`,
+      headers: authHeaders(),
+    });
+
+    const beforeCheckout = await getTurnovers();
+    expect(beforeCheckout.statusCode, beforeCheckout.body).toBe(200);
+    expect((beforeCheckout.json() as { data: { rooms: Array<{ roomId: string; housekeepingStatus: string | null }> } }).data.rooms)
+      .toContainEqual(expect.objectContaining({ roomId: fixture.roomIds[4], housekeepingStatus: "clean" }));
+
+    expect((await runBookingAction(departing.body.data.id, "check-out", checkedInVersion)).statusCode).toBe(200);
+    const afterCheckout = await getTurnovers();
+    expect((afterCheckout.json() as { data: { rooms: Array<{ roomId: string; housekeepingStatus: string | null }> } }).data.rooms)
+      .toContainEqual(expect.objectContaining({ roomId: fixture.roomIds[4], housekeepingStatus: "dirty" }));
+
+    const cleaned = await app.inject({
+      method: "PATCH",
+      url: `/v1/rooms/${fixture.roomIds[4]}/housekeeping-status`,
+      headers: authHeaders(),
+      payload: { status: "clean", note: "Aynı gün girişe hazır" },
+    });
+    expect(cleaned.statusCode).toBe(200);
+    expect(((await getTurnovers()).json() as { data: { rooms: Array<{ roomId: string; housekeepingStatus: string | null }> } }).data.rooms)
+      .toContainEqual(expect.objectContaining({ roomId: fixture.roomIds[4], housekeepingStatus: "clean" }));
+
+    expect((await runBookingAction(arriving.body.data.id, "cancel", arriving.body.data.version)).statusCode).toBe(200);
+    expect(((await getTurnovers()).json() as { data: { rooms: Array<{ roomId: string }> } }).data.rooms)
+      .not.toContainEqual(expect.objectContaining({ roomId: fixture.roomIds[4] }));
+  });
+
+  it("exposes operational notes in reservation search and daily operations", async () => {
+    const booking = await createBooking(
+      [fixture.roomIds[6]],
+      today,
+      addDays(today, 1),
+      undefined,
+      "0",
+      "Bebek yatağı hazırlanacak",
+      true,
+    );
+    expect(booking.response.statusCode, booking.response.body).toBe(201);
+
+    const searchResponse = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/search?propertyId=${fixture.propertyId}&search=${encodeURIComponent("bebek yatağı")}`,
+      headers: authHeaders(),
+    });
+    expect(searchResponse.statusCode, searchResponse.body).toBe(200);
+    expect((searchResponse.json() as { data: { items: Array<{ id: string; notes: string | null; isImportantNote: boolean }> } }).data.items)
+      .toContainEqual(expect.objectContaining({ id: booking.body.data.id, notes: "Bebek yatağı hazırlanacak", isImportantNote: true }));
+
+    const operationsResponse = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/operations?propertyId=${fixture.propertyId}`,
+      headers: authHeaders(),
+    });
+    expect(operationsResponse.statusCode, operationsResponse.body).toBe(200);
+    expect((operationsResponse.json() as { data: { operations: Array<{ bookingId: string; primaryGuestPhone: string | null; notes: string | null; isImportantNote: boolean }> } }).data.operations)
+      .toContainEqual(expect.objectContaining({ bookingId: booking.body.data.id, primaryGuestPhone: "05550000000", notes: "Bebek yatağı hazırlanacak", isImportantNote: true }));
+
+    const updatedResponse = await app.inject({
+      method: "PATCH",
+      url: `/v1/bookings/${booking.body.data.id}`,
+      headers: authHeaders(),
+      payload: { version: booking.body.data.version, notes: "Sessiz oda talebi", isImportantNote: false },
+    });
+    expect(updatedResponse.statusCode, updatedResponse.body).toBe(200);
+    const updatedVersion = (updatedResponse.json() as { data: { version: number } }).data.version;
+    expect((await runBookingAction(booking.body.data.id, "cancel", updatedVersion)).statusCode).toBe(200);
   });
 
   it("rejects room moves and stay extensions that conflict with active reservations", async () => {

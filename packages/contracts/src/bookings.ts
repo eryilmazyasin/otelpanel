@@ -68,6 +68,7 @@ export const createBookingSchema = z.object({
   currency: currencySchema.default("TRY"),
   source: bookingSourceSchema.default("direct"),
   notes: z.string().trim().max(2000, "Resepsiyon notu en fazla 2000 karakter olabilir.").optional(),
+  isImportantNote: z.boolean().default(false),
   rooms: z.array(bookingRoomInputSchema).min(1, "Rezervasyona en az bir oda eklenmelidir."),
   primaryGuest: guestInputSchema,
   additionalGuests: z.array(guestInputSchema).max(30, "Bir rezervasyona en fazla 30 ek konaklayan girilebilir.").default([]),
@@ -86,11 +87,15 @@ export const createBookingSchema = z.object({
   if (value.primaryGuest.occupancyType !== "adult") {
     context.addIssue({ code: "custom", message: "Ana misafir yetişkin olmalıdır.", path: ["primaryGuest", "occupancyType"] });
   }
+  if (value.isImportantNote && !value.notes) {
+    context.addIssue({ code: "custom", message: "Önemli olarak işaretlemek için resepsiyon notu girilmelidir.", path: ["notes"] });
+  }
 });
 
 export const updateBookingSchema = z.object({
   version: z.number().int().positive(),
   notes: z.string().trim().max(2000).nullable().optional(),
+  isImportantNote: z.boolean().optional(),
   rooms: z.array(bookingRoomInputSchema).min(1).optional(),
   primaryGuest: updatePrimaryGuestSchema.optional(),
   guests: z.array(updateBookingGuestSchema).max(30).optional(),
@@ -236,6 +241,8 @@ export const reservationListItemSchema = z.object({
   primaryGuestName: z.string().nullable(),
   primaryGuestPhone: z.string().nullable(),
   primaryGuestEmail: z.string().nullable(),
+  notes: z.string().nullable(),
+  isImportantNote: z.boolean(),
   roomNames: z.array(z.string()),
   guestCount: z.number().int().nonnegative(),
   checkIn: dateSchema,
@@ -310,11 +317,14 @@ export const bookingOperationSchema = z.object({
   kind: z.enum(["arrival_today", "arrival_overdue", "departure_today", "departure_overdue"]),
   scheduledDate: dateSchema,
   primaryGuestName: z.string().nullable(),
+  primaryGuestPhone: z.string().nullable(),
   roomNames: z.array(z.string()),
   currency: currencySchema,
   folioBalanceMinor: z.string().regex(/^-?\d+$/).nullable(),
   missingIdentityGuestCount: z.number().int().nonnegative(),
   unreadyRoomNames: z.array(z.string()),
+  notes: z.string().nullable(),
+  isImportantNote: z.boolean(),
 });
 
 export const dailyOccupancySummarySchema = z.object({

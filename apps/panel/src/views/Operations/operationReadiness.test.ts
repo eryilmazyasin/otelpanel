@@ -12,11 +12,14 @@ const arrival = (overrides: Partial<BookingOperation> = {}): BookingOperation =>
   kind: "arrival_today",
   scheduledDate: "2026-09-07",
   primaryGuestName: "Hazır Misafir",
+  primaryGuestPhone: "05550000000",
   roomNames: ["101"],
   currency: "TRY",
   folioBalanceMinor: "0",
   missingIdentityGuestCount: 0,
   unreadyRoomNames: [],
+  notes: null,
+  isImportantNote: false,
   ...overrides,
 });
 

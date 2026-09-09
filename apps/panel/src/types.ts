@@ -51,6 +51,7 @@ export type Booking = {
   currency: string;
   source: BookingSource;
   notes: string | null;
+  isImportantNote: boolean;
   cancellationReason: CancellationReason | null;
   cancellationNote: string | null;
   cancelledAt: string | null;

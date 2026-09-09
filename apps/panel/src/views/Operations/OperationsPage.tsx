@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck2, CheckCircle2, ChevronRight, CircleDollarSign, IdCard, LogIn, LogOut, Sparkles, UserX } from "lucide-react";
+import { CalendarCheck2, CheckCircle2, ChevronRight, CircleDollarSign, IdCard, LogIn, LogOut, MessageSquareText, Printer, RefreshCw, Sparkles, TriangleAlert, UserX } from "lucide-react";
 import { useDeferredValue, useState } from "react";
+import { Link } from "react-router-dom";
 
-import type { BookingOperation, DailyOperationsSummary } from "@otelpanel/contracts";
+import type { BookingOperation, DailyOperationsSummary, SameDayTurnoverSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -47,6 +48,12 @@ export function OperationsPage() {
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
   });
+  const turnoverQuery = useQuery({
+    queryKey: ["room-turnovers", propertyId],
+    queryFn: () => apiRequest<SameDayTurnoverSummary>(`/rooms/same-day-turnovers?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
+  });
   const bookingQuery = useQuery({
     queryKey: ["booking", selectedBookingId],
     queryFn: () => apiRequest<Booking>(`/bookings/${selectedBookingId}`),
@@ -64,19 +71,29 @@ export function OperationsPage() {
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+        queryClient.invalidateQueries({ queryKey: ["room-turnovers"] }),
       ]);
       setNoShowOperation(null);
       setCheckoutOperation(null);
     },
   });
   const result = getOperationsList(operationsQuery.data?.operations ?? [], filter, deferredSearch);
+  const turnovers = turnoverQuery.data?.rooms ?? [];
+  const readyTurnoverCount = turnovers.filter((room) => ["clean", "inspected"].includes(room.housekeepingStatus ?? "clean")).length;
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><CalendarCheck2 size={21} /></span>
-        <div><p className="mb-1 text-sm font-medium text-teal-700">Ön büro</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Operasyon</h1><p className="mb-0 mt-2 text-sm text-slate-500">Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin.</p></div>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><CalendarCheck2 size={21} /></span>
+          <div><p className="mb-1 text-sm font-medium text-teal-700">Ön büro</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Operasyon</h1><p className="mb-0 mt-2 text-sm text-slate-500">Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin.</p></div>
+        </div>
+        <div className="flex flex-wrap gap-2"><Link to="/operations/print/arrivals" target="_blank" rel="noreferrer" className="focus-ring inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"><Printer size={14} />Geliş listesini yazdır</Link><Link to="/operations/print/departures" target="_blank" rel="noreferrer" className="focus-ring inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"><Printer size={14} />Çıkış listesini yazdır</Link></div>
       </div>
+
+      {turnovers.length > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+        <div className="flex items-center gap-2 text-sm text-orange-900"><RefreshCw size={16} /><span><strong>{turnovers.length} oda</strong> bugün çıkış sonrası yeniden giriş alacak</span></div>
+        <span className="text-xs font-medium text-orange-800">{readyTurnoverCount}/{turnovers.length} hazır · Oda {turnovers.map((room) => room.roomName).join(", ")}</span>
+      </div>}
 
       <div className="mb-4">
         <FilterToolbar
@@ -86,7 +103,7 @@ export function OperationsPage() {
           searchValue={search}
           onSearchChange={setSearch}
           searchLabel="Operasyon ara"
-          searchPlaceholder="Misafir, oda veya rezervasyon kodu"
+          searchPlaceholder="Misafir, oda, rezervasyon kodu veya not"
         />
       </div>
 
@@ -105,15 +122,22 @@ export function OperationsPage() {
           const isActionPending = actionMutation.isPending && actionMutation.variables?.bookingId === operation.bookingId;
           const isArrival = operation.kind === "arrival_today" || operation.kind === "arrival_overdue";
           const checkInBlocked = operation.missingIdentityGuestCount > 0;
+          const operationTurnovers = turnovers.filter((room) => room.arrivalBookingId === operation.bookingId);
+          const areTurnoverRoomsReady = operationTurnovers.every((room) => ["clean", "inspected"].includes(room.housekeepingStatus ?? "clean"));
           return <article key={operation.bookingId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0"><strong className="block truncate text-sm font-semibold text-slate-900">{operation.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 block truncate text-xs text-slate-500">Oda {operation.roomNames.join(", ")} · {operation.confirmationCode}</span></div>
               <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold", info.style)}><Icon size={12} />{info.label}</span>
             </div>
             {readiness && <div className="mt-3 flex flex-wrap gap-1.5">
+              {operationTurnovers.length > 0 && <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium", areTurnoverRoomsReady ? "bg-emerald-50 text-emerald-700" : "bg-orange-50 text-orange-800")}><RefreshCw size={13} /> Aynı gün dönüş · Oda {operationTurnovers.map((room) => room.roomName).join(", ")}</span>}
               {readiness.isReady && <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700"><CheckCircle2 size={13} /> Check-in için hazır</span>}
               {readiness.missingIdentityGuestCount > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700"><IdCard size={13} /> {readiness.missingIdentityGuestCount} kimlik eksik</span>}
               {readiness.unreadyRoomNames.length > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800"><Sparkles size={13} /> Oda {readiness.unreadyRoomNames.join(", ")} hazır değil</span>}
+            </div>}
+            {operation.notes && <div className={cn("mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5", operation.isImportantNote ? "border-orange-200 bg-orange-50 text-orange-950" : "border-slate-200 bg-slate-50 text-slate-700")}>
+              {operation.isImportantNote ? <TriangleAlert size={15} className="mt-0.5 shrink-0 text-orange-700" /> : <MessageSquareText size={15} className="mt-0.5 shrink-0 text-slate-500" />}
+              <div className="min-w-0"><strong className="block text-[11px] font-semibold">{operation.isImportantNote ? "Önemli resepsiyon notu" : "Resepsiyon notu"}</strong><p className="mb-0 mt-0.5 line-clamp-2 text-xs leading-5">{operation.notes}</p></div>
             </div>}
             {folioSummary && <div className="mt-3 flex flex-wrap gap-1.5">
               <span className={cn(

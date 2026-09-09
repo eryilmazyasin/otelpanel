@@ -86,6 +86,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       identityNumber: "",
       additionalGuests: [],
       notes: "",
+      isImportantNote: false,
       rooms: [{ roomId: "", checkIn: today, checkOut: format(addDays(new Date(), 1), "yyyy-MM-dd"), nightlyRate: 0 }],
     },
   });
@@ -115,6 +116,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       identityNumber: "",
       additionalGuests: [],
       notes: "",
+      isImportantNote: false,
       rooms: [{
         roomId: defaultRoomId,
         checkIn,
@@ -158,6 +160,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         currency: session?.property.currency,
         source: values.source ?? "direct",
         notes: values.notes || undefined,
+        isImportantNote: values.isImportantNote,
         primaryGuest: {
           customerId: values.customerId || undefined,
           roomId: values.primaryRoomId,
@@ -365,7 +368,10 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
             </li>)}
           </ul>
         </section>}
-        {booking.notes && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{booking.notes}</p>}
+        {booking.notes && <div className={cn("mt-4 rounded-lg border p-3", booking.isImportantNote ? "border-orange-200 bg-orange-50 text-orange-950" : "border-amber-100 bg-amber-50 text-amber-900")}>
+          <p className="m-0 text-xs font-semibold">{booking.isImportantNote ? "Önemli resepsiyon notu" : "Resepsiyon notu"}</p>
+          <p className="mb-0 mt-1 whitespace-pre-wrap text-sm leading-5">{booking.notes}</p>
+        </div>}
         {booking.status === "cancelled" && <section className="mt-4 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-900">
           <p className="m-0 font-semibold">İptal bilgisi</p>
           <p className="mb-0 mt-1 text-xs leading-5">Neden: {booking.cancellationReason ? cancellationReasonLabels[booking.cancellationReason] : "Kaydedilmemiş"}</p>
@@ -581,7 +587,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           </div>
         </fieldset>
         <div className="text-xs font-medium text-slate-600"><label htmlFor="reservation-source">Rezervasyon kaynağı</label><Controller control={form.control} name="source" render={({ field }) => <Select id="reservation-source" name={field.name} value={field.value ?? "direct"} onValueChange={field.onChange} options={bookingSourceOptions} ariaLabel="Rezervasyon kaynağı" className="mt-1.5" />} /></div>
-        <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
+        <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} placeholder="Örn. Geç giriş, bebek yatağı, sessiz oda talebi" className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-xs leading-5 text-orange-950"><input type="checkbox" {...form.register("isImportantNote")} className="mt-0.5 size-4 accent-orange-600" /><span><strong className="block font-semibold">Önemli not</strong>Operasyon ekranında ve rezervasyon listesinde öne çıkar.</span></label>
         {createMutation.error && <p className="text-sm text-red-600">{createMutation.error.message}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button disabled={createMutation.isPending}>{createMutation.isPending ? "Kaydediliyor…" : "Rezervasyonu kaydet"}</Button></div>
       </form>

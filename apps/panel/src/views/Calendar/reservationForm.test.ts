@@ -45,6 +45,12 @@ describe("reservation form validation", () => {
     expect(reservationFormSchema.safeParse(validForm).success).toBe(true);
   });
 
+  it("requires note content when marked important", () => {
+    expect(reservationFormSchema.safeParse({ ...validForm, isImportantNote: true }).success).toBe(false);
+    expect(reservationFormSchema.safeParse({ ...validForm, notes: "Geç giriş", isImportantNote: true }).success).toBe(true);
+    expect(bookingStayFormSchema.safeParse({ ...validEditForm, isImportantNote: true }).success).toBe(false);
+  });
+
   it("shows a meaningful error when checkout is before check-in", () => {
     const result = reservationFormSchema.safeParse({
       ...validForm,

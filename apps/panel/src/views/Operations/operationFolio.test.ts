@@ -12,11 +12,14 @@ const departure = (folioBalanceMinor: string | null): BookingOperation => ({
   kind: "departure_today",
   scheduledDate: "2026-09-07",
   primaryGuestName: "Test Misafir",
+  primaryGuestPhone: "05550000000",
   roomNames: ["101"],
   currency: "TRY",
   folioBalanceMinor,
   missingIdentityGuestCount: 0,
   unreadyRoomNames: [],
+  notes: null,
+  isImportantNote: false,
 });
 
 describe("operation folio summary", () => {

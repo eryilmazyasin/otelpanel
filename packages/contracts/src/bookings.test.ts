@@ -11,7 +11,20 @@ describe("bookingSourceSchema", () => {
     };
 
     expect(createBookingSchema.parse(booking).source).toBe("direct");
+    expect(createBookingSchema.parse(booking).isImportantNote).toBe(false);
     expect(bookingSourceSchema.safeParse("social_media").success).toBe(false);
+  });
+
+  it("requires note content when the operational note is important", () => {
+    const booking = {
+      propertyId: "b231ead4-1a23-4f60-9d93-8e9f510d6200",
+      rooms: [{ roomId: "e04dc97c-1c63-4ed3-bd72-296552833c56", checkIn: "2026-09-10", checkOut: "2026-09-11", nightlyRateMinor: "250000" }],
+      primaryGuest: { roomId: "e04dc97c-1c63-4ed3-bd72-296552833c56", firstName: "Ayşe", lastName: "Yılmaz" },
+      isImportantNote: true,
+    };
+
+    expect(createBookingSchema.safeParse(booking).success).toBe(false);
+    expect(createBookingSchema.safeParse({ ...booking, notes: "Geç giriş yapacak" }).success).toBe(true);
   });
 });
 
@@ -165,6 +178,8 @@ describe("reservationListItemSchema", () => {
       primaryGuestName: "Ayşe Yılmaz",
       primaryGuestPhone: "05550000000",
       primaryGuestEmail: "ayse@example.com",
+      notes: "Bebek yatağı hazırlanacak",
+      isImportantNote: true,
       roomNames: ["101"],
       guestCount: 1,
       checkIn: "2026-09-10",
@@ -172,6 +187,7 @@ describe("reservationListItemSchema", () => {
     })).toMatchObject({
       primaryGuestPhone: "05550000000",
       primaryGuestEmail: "ayse@example.com",
+      isImportantNote: true,
     });
   });
 });

@@ -33,6 +33,7 @@ export type BookingView = {
   currency: string;
   source: string;
   notes: string | null;
+  isImportantNote: boolean;
   cancellationReason: CancellationReason | null;
   cancellationNote: string | null;
   cancelledAt: Date | null;

@@ -21,7 +21,7 @@ export const getOperationsList = (
     if (filter === "arrivals" && !operation.kind.startsWith("arrival")) return false;
     if (filter === "departures" && !operation.kind.startsWith("departure")) return false;
     if (!normalizedSearch) return true;
-    return [operation.primaryGuestName ?? "", operation.confirmationCode, ...operation.roomNames]
+    return [operation.primaryGuestName ?? "", operation.confirmationCode, operation.notes ?? "", ...operation.roomNames]
       .some((value) => value.toLocaleLowerCase("tr-TR").includes(normalizedSearch));
   });
 

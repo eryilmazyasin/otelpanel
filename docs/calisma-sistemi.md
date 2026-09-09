@@ -162,7 +162,7 @@ Mevcut davranış:
 
 - `Rezervasyonlar` sayfası geçmiş ve gelecek tüm rezervasyonları takvimden bağımsız, sayfalı bir listede gösterir; `Takvim` ekranı oda ve tarih çizelgesi olarak ayrı kalır.
 - Listeye işletme sahibi, yönetici ve resepsiyon rolleri erişebilir; kat hizmetleri rolü menü öğesini göremez ve doğrudan adresle erişemez.
-- Misafir adı, telefon, e-posta, oda adı veya rezervasyon koduyla büyük/küçük harf duyarsız arama yapılabilir.
+- Misafir adı, telefon, e-posta, oda adı, rezervasyon kodu veya resepsiyon notuyla büyük/küçük harf duyarsız arama yapılabilir.
 - Liste `Onaylandı`, `Konaklıyor`, `Çıkış yaptı`, `İptal` ve `Gelmedi` durumlarına göre filtrelenebilir.
 - Yeni rezervasyonda kaynak `Doğrudan`, `Telefon`, `Walk-in`, `Booking.com`, `Expedia`, `Airbnb`, `Acente` veya `Diğer` olarak seçilir; form varsayılan olarak `Doğrudan` ile açılır.
 - Rezervasyon kaynağı masaüstü ve mobil listede ve rezervasyon detayında gösterilir. Liste tek bir kaynağa göre filtrelenebilir.
@@ -173,7 +173,7 @@ Mevcut davranış:
 - Arama, durum, kaynak, konaklama veya planlanan giriş tarih aralığı, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
 - Varsayılanlardan farklı arama, durum, kaynak, konaklama/planlanan giriş tarihi ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, kaynak, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
-- Liste satırında ana misafir, ana misafirin varsa telefon/e-posta bilgisi, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum ve rezervasyon kodu gösterilir.
+- Liste satırında ana misafir, ana misafirin varsa telefon/e-posta bilgisi, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum, rezervasyon kodu ve varsa resepsiyon notu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
 - Geçersiz, bulunamayan veya kullanıcının erişemediği rezervasyon kimliği URL'den temizlenir ve detay açılmaz.
 - Aynı sayfadan yeni rezervasyon oluşturulabilir; henüz kaydı bulunmayan yeni rezervasyon formu URL'de kalıcı bir detay durumu oluşturmaz.
@@ -256,6 +256,56 @@ Manuel test:
 7. Bir rezervasyonu iptal, gelmedi veya çıkış yaptı durumuna getirip artık yaklaşan oda dönüşü özetinde bulunmadığını kontrol edin.
 
 Beklenen sonuç: Yetkili kullanıcı yaklaşan oda dönüş yükünü oda ve benzersiz rezervasyon adetleriyle görür; kartlardan ilgili aktif rezervasyonlara ulaşır ve geçmiş/pasif oda segmentleri hazırlık yükünü şişirmez.
+
+### CS-RES-009 — Operasyonel rezervasyon notları
+
+Mevcut davranış:
+
+- Yeni veya mevcut rezervasyona en fazla 2000 karakterlik resepsiyon notu yazılabilir ve not isteğe bağlı olarak `Önemli not` şeklinde işaretlenebilir.
+- İçeriği olmayan bir not önemli olarak işaretlenemez. Mevcut önemli not temizlenirken önemli işareti de kaldırılmalıdır.
+- Normal ve önemli notlar rezervasyon detayında, masaüstü/mobil rezervasyon listesinde ve işlem bekleyen kayıtların Operasyon kartında gösterilir.
+- Önemli notlar turuncu uyarı görünümüyle normal notlardan ayrılır; normal notlar daha sakin bir bilgi görünümü kullanır.
+- Rezervasyon listesi ve Operasyon sayfasındaki arama, misafir/oda/kod bilgilerinin yanında not metnini de kapsar.
+- Not veya önem işareti düzenlendiğinde rezervasyon listesi ve günlük operasyon verisi yenilenir.
+
+Manuel test:
+
+1. Yeni rezervasyon formunda resepsiyon notu yazmadan `Önemli not` seçeneğini işaretleyip kaydetmeyi deneyin.
+2. `Geç giriş; bebek yatağı hazırlanacak` notunu yazıp önemli olarak işaretleyerek rezervasyonu oluşturun.
+3. Rezervasyonun masaüstü ve mobil listede turuncu önemli not göstergesiyle yer aldığını kontrol edin.
+4. Not içindeki `bebek yatağı` ifadesini arayarak doğru rezervasyonun bulunduğunu doğrulayın.
+5. Giriş günü gelen rezervasyonun Operasyon kartında önemli notun görünmesini ve not metniyle aranabilmesini kontrol edin.
+6. Rezervasyonu düzenleyip önemli işaretini kaldırın; notun normal bilgi görünümüne geçtiğini doğrulayın.
+7. Notu temizlerken önemli işaretini açık bırakmayı deneyin; kaydın engellendiğini kontrol edin. Ardından işareti de kaldırıp kaydedin.
+
+Beklenen sonuç: Resepsiyonun günlük işini etkileyen notlar rezervasyon detayına girmeden liste ve Operasyon ekranında görülür, önemli olanlar belirgin biçimde ayrılır ve not metniyle aranabilir.
+
+### CS-RES-010 — Günlük geliş ve çıkış listesi çıktısı
+
+Mevcut davranış:
+
+- Operasyon sayfasındaki `Geliş listesini yazdır` ve `Çıkış listesini yazdır` bağlantıları ilgili A4 görünümünü yeni sekmede açar.
+- Çıktılar tesisin işletme tarihini kullanır. Geliş listesi yalnız `Bugün giriş`, çıkış listesi yalnız `Bugün çıkış` kayıtlarını içerir; gecikmiş işlemler bugünün planlı listesine eklenmez.
+- Kayıtlar ilk oda adına göre doğal sırada gösterilir. Her satırda ana misafir adı, varsa telefon, oda adları ve rezervasyon kodu bulunur.
+- Geliş çıktısı kimlik ve oda hazırlığına göre `Girişe hazır` veya eksik hazırlık bilgisini gösterir. Çıkış çıktısı işlemin beklediğini belirtir.
+- Normal ve önemli resepsiyon notları çıktıda yer alır; önemli notlar ayrıca vurgulanır.
+- Yazdırılacak kayıt yoksa işletme tarihini içeren boş liste görünümü oluşturulur.
+- Yazdır düğmesi tarayıcının yazdırma ekranını açar; uygulama navigasyonu ve ekran düğmeleri basılı döküme dahil edilmez.
+- İşletme sahibi, yönetici ve resepsiyon rolleri çıktılara erişebilir; kat hizmetleri rolü erişemez.
+
+Manuel test:
+
+1. Bugün ve gecikmiş tarihte giriş yapacak onaylı rezervasyonlar ile bugün ve gecikmiş tarihte çıkacak konaklayan rezervasyonlar hazırlayın.
+2. Operasyon sayfasından geliş çıktısını açın; yalnız `Bugün giriş` kayıtlarının bulunduğunu ve oda adına göre sıralandığını kontrol edin.
+3. Çıkış çıktısını açın; yalnız `Bugün çıkış` kayıtlarının bulunduğunu kontrol edin.
+4. Misafir adı, telefon, oda, rezervasyon kodu ve önemli/normal notların doğru gösterildiğini doğrulayın.
+5. Bir geliş rezervasyonunda kimlik bilgisini eksik bırakıp odayı kirli yapın; çıktıdaki iki hazırlık uyarısını kontrol edin.
+6. Kimliği tamamlayıp odayı temiz veya kontrol edildi durumuna getirin; çıktıda `Girişe hazır` görünmesini doğrulayın.
+7. `Yazdır` düğmesini seçip önizlemede uygulama navigasyonu ve ekran düğmelerinin bulunmadığını, tablonun A4 sayfaya sığdığını kontrol edin.
+8. Bugünkü geliş veya çıkış kayıtlarını tamamlayıp ilgili boş liste çıktısını kontrol edin.
+9. Kat hizmetleri rolüyle doğrudan çıktı adresini açmayı deneyin.
+
+Beklenen sonuç: Ön büro planlanan günlük geliş ve çıkışları birbirinden ayrılmış, oda sıralı ve gerekli iletişim/hazırlık/not bilgilerini içeren sade bir A4 operasyon listesi olarak yazdırabilir.
 
 ## Oda müsaitliği ve çok odalı rezervasyonlar
 
@@ -395,6 +445,31 @@ Manuel test:
 10. Oda kartından `Geçmiş` panelini açıp manuel ve otomatik durum değişikliklerinin doğru sırayla; önceki/yeni durum, not, zaman ve kullanıcı bilgileriyle gösterildiğini kontrol edin.
 
 Beklenen sonuç: Temizlik operasyonu ile satış envanteri birbirine karışmaz; satış dışı bilgisi kat hizmetlerinde görünür ancak yalnız oda ve envanter akışından yönetilir. Güncel temizlik bilgisi kartta, son 20 değişiklik ise düzenlenemeyen geçmiş panelinde izlenebilir.
+
+### CS-KAT-002 — Aynı gün oda dönüşü önceliği
+
+Mevcut davranış:
+
+- Aynı işletme gününde bir rezervasyondan çıkacak ve başka bir onaylı rezervasyona giriş verecek oda, aynı gün oda dönüşü olarak belirlenir.
+- Çıkış henüz yapılmamışken de tamamlandıktan sonra oda kirli duruma geçtiğinde de öncelik korunur. Yeni giriş iptal edildiğinde, gelmedi olarak işaretlendiğinde veya check-in tamamlandığında öncelik sona erer.
+- Kat hizmetleri ekranında bu odalar `Tümü` görünümünde hazır olmayanlar önce gelecek şekilde üstte sıralanır ve `Öncelikli dönüş` filtresiyle tek başına görüntülenebilir.
+- Kirli veya temizlenmekte olan dönüş odası `Öncelikli dönüş`, temiz veya kontrol edilmiş oda `Dönüşe hazır` rozetiyle gösterilir.
+- Operasyon sayfası aynı gün dönüş oda sayısını, hazır oda sayısını ve oda adlarını özetler. İlgili geliş kartında da aynı gün dönüş odaları ayrıca işaretlenir.
+- Kat hizmetleri rolüne sunulan dönüş verisi misafir, iletişim ve folyo bilgisi içermez; yalnız oda, temizlik durumu ve rezervasyon kodları bulunur.
+- Hesaplama tesisin işletme tarihine göre yapılır ve ekranlar en geç 30 saniyede bir güncellenir; hızlı check-in/check-out ve temizlik güncellemesinden sonra ilgili veri ayrıca yenilenir.
+
+Manuel test:
+
+1. Aynı odada ilk rezervasyonun çıkışını ve ikinci onaylı rezervasyonun girişini işletme tarihi olarak bugüne ayarlayın.
+2. Operasyon sayfasında dönüş özetini ve ikinci rezervasyonun geliş kartındaki aynı gün dönüş rozetini kontrol edin.
+3. Kat hizmetleri ekranında odanın listenin üstünde ve `Öncelikli dönüş` filtresinde bulunduğunu doğrulayın.
+4. İlk rezervasyona check-out yapın; odanın kirli duruma geçmesine rağmen dönüş önceliğinin korunmasını kontrol edin.
+5. Odayı `Temiz` ve ardından `Kontrol edildi` durumuna getirerek rozetin `Dönüşe hazır` olmasını ve operasyon özetindeki hazır sayısının artmasını kontrol edin.
+6. İkinci rezervasyona check-in yapın; odanın aynı gün dönüş özetinden ve filtresinden çıktığını doğrulayın.
+7. Ayrı bir örnekte ikinci rezervasyonu iptal veya `Gelmedi` yaparak önceliğin yine kalktığını kontrol edin.
+8. Kat hizmetleri rolüyle dönüş özetinin çalıştığını ve yanıtta misafir ya da finansal bilgi bulunmadığını doğrulayın.
+
+Beklenen sonuç: Aynı gün yeniden satılan odalar çıkıştan yeni giriş tamamlanana kadar iki operasyon ekranında öncelikli görünür; temizlik hazırlığı gerçek zamanlı olarak ayırt edilir ve kat hizmetleri gereksiz konuk/finans verisine erişmez.
 
 ## Rezervasyon düzenleme
 

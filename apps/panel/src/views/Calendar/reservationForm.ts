@@ -14,6 +14,7 @@ const reservationRoomFormSchema = z.object({
 
 const stayFields = {
   notes: z.string().trim().max(2000, "Resepsiyon notu en fazla 2000 karakter olabilir.").optional(),
+  isImportantNote: z.boolean().default(false),
   rooms: z.array(reservationRoomFormSchema).min(1, "En az bir oda ekleyin."),
 };
 
@@ -56,6 +57,9 @@ export const reservationFormSchema = z.object({
   if (!roomIds.has(value.primaryRoomId)) {
     context.addIssue({ code: "custom", message: "Ana misafir rezervasyondaki odalardan birine atanmalıdır.", path: ["primaryRoomId"] });
   }
+  if (value.isImportantNote && !value.notes) {
+    context.addIssue({ code: "custom", message: "Önemli olarak işaretlemek için resepsiyon notu girin.", path: ["notes"] });
+  }
   value.additionalGuests.forEach((guest, index) => {
     if (!roomIds.has(guest.roomId)) {
       context.addIssue({ code: "custom", message: "Konaklayan rezervasyondaki odalardan birine atanmalıdır.", path: ["additionalGuests", index, "roomId"] });
@@ -72,4 +76,7 @@ export const bookingStayFormSchema = z.object({
   identityNumber: z.string().trim().max(64, "Kimlik veya pasaport numarası en fazla 64 karakter olabilir."),
   additionalGuests: z.array(bookingGuestEditFormSchema),
   ...stayFields,
+}).refine((value) => !value.isImportantNote || Boolean(value.notes), {
+  message: "Önemli olarak işaretlemek için resepsiyon notu girin.",
+  path: ["notes"],
 });

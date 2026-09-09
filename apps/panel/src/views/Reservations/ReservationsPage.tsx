@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Mail, Phone, Plus, UsersRound, X } from "lucide-react";
+import { BedDouble, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Mail, MessageSquareText, Phone, Plus, TriangleAlert, UsersRound, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -213,7 +213,7 @@ export function ReservationsPage() {
           searchValue={search}
           onSearchChange={changeSearch}
           searchLabel="Rezervasyon ara"
-          searchPlaceholder="Misafir, telefon, e-posta, oda veya kod"
+          searchPlaceholder="Misafir, iletişim, oda, kod veya not"
         />
       </div>
       <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:flex-wrap sm:items-end">
@@ -250,7 +250,7 @@ export function ReservationsPage() {
               {items.map((booking) => {
                 const isOpening = bookingId === booking.id && bookingQuery.isLoading;
                 return <tr key={booking.id} tabIndex={0} onClick={() => openBooking(booking)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openBooking(booking); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
-                  <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span>{booking.primaryGuestPhone && <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Phone size={12} />{booking.primaryGuestPhone}</span>}{booking.primaryGuestEmail && <span className="mt-1 flex max-w-56 items-center gap-1 text-xs text-slate-500"><Mail size={12} className="shrink-0" /><span className="truncate">{booking.primaryGuestEmail}</span></span>}</td>
+                  <td className="px-4 py-3"><strong className="block font-medium text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className="mt-1 flex items-center gap-1 text-xs text-slate-400"><UsersRound size={12} />{booking.guestCount} konaklayan</span>{booking.primaryGuestPhone && <span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Phone size={12} />{booking.primaryGuestPhone}</span>}{booking.primaryGuestEmail && <span className="mt-1 flex max-w-56 items-center gap-1 text-xs text-slate-500"><Mail size={12} className="shrink-0" /><span className="truncate">{booking.primaryGuestEmail}</span></span>}{booking.notes && <span className={cn("mt-2 flex max-w-64 items-center gap-1 rounded-md px-2 py-1 text-xs", booking.isImportantNote ? "bg-orange-50 font-medium text-orange-800" : "bg-slate-50 text-slate-600")}>{booking.isImportantNote ? <TriangleAlert size={12} className="shrink-0" /> : <MessageSquareText size={12} className="shrink-0" />}<span className="truncate">{booking.notes}</span></span>}</td>
                   <td className="px-4 py-3"><span className="block text-sm text-slate-700">Oda {booking.roomNames.join(", ")}</span><span className="mt-1 block text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span></td>
                   <td className="px-4 py-3 text-xs font-medium text-slate-600">{getBookingSourceLabel(booking.source)}</td>
                   <td className="px-4 py-3"><span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></td>
@@ -267,6 +267,7 @@ export function ReservationsPage() {
             <span className="flex items-start justify-between gap-3"><strong className="min-w-0 truncate text-sm font-semibold text-slate-900">{booking.primaryGuestName ?? "Misafir atanmamış"}</strong><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", bookingStatusStyles[booking.status].roomBadge)}>{statusLabels[booking.status]}</span></span>
             <span className="mt-2 block text-xs text-slate-500">Oda {booking.roomNames.join(", ")} · {booking.confirmationCode} · {getBookingSourceLabel(booking.source)}</span>
             {(booking.primaryGuestPhone || booking.primaryGuestEmail) && <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">{booking.primaryGuestPhone && <span className="inline-flex items-center gap-1"><Phone size={12} />{booking.primaryGuestPhone}</span>}{booking.primaryGuestEmail && <span className="inline-flex min-w-0 items-center gap-1"><Mail size={12} className="shrink-0" /><span className="truncate">{booking.primaryGuestEmail}</span></span>}</span>}
+            {booking.notes && <span className={cn("mt-2 flex items-start gap-1.5 rounded-md px-2 py-1.5 text-xs", booking.isImportantNote ? "bg-orange-50 font-medium text-orange-800" : "bg-slate-50 text-slate-600")}>{booking.isImportantNote ? <TriangleAlert size={13} className="mt-0.5 shrink-0" /> : <MessageSquareText size={13} className="mt-0.5 shrink-0" />}<span className="line-clamp-2">{booking.notes}</span></span>}
             <span className="mt-3 block border-t border-slate-100 pt-3 text-xs text-slate-400">{formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}</span>
           </button>)}
         </div>

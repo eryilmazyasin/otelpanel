@@ -85,6 +85,7 @@ const buildBookingViews = (
   currency: booking.currency,
   source: booking.source,
   notes: booking.notes,
+  isImportantNote: booking.isImportantNote,
   cancellationReason: booking.cancellationReason ? cancellationReasonSchema.parse(booking.cancellationReason) : null,
   cancellationNote: booking.cancellationNote,
   cancelledAt: booking.cancelledAt,
@@ -206,6 +207,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         confirmationCode: bookings.confirmationCode,
         status: bookings.status,
         currency: bookings.currency,
+        notes: bookings.notes,
+        isImportantNote: bookings.isImportantNote,
       }).from(bookings).where(and(
         eq(bookings.propertyId, query.propertyId),
         inArray(bookings.status, activeStatuses),
@@ -227,6 +230,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         isPrimary: bookingGuests.isPrimary,
         firstName: bookingGuests.firstName,
         lastName: bookingGuests.lastName,
+        phone: bookingGuests.phone,
         identityCiphertext: bookingGuests.identityCiphertext,
       }).from(bookingGuests).where(inArray(bookingGuests.bookingId, bookingIds)) : [];
       const operationFolioRows = bookingIds.length > 0 ? await tx.select({
@@ -266,11 +270,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           status: booking.status,
           ...operation,
           primaryGuestName: primaryGuest ? `${primaryGuest.firstName} ${primaryGuest.lastName}` : null,
+          primaryGuestPhone: primaryGuest?.phone ?? null,
           roomNames: bookingRoomRows.map((room) => room.roomName),
           currency: booking.currency,
           folioBalanceMinor: folioBalanceMinor?.toString() ?? null,
           missingIdentityGuestCount: bookingGuestRows.filter((guest) => !guest.identityCiphertext).length,
           unreadyRoomNames,
+          notes: booking.notes,
+          isImportantNote: booking.isImportantNote,
         });
       }
       return { businessDate, operations, occupancy };
@@ -286,6 +293,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const searchTerm = `%${query.search}%`;
       const searchCondition = query.search ? or(
         ilike(bookings.confirmationCode, searchTerm),
+        ilike(bookings.notes, searchTerm),
         exists(tx.select({ id: bookingGuests.id }).from(bookingGuests).where(and(
           eq(bookingGuests.bookingId, bookings.id),
           or(
@@ -362,6 +370,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           status: bookings.status,
           currency: bookings.currency,
           source: bookings.source,
+          notes: bookings.notes,
+          isImportantNote: bookings.isImportantNote,
         }).from(bookings)
           .where(filteredCondition)
           .orderBy(...bookingOrder)
@@ -437,6 +447,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         currency: bookings.currency,
         source: bookings.source,
         notes: bookings.notes,
+        isImportantNote: bookings.isImportantNote,
         cancellationReason: bookings.cancellationReason,
         cancellationNote: bookings.cancellationNote,
         cancelledAt: bookings.cancelledAt,
@@ -741,6 +752,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         currency: input.currency,
         source: input.source,
         notes: input.notes,
+        isImportantNote: input.isImportantNote,
       }).returning();
       if (!booking) throw new AppError(500, "INTERNAL_ERROR", "Rezervasyon oluşturulamadı.");
 
@@ -1195,8 +1207,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         }
       }
 
+      const nextNotes = input.notes === undefined ? current.notes : input.notes;
+      const nextIsImportantNote = input.isImportantNote ?? current.isImportantNote;
+      if (nextIsImportantNote && !nextNotes) {
+        throw new AppError(400, "VALIDATION_ERROR", "Önemli olarak işaretlemek için resepsiyon notu girilmelidir.");
+      }
       const [row] = await tx.update(bookings).set({
-        notes: input.notes === undefined ? current.notes : input.notes,
+        notes: nextNotes,
+        isImportantNote: nextIsImportantNote,
         version: current.version + 1,
         updatedAt: new Date(),
       }).where(and(eq(bookings.id, bookingId), eq(bookings.version, input.version))).returning();

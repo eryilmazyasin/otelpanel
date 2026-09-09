@@ -33,6 +33,7 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 - [ ] `CS-FOL-001` — Folyo hareketleri ve kapanış
 - [ ] `CS-KASA-001` — Günlük kasa özeti
 - [ ] `CS-KAT-001` — Temizlik ve satış durumunun ayrılması
+- [ ] `CS-KAT-002` — Aynı gün oda dönüşü önceliği
 
 ## Tam regresyon
 
@@ -50,6 +51,7 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 - [ ] `CS-ODA-004` — Odayı pasife alma
 - [ ] `CS-ODA-005` — Tarih aralığında satış dışı oda
 - [ ] `CS-KAT-001` — Temizlik ve satış durumunun ayrılması
+- [ ] `CS-KAT-002` — Aynı gün oda dönüşü önceliği
 
 ### 3. Rezervasyon oluşturma ve müsaitlik
 
@@ -59,6 +61,8 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 - [ ] `CS-RES-006` — Rezervasyon listesi ve arama
 - [ ] `CS-RES-007` — Yaklaşan rezervasyon özeti
 - [ ] `CS-RES-008` — Yaklaşan çıkış ve oda dönüşü özeti
+- [ ] `CS-RES-009` — Operasyonel rezervasyon notları
+- [ ] `CS-RES-010` — Günlük geliş ve çıkış listesi çıktısı
 
 ### 4. Giriş, konaklama ve çıkış operasyonu
 

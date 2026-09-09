@@ -6,6 +6,7 @@ export const housekeepingStatusSchema = z.enum(["clean", "dirty", "in_progress",
 export const housekeepingCleaningStatusSchema = z.enum(["clean", "dirty", "in_progress", "inspected"]);
 
 export const roomListQuerySchema = z.object({ propertyId: uuidSchema });
+export const sameDayTurnoverQuerySchema = roomListQuerySchema;
 export const inventoryRoomListQuerySchema = roomListQuerySchema.extend({
   includeInactive: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
 });
@@ -71,6 +72,21 @@ export const roomHousekeepingHistoryEntrySchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const sameDayTurnoverRoomSchema = z.object({
+  roomId: uuidSchema,
+  roomName: z.string(),
+  housekeepingStatus: housekeepingStatusSchema.nullable(),
+  departureBookingId: uuidSchema,
+  departureConfirmationCode: z.string(),
+  arrivalBookingId: uuidSchema,
+  arrivalConfirmationCode: z.string(),
+});
+
+export const sameDayTurnoverSummarySchema = z.object({
+  businessDate: dateSchema,
+  rooms: z.array(sameDayTurnoverRoomSchema),
+});
+
 export const updateHousekeepingSchema = z.object({
   status: housekeepingCleaningStatusSchema,
   note: z.string().trim().max(500).nullable().optional(),
@@ -85,3 +101,5 @@ export type UpdateRoomInput = z.infer<typeof updateRoomSchema>;
 export type CreateRoomOutOfServiceInput = z.infer<typeof createRoomOutOfServiceSchema>;
 export type RoomOutOfService = z.infer<typeof roomOutOfServiceSchema>;
 export type RoomHousekeepingHistoryEntry = z.infer<typeof roomHousekeepingHistoryEntrySchema>;
+export type SameDayTurnoverRoom = z.infer<typeof sameDayTurnoverRoomSchema>;
+export type SameDayTurnoverSummary = z.infer<typeof sameDayTurnoverSummarySchema>;

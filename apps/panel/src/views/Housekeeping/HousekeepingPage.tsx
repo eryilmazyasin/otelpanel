@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, Check, CircleAlert, History, LoaderCircle } from "lucide-react";
+import { BedDouble, Check, CircleAlert, History, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
-import { getBusinessDate, type HousekeepingCleaningStatus, type HousekeepingStatus, type RoomOutOfService } from "@otelpanel/contracts";
+import { getBusinessDate, type HousekeepingCleaningStatus, type HousekeepingStatus, type RoomOutOfService, type SameDayTurnoverSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { Button } from "../../components/ui/Button.js";
@@ -55,6 +55,12 @@ export function HousekeepingPage() {
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
+  const turnoverQuery = useQuery({
+    queryKey: ["room-turnovers", propertyId],
+    queryFn: () => apiRequest<SameDayTurnoverSummary>(`/rooms/same-day-turnovers?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
+  });
   const mutation = useMutation({
     mutationFn: ({ roomId, status, note }: { roomId: string; status: HousekeepingCleaningStatus; note: string | null }) => apiRequest(`/rooms/${roomId}/housekeeping-status`, {
       method: "PATCH",
@@ -77,29 +83,41 @@ export function HousekeepingPage() {
     onError: (_error, _variables, context) => {
       if (context?.previousRooms) queryClient.setQueryData(["rooms", propertyId], context.previousRooms);
     },
-    onSettled: async () => queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
+    onSettled: async () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
+      queryClient.invalidateQueries({ queryKey: ["room-turnovers", propertyId] }),
+    ]),
   });
   const rooms = roomsQuery.data ?? [];
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const activeOutOfServiceByRoomId = new Map((outOfServiceQuery.data ?? [])
     .filter((entry) => !entry.cancelledAt && entry.startsOn <= businessDate && entry.endsOn > businessDate)
     .map((entry) => [entry.roomId, entry]));
+  const turnoverByRoomId = new Map((turnoverQuery.data?.rooms ?? []).map((room) => [room.roomId, room]));
   const counts = rooms.reduce<Record<HousekeepingFilter, number>>((result, room) => {
     const status = room.housekeepingStatus ?? "clean";
     result.all += 1;
     result[status] += 1;
     if (activeOutOfServiceByRoomId.has(room.id)) result.sales_out += 1;
+    if (turnoverByRoomId.has(room.id)) result.turnover += 1;
     return result;
-  }, { all: 0, clean: 0, dirty: 0, in_progress: 0, inspected: 0, out_of_service: 0, sales_out: 0 });
-  const filterItems: HousekeepingFilter[] = ["all", "dirty", "in_progress", "clean", "inspected", "sales_out", "out_of_service"];
+  }, { all: 0, clean: 0, dirty: 0, in_progress: 0, inspected: 0, out_of_service: 0, sales_out: 0, turnover: 0 });
+  const filterItems: HousekeepingFilter[] = ["all", "turnover", "dirty", "in_progress", "clean", "inspected", "sales_out", "out_of_service"];
   const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
   const visibleRooms = rooms.filter((room) => {
     const status = room.housekeepingStatus ?? "clean";
     if (filter === "sales_out" && !activeOutOfServiceByRoomId.has(room.id)) return false;
-    if (filter !== "all" && filter !== "sales_out" && status !== filter) return false;
+    if (filter === "turnover" && !turnoverByRoomId.has(room.id)) return false;
+    if (filter !== "all" && filter !== "sales_out" && filter !== "turnover" && status !== filter) return false;
     if (!normalizedSearch) return true;
     return [room.name, room.roomTypeName, room.floor ?? ""]
       .some((value) => value.toLocaleLowerCase("tr-TR").includes(normalizedSearch));
+  }).sort((left, right) => {
+    const getPriority = (room: Room) => {
+      if (!turnoverByRoomId.has(room.id)) return 2;
+      return ["clean", "inspected"].includes(room.housekeepingStatus ?? "clean") ? 1 : 0;
+    };
+    return getPriority(left) - getPriority(right) || left.name.localeCompare(right.name, "tr");
   });
 
   return (
@@ -111,7 +129,7 @@ export function HousekeepingPage() {
       </div>
       <div className="mb-4">
         <FilterToolbar
-          options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}
+          options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "turnover" ? "Öncelikli dönüş" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}
           value={filter}
           onValueChange={setFilter}
           searchValue={search}
@@ -125,6 +143,8 @@ export function HousekeepingPage() {
         {visibleRooms.map((room) => {
           const status = room.housekeepingStatus ?? "clean";
           const outOfServiceEntry = activeOutOfServiceByRoomId.get(room.id);
+          const turnover = turnoverByRoomId.get(room.id);
+          const isTurnoverReady = turnover && ["clean", "inspected"].includes(status);
           const noteDraft = Object.hasOwn(noteDrafts, room.id) ? noteDrafts[room.id] ?? "" : room.housekeepingNote ?? "";
           const isUpdating = mutation.isPending && mutation.variables?.roomId === room.id;
           const hasError = mutation.isError && mutation.variables?.roomId === room.id;
@@ -145,9 +165,11 @@ export function HousekeepingPage() {
                 <div><p className="m-0 flex items-center gap-1.5 text-base font-semibold text-slate-900"><BedDouble size={15} className="text-teal-700" /> {room.name}</p><p className="mb-0 mt-0.5 text-[11px] text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
                 <div className="flex flex-wrap justify-end gap-1.5">
                   <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", statusInfo[status].className)}>{statusInfo[status].label}</span>
+                  {turnover && <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", isTurnoverReady ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-orange-200 bg-orange-50 text-orange-800")}><RefreshCw size={10} /> {isTurnoverReady ? "Dönüşe hazır" : "Öncelikli dönüş"}</span>}
                   {outOfServiceEntry && <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">Satış dışı</span>}
                 </div>
               </div>
+              {turnover && <p className="mb-0 mt-2 rounded-md bg-orange-50/70 px-2.5 py-2 text-[11px] leading-4 text-orange-900">Bugün çıkış + yeni giriş · Geliş {turnover.arrivalConfirmationCode}</p>}
               {outOfServiceEntry && <p className="mb-0 mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] leading-4 text-slate-600"><span className="font-medium text-slate-700">{outOfServiceEntry.reason}</span> · {formatDate(outOfServiceEntry.endsOn)} tarihinde satışa açılır</p>}
               <label className="mt-3 block text-[11px] font-medium text-slate-500">Operasyon notu <span className="font-normal text-slate-400">(isteğe bağlı)</span><input value={noteDraft} onChange={(event) => setNoteDrafts((current) => ({ ...current, [room.id]: event.target.value }))} maxLength={500} disabled={isUpdating} placeholder="Kısa bir not ekleyin" className="focus-ring mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50" /></label>
               <div className="mt-1.5 flex min-h-7 items-center justify-between gap-2">
