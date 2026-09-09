@@ -1,10 +1,11 @@
 import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getBusinessDate, occupancyForecastQuerySchema } from "@otelpanel/contracts";
-import { bookingRooms, properties, roomOutOfService, rooms, withTenant } from "@otelpanel/db";
+import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, uuidSchema } from "@otelpanel/contracts";
+import { bookingGuests, bookingRooms, bookings, folioEntries, folios, properties, roomOutOfService, rooms, withTenant } from "@otelpanel/db";
 
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
+import { getFolioBalance } from "../domain/folio-balance.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -64,6 +65,74 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
         };
       });
       return { businessDate, days };
+    });
+    return sendData(request, result);
+  });
+
+  app.get("/reports/open-balances", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const propertyId = uuidSchema.parse((request.query as { propertyId?: string }).propertyId);
+    requireProperty(request, propertyId);
+
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [property] = await tx.select({ currency: properties.currency }).from(properties)
+        .where(eq(properties.id, propertyId)).limit(1);
+      if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
+      const openFolios = await tx.select({
+        folioId: folios.id,
+        bookingId: bookings.id,
+        confirmationCode: bookings.confirmationCode,
+        bookingStatus: bookings.status,
+      }).from(folios)
+        .innerJoin(bookings, eq(bookings.id, folios.bookingId))
+        .where(and(eq(folios.propertyId, propertyId), eq(folios.isClosed, false)));
+      const folioIds = openFolios.map((folio) => folio.folioId);
+      const bookingIds = openFolios.map((folio) => folio.bookingId);
+      if (folioIds.length === 0) return openBalancesReportSchema.parse({
+        currency: property.currency,
+        receivableCount: 0,
+        creditCount: 0,
+        totalReceivableMinor: "0",
+        totalCreditMinor: "0",
+        items: [],
+      });
+      const entries = await tx.select({ folioId: folioEntries.folioId, type: folioEntries.type, amountMinor: folioEntries.amountMinor })
+        .from(folioEntries).where(inArray(folioEntries.folioId, folioIds));
+      const primaryGuests = await tx.select({ bookingId: bookingGuests.bookingId, firstName: bookingGuests.firstName, lastName: bookingGuests.lastName })
+        .from(bookingGuests).where(and(inArray(bookingGuests.bookingId, bookingIds), eq(bookingGuests.isPrimary, true)));
+      const stayRooms = await tx.select({ bookingId: bookingRooms.bookingId, roomName: rooms.name, checkIn: bookingRooms.checkIn, checkOut: bookingRooms.checkOut })
+        .from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId))
+        .where(inArray(bookingRooms.bookingId, bookingIds));
+
+      const items = openFolios.flatMap((folio) => {
+        const balance = getFolioBalance(entries.filter((entry) => entry.folioId === folio.folioId));
+        if (balance === 0n) return [];
+        const guest = primaryGuests.find((item) => item.bookingId === folio.bookingId);
+        const bookingRoomRows = stayRooms.filter((room) => room.bookingId === folio.bookingId);
+        const checkIns = bookingRoomRows.map((room) => room.checkIn).sort();
+        const checkOuts = bookingRoomRows.map((room) => room.checkOut).sort();
+        const checkIn = checkIns[0];
+        const checkOut = checkOuts.at(-1);
+        if (!checkIn || !checkOut) return [];
+        return [{
+          ...folio,
+          primaryGuestName: guest ? `${guest.firstName} ${guest.lastName}` : null,
+          roomNames: [...new Set(bookingRoomRows.map((room) => room.roomName))].sort(),
+          checkIn,
+          checkOut,
+          balanceMinor: balance.toString(),
+        }];
+      }).sort((left, right) => left.checkOut.localeCompare(right.checkOut));
+      const receivables = items.filter((item) => BigInt(item.balanceMinor) > 0n);
+      const credits = items.filter((item) => BigInt(item.balanceMinor) < 0n);
+      return openBalancesReportSchema.parse({
+        currency: property.currency,
+        receivableCount: receivables.length,
+        creditCount: credits.length,
+        totalReceivableMinor: receivables.reduce((total, item) => total + BigInt(item.balanceMinor), 0n).toString(),
+        totalCreditMinor: credits.reduce((total, item) => total + -BigInt(item.balanceMinor), 0n).toString(),
+        items,
+      });
     });
     return sendData(request, result);
   });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { bookingStatusSchema } from "./bookings.js";
 import { dateSchema, uuidSchema } from "./common.js";
 
 export const occupancyForecastQuerySchema = z.object({
@@ -21,5 +22,28 @@ export const occupancyForecastSchema = z.object({
   days: z.array(occupancyForecastDaySchema),
 });
 
+export const openBalanceReportItemSchema = z.object({
+  folioId: uuidSchema,
+  bookingId: uuidSchema,
+  confirmationCode: z.string(),
+  bookingStatus: bookingStatusSchema,
+  primaryGuestName: z.string().nullable(),
+  roomNames: z.array(z.string()),
+  checkIn: dateSchema,
+  checkOut: dateSchema,
+  balanceMinor: z.string().regex(/^-?\d+$/),
+});
+
+export const openBalancesReportSchema = z.object({
+  currency: z.string().length(3),
+  receivableCount: z.number().int().nonnegative(),
+  creditCount: z.number().int().nonnegative(),
+  totalReceivableMinor: z.string().regex(/^\d+$/),
+  totalCreditMinor: z.string().regex(/^\d+$/),
+  items: z.array(openBalanceReportItemSchema),
+});
+
 export type OccupancyForecast = z.infer<typeof occupancyForecastSchema>;
 export type OccupancyForecastDay = z.infer<typeof occupancyForecastDaySchema>;
+export type OpenBalanceReportItem = z.infer<typeof openBalanceReportItemSchema>;
+export type OpenBalancesReport = z.infer<typeof openBalancesReportSchema>;

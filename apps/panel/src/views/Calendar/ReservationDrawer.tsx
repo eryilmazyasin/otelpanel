@@ -189,6 +189,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
       ]);
       form.reset();
       setSelectedCustomer(null);
@@ -214,6 +215,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
       ]);
       setCancellationDialogOpen(false);
       setNoShowDialogOpen(false);
@@ -234,6 +236,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
       ]);
       setStayExtensionDialogOpen(false);
       onOpenChange(false);
@@ -251,6 +254,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
       ]);
       setRoomMoveDialogOpen(false);
       onOpenChange(false);
@@ -269,6 +273,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         queryClient.invalidateQueries({ queryKey: ["booking-operations"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["folio", booking?.folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
       ]);
       setStayShorteningDialogOpen(false);
       onOpenChange(false);

@@ -355,6 +355,12 @@ describe("folio and cashier integration", () => {
     const folio = await app.inject({ method: "GET", url: `/v1/folios/${folioId}`, headers: authHeaders() });
     expect(folio.statusCode).toBe(200);
     expect((folio.json() as { data: { balanceMinor: string; refundableMinor: string } }).data).toMatchObject({ balanceMinor: "-3000", refundableMinor: "13000" });
+
+    const openBalances = await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: authHeaders() });
+    expect(openBalances.statusCode, openBalances.body).toBe(200);
+    const creditItem = (openBalances.json() as { data: { items: Array<{ bookingId: string; balanceMinor: string }> } }).data.items
+      .find((item) => item.bookingId === booking.body.data.id);
+    expect(creditItem).toMatchObject({ bookingId: booking.body.data.id, balanceMinor: "-3000" });
   });
 
   it("keeps a departed folio open with a balance and closes it when the balance reaches zero", async () => {
@@ -369,6 +375,12 @@ describe("folio and cashier integration", () => {
     expect(openFolio.statusCode).toBe(200);
     expect((openFolio.json() as { data: { balanceMinor: string; isClosed: boolean } }).data).toMatchObject({ balanceMinor: "10000", isClosed: false });
 
+    const openBalancesBeforePayment = await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: authHeaders() });
+    expect(openBalancesBeforePayment.statusCode, openBalancesBeforePayment.body).toBe(200);
+    const receivableItem = (openBalancesBeforePayment.json() as { data: { items: Array<{ bookingId: string; bookingStatus: string; balanceMinor: string }> } }).data.items
+      .find((item) => item.bookingId === booking.body.data.id);
+    expect(receivableItem).toMatchObject({ bookingId: booking.body.data.id, bookingStatus: "checked_out", balanceMinor: "10000" });
+
     const payment = await app.inject({
       method: "POST",
       url: `/v1/folios/${booking.body.data.folioId}/payments`,
@@ -378,6 +390,11 @@ describe("folio and cashier integration", () => {
     expect(payment.statusCode).toBe(201);
     const closedFolio = await app.inject({ method: "GET", url: `/v1/folios/${booking.body.data.folioId}`, headers: authHeaders() });
     expect((closedFolio.json() as { data: { balanceMinor: string; isClosed: boolean } }).data).toMatchObject({ balanceMinor: "0", isClosed: true });
+
+    const openBalancesAfterPayment = await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: authHeaders() });
+    expect(openBalancesAfterPayment.statusCode, openBalancesAfterPayment.body).toBe(200);
+    expect((openBalancesAfterPayment.json() as { data: { items: Array<{ bookingId: string }> } }).data.items)
+      .not.toContainEqual(expect.objectContaining({ bookingId: booking.body.data.id }));
 
     const closedCharge = await app.inject({
       method: "POST",
@@ -414,6 +431,7 @@ describe("authorization and session integration", () => {
     expect(roleChanged.statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getCalendarDateInTimeZone(new Date(), "Europe/Istanbul")}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
 
     const deactivated = await app.inject({
       method: "PATCH",

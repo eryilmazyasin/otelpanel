@@ -845,3 +845,30 @@ Manuel test:
 7. Resepsiyon ve kat hizmetleri rolleriyle `/reports` adresine erişmeyi deneyin.
 
 Beklenen sonuç: Yetkili kullanıcı yaklaşan yedi gecenin beklenen doluluğunu rezervasyon ve oda satış durumu kurallarıyla uyumlu görür; operasyonel gerçekleşen dolulukla projeksiyon birbirine karıştırılmaz ve yetkisiz roller rapora erişemez.
+
+### CS-RAP-002 — Açık bakiyeler
+
+Mevcut davranış:
+
+- `Raporlar` ekranındaki açık bakiyeler bölümünü yalnız işletme sahibi ve yönetici rolleri görüntüleyebilir.
+- Rapor yalnız açık durumda olan ve bakiyesi sıfır olmayan folyoları gösterir. Bakiyesi sıfırlanarak kapanmış folyolar listelenmez.
+- Pozitif folyo bakiyesi işletmenin misafirden tahsil edeceği tutar olarak `Tahsil edilecek` grubunda gösterilir.
+- Negatif folyo bakiyesi misafire iade edilmesi veya sonraki işleme aktarılması gereken fazla ödeme olarak `İade edilecek / fazla ödeme` grubunda gösterilir.
+- Rezervasyonun durumu tek başına açık bakiyeyi listeden çıkarmaz. Onaylı, konaklayan, çıkış yapmış, iptal veya gelmedi durumundaki rezervasyonun folyosunda bakiye varsa finansal takip devam eder.
+- Toplam kartları açık folyoların alacak ve fazla ödeme tutarlarını birbirinden ayrı gösterir; birbirini mahsup ederek tek bir net tutara dönüştürmez.
+- Kullanıcı alacak ve fazla ödeme gruplarını filtreleyebilir; misafir adı, oda adı veya rezervasyon koduyla arama yapabilir ve satırdan rezervasyon detayını açabilir.
+- Folyo hareketi, rezervasyon durumu, oda/tarih düzenlemesi veya konaklama süresi değiştiğinde rapor sorgusu geçersiz kılınır ve güncel veri yeniden alınır.
+
+Manuel test:
+
+1. İşletme sahibi veya yönetici olarak `Raporlar` ekranını açın; `Açık bakiyeler` bölümünü ve iki ayrı toplam kartını kontrol edin.
+2. Bir rezervasyon folyosuna tahsil edilmemiş oda veya ekstra ücreti bırakın; kaydın `Tahsil edilecek` filtresinde doğru tutarla yer aldığını doğrulayın.
+3. Bir folyoya borcundan fazla tahsilat kaydedin; kaydın `İade edilecek` filtresinde fazla ödeme tutarıyla yer aldığını kontrol edin.
+4. Pozitif bakiyeli rezervasyona bakiye kadar tahsilat alın; folyo kapandığında kaydın rapordan çıktığını doğrulayın.
+5. Negatif bakiyeyi uygun iade işlemiyle sıfırlayın; folyo kapandığında kaydın rapordan çıktığını doğrulayın.
+6. Çıkış yapılmış fakat bakiyesi kapanmamış bir rezervasyonun raporda kalmaya devam ettiğini kontrol edin.
+7. İptal veya gelmedi durumundaki bir rezervasyonda sıfır olmayan folyo bakiyesi oluşturulabiliyorsa finansal kaydın raporda görünmeye devam ettiğini doğrulayın.
+8. Misafir adı, oda adı ve rezervasyon koduyla ayrı ayrı arama yapın; sonuç satırından rezervasyon detayını açın.
+9. Resepsiyon ve kat hizmetleri rolleriyle `/reports` adresine erişmeyi deneyin.
+
+Beklenen sonuç: Yetkili kullanıcı tahsilat bekleyen alacakları ve misafire ait fazla ödemeleri ayrı toplamlarla izler; sıfırlanan folyolar rapordan çıkar, rezervasyon operasyonel olarak bitse bile kapanmamış finansal bakiye kaybolmaz ve yetkisiz roller rapora erişemez.

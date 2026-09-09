@@ -86,6 +86,7 @@ Geliştirme sırasında kısa kontrol için aşağıdaki kritik akışlar kullan
 ### 7. Yönetim raporları
 
 - [ ] `CS-RAP-001` — Yedi günlük beklenen doluluk
+- [ ] `CS-RAP-002` — Açık bakiyeler
 
 ## Test sonucu
 
