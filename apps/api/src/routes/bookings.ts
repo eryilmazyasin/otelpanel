@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, gte, ilike, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -303,10 +303,26 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           query.to ? lte(bookingRooms.checkIn, query.to) : undefined,
         )),
       ) : undefined;
+      // Planned arrival is the latest room check-in because reservation-level check-in applies to every assigned room.
+      const arrivalRangeCondition = query.arrivalFrom || query.arrivalTo ? and(
+        query.arrivalFrom ? exists(
+          tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+            eq(bookingRooms.bookingId, bookings.id),
+            gte(bookingRooms.checkIn, query.arrivalFrom),
+          )),
+        ) : undefined,
+        query.arrivalTo ? notExists(
+          tx.select({ id: bookingRooms.id }).from(bookingRooms).where(and(
+            eq(bookingRooms.bookingId, bookings.id),
+            gt(bookingRooms.checkIn, query.arrivalTo),
+          )),
+        ) : undefined,
+      ) : undefined;
       const baseCondition = and(
         eq(bookings.propertyId, query.propertyId),
         searchCondition,
         stayRangeCondition,
+        arrivalRangeCondition,
         query.source === "all" ? undefined : eq(bookings.source, query.source),
       );
       const statusCondition = query.status === "all" ? undefined : eq(bookings.status, query.status);

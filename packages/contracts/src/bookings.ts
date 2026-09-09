@@ -210,11 +210,16 @@ export const reservationListQuerySchema = z.object({
   sort: reservationListSortSchema.default("created_desc"),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
+  arrivalFrom: dateSchema.optional(),
+  arrivalTo: dateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().nonnegative().default(0),
 }).refine((value) => !value.from || !value.to || value.to >= value.from, {
   message: "Bitiş tarihi başlangıç tarihinden önce olamaz.",
   path: ["to"],
+}).refine((value) => !value.arrivalFrom || !value.arrivalTo || value.arrivalTo >= value.arrivalFrom, {
+  message: "Geliş aralığı bitiş tarihi başlangıç tarihinden önce olamaz.",
+  path: ["arrivalTo"],
 });
 
 export const reservationListItemSchema = z.object({

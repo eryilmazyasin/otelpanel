@@ -170,8 +170,8 @@ Mevcut davranış:
 - İsteğe bağlı başlangıç ve bitiş tarihleri, seçilen takvim günlerinden en az birinde konaklama kaydı bulunan rezervasyonları getirir. Check-out günü envantere dahil olmadığı için yalnızca o gün çıkış yapan kayıt o günün konaklama sonucuna dahil edilmez.
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
 - Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
-- Arama, durum, kaynak, başlangıç/bitiş tarihi, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
-- Varsayılanlardan farklı arama, durum, kaynak, tarih ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
+- Arama, durum, kaynak, konaklama veya planlanan giriş tarih aralığı, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
+- Varsayılanlardan farklı arama, durum, kaynak, konaklama/planlanan giriş tarihi ve sıralama seçimleri listenin üzerinde aktif filtreler olarak özetlenir. Her ölçüt ayrı kaldırılabilir veya `Tümünü temizle` ile liste tek seferde varsayılan görünümüne döndürülebilir.
 - Varsayılan filtreler URL'de gösterilmez; geçersiz durum, kaynak, tarih, ters tarih aralığı veya sayfa parametreleri güvenli değerlere düzeltilir.
 - Liste satırında ana misafir, ana misafirin varsa telefon/e-posta bilgisi, konaklayan sayısı, odalar, genel giriş/çıkış tarihleri, kaynak, durum ve rezervasyon kodu gösterilir.
 - Liste satırı mevcut rezervasyon detayını açar; açık rezervasyonun kimliği URL'de tutulduğu için sayfa yenileme ile aynı detay geri yüklenir ve tarayıcı geri/ileri düğmeleri detayın açılıp kapanmasını takip eder.
@@ -214,6 +214,8 @@ Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gele
 Mevcut davranış:
 
 - `Rezervasyonlar` sayfası tesisin işletme tarihine göre bugün ve yarın planlanan giriş sayılarını ve bugün dahil yedi günlük toplamı gösterir.
+- Özet kartları tıklanabilir. Bugün ve yarın kartları ilgili tek giriş gününü, yedi günlük toplam kartı işletme tarihinden başlayan yedi günlük giriş aralığını rezervasyon listesine uygular.
+- Kart seçimi listeyi onaylı rezervasyonlara ve giriş tarihi artan sıralamaya getirir; önceki arama, kaynak ve konaklama tarihi ölçütlerini temizler. Planlanan giriş filtresi URL'de ve aktif filtreler arasında gösterilir.
 - Yalnızca henüz check-in yapılmamış onaylı rezervasyonlar sayılır; iptal, gelmedi, konaklayan ve çıkış yapmış kayıtlar özete dahil edilmez.
 - Çok odalı rezervasyon bir kez sayılır. Rezervasyon seviyesindeki check-in bütün odaları kapsadığı için planlanan geliş günü odaların en geç giriş tarihidir.
 - Yeni rezervasyon oluşturulduğunda veya rezervasyon durumu değiştiğinde özet güncel veriyi yeniden yükler.
@@ -227,6 +229,9 @@ Manuel test:
 4. Bugünkü rezervasyona check-in yapın; kaydın özetten çıktığını kontrol edin.
 5. Yaklaşan rezervasyonlardan birini iptal veya gelmedi durumuna alın; kaydın özetten çıktığını kontrol edin.
 6. Başka tesise geçip önceki tesisin yaklaşan rezervasyonlarının özette görünmediğini doğrulayın.
+7. Bugün ve yarın kartlarını ayrı ayrı seçip liste toplamının kart sayısıyla ve kayıtların planlanan giriş günüyle eşleştiğini kontrol edin.
+8. Yedi günlük toplam kartını seçip yedi güne ait onaylı girişlerin listelendiğini, giriş sıralamasının uygulandığını ve önceki arama/kaynak/konaklama filtrelerinin temizlendiğini kontrol edin.
+9. Sayfayı yenileyip planlanan giriş filtresinin URL üzerinden korunduğunu; aktif filtre etiketinden kaldırıldığında listenin tekrar genişlediğini doğrulayın.
 
 Beklenen sonuç: Yetkili kullanıcı bugünkü, yarınki ve yedi günlük planlanan rezervasyon geliş yoğunluğunu mükerrer oda sayımı olmadan ve tesisin işletme tarihine uygun biçimde görür; artık yaklaşan onaylı rezervasyon olmayan kayıtlar özetten çıkar.
 

@@ -297,6 +297,18 @@ describe("booking inventory integration", () => {
     expect(upcoming.businessDate).toBe(today);
     expect(upcoming.days).toHaveLength(7);
     expect(upcoming.days.map((day) => day.bookingCount)).toEqual([0, 1, 0, 1, 0, 0, 0]);
+
+    const tomorrowArrivalsResponse = await app.inject({
+      method: "GET",
+      url: `/v1/bookings/search?propertyId=${fixture.propertyId}&status=confirmed&arrivalFrom=${addDays(today, 1)}&arrivalTo=${addDays(today, 1)}`,
+      headers: authHeaders(),
+    });
+    expect(tomorrowArrivalsResponse.statusCode, tomorrowArrivalsResponse.body).toBe(200);
+    const tomorrowArrivals = (tomorrowArrivalsResponse.json() as {
+      data: { total: number; items: Array<{ status: string }> };
+    }).data;
+    expect(tomorrowArrivals.total).toBe(1);
+    expect(tomorrowArrivals.items).toEqual([expect.objectContaining({ status: "confirmed" })]);
   });
 });
 

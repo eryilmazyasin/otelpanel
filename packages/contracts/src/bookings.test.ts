@@ -142,6 +142,11 @@ describe("reservationListQuerySchema", () => {
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-08", to: "2026-09-08" }).success).toBe(true);
     expect(reservationListQuerySchema.safeParse({ propertyId, from: "2026-09-09", to: "2026-09-08" }).success).toBe(false);
   });
+
+  it("accepts a planned-arrival range and rejects reversed dates", () => {
+    expect(reservationListQuerySchema.safeParse({ propertyId, arrivalFrom: "2026-09-09", arrivalTo: "2026-09-15" }).success).toBe(true);
+    expect(reservationListQuerySchema.safeParse({ propertyId, arrivalFrom: "2026-09-15", arrivalTo: "2026-09-09" }).success).toBe(false);
+  });
 });
 
 describe("reservationListItemSchema", () => {

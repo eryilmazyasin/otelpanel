@@ -11,8 +11,12 @@ export const resolveReservationListUrlState = (searchParams: URLSearchParams): R
   const requestedFrom = searchParams.get("from");
   const requestedTo = searchParams.get("to");
   const requestedBookingId = searchParams.get("booking");
+  const requestedArrivalFrom = searchParams.get("arrivalFrom");
+  const requestedArrivalTo = searchParams.get("arrivalTo");
   const from = requestedFrom && dateSchema.safeParse(requestedFrom).success ? requestedFrom : "";
   const validTo = requestedTo && dateSchema.safeParse(requestedTo).success ? requestedTo : "";
+  const arrivalFrom = requestedArrivalFrom && dateSchema.safeParse(requestedArrivalFrom).success ? requestedArrivalFrom : "";
+  const validArrivalTo = requestedArrivalTo && dateSchema.safeParse(requestedArrivalTo).success ? requestedArrivalTo : "";
   const bookingId = uuidSchema.safeParse(requestedBookingId);
 
   return {
@@ -22,6 +26,8 @@ export const resolveReservationListUrlState = (searchParams: URLSearchParams): R
     sort: reservationListSortSchema.catch("created_desc").parse(searchParams.get("sort") ?? "created_desc"),
     from,
     to: validTo && (!from || validTo >= from) ? validTo : "",
+    arrivalFrom,
+    arrivalTo: validArrivalTo && (!arrivalFrom || validArrivalTo >= arrivalFrom) ? validArrivalTo : "",
     page: resolvePage(searchParams.get("page")),
     bookingId: bookingId.success ? bookingId.data : null,
   };
@@ -35,6 +41,8 @@ export const createReservationListSearchParams = (state: ReservationListUrlState
   if (state.sort !== "created_desc") params.set("sort", state.sort);
   if (state.from) params.set("from", state.from);
   if (state.to) params.set("to", state.to);
+  if (state.arrivalFrom) params.set("arrivalFrom", state.arrivalFrom);
+  if (state.arrivalTo) params.set("arrivalTo", state.arrivalTo);
   if (state.page > 1) params.set("page", String(state.page));
   if (state.bookingId) params.set("booking", state.bookingId);
   return params;

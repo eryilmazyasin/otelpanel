@@ -7,6 +7,8 @@ export type ReservationListUrlState = {
   sort: ReservationListSort;
   from: string;
   to: string;
+  arrivalFrom: string;
+  arrivalTo: string;
   page: number;
   bookingId: string | null;
 };
