@@ -10,6 +10,12 @@ Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 4. `pnpm db:migrate` ve `pnpm db:seed` çalıştırın.
 5. `pnpm dev` ile API ve paneli başlatın.
 
+API entegrasyon testleri, geliştirme verisini kullanmadan yerel PostgreSQL üzerinde geçici bir veritabanı oluşturur ve test sonunda kaldırır:
+
+```bash
+pnpm test:integration
+```
+
 Demo kullanıcı adı ve parolası seed işlemi sonrasında `demo@otelpanel.local` / `Demo1234!` bilgileridir.
 
 ## Ürün davranışları

@@ -11,6 +11,7 @@
     "dev": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel dev",
     "build": "pnpm -r --filter=!otelpanel build",
     "test": "pnpm -r --filter=!otelpanel test",
+    "test:integration": "pnpm --filter @otelpanel/api test:integration",
     "typecheck": "pnpm -r --filter=!otelpanel typecheck",
     "db:generate": "pnpm --filter @otelpanel/db generate",
     "db:studio": "pnpm --filter @otelpanel/db studio",
