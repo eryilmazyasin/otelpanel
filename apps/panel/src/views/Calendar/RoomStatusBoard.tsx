@@ -110,7 +110,7 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
               key={item.room.id}
               onClick={() => item.booking ? onSelectBooking(item.booking) : item.state === "available" && onSelectCell({ roomId: item.room.id, checkIn: todayIso })}
               disabled={!item.booking && item.state === "attention"}
-              className={cn("focus-ring group min-h-52 overflow-hidden rounded-2xl border border-l-4 border-slate-200 bg-white p-0 text-left shadow-sm shadow-slate-200/60 transition enabled:hover:-translate-y-0.5 enabled:hover:border-slate-300 enabled:hover:shadow-md disabled:cursor-default", info.accent)}
+              className={cn("focus-ring group flex h-full min-h-52 flex-col overflow-hidden rounded-2xl border border-l-4 border-slate-200 bg-white p-0 text-left shadow-sm shadow-slate-200/60 transition enabled:hover:-translate-y-0.5 enabled:hover:border-slate-300 enabled:hover:shadow-md disabled:cursor-default", info.accent)}
             >
               <span className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
                 <span>
@@ -135,7 +135,7 @@ export function RoomStatusBoard({ today, rooms, bookings, outOfServiceEntries, o
                 )}
               </span>
 
-              <span className={cn("mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 bg-white/60 px-4 py-3 text-xs text-slate-500", item.state === "available" && "border-emerald-200 bg-emerald-50/70")}>
+              <span className={cn("mt-3 flex flex-1 items-center justify-between gap-2 border-t border-slate-200/70 bg-white/60 px-4 py-3 text-xs text-slate-500", item.state === "available" && "border-emerald-200 bg-emerald-50/70")}>
                 <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium", housekeepingStyle)}><Sparkles size={13} /> {housekeeping}</span>
                 {item.bookingRoom ? (
                   <span className="flex items-center gap-1.5 whitespace-nowrap"><CalendarClock size={14} /> Çıkış {format(new Date(`${item.bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
