@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, CreditCard, Plus, Printer, ReceiptText, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button.js";
@@ -18,6 +18,7 @@ import { FolioReversalDialog } from "./FolioReversalDialog.js";
 import { folioChargeCategoryOptions } from "./folioChargeCategory.js";
 import { canReverseFolioEntry } from "./folioEntryActions.js";
 import { getFolioEntryAuditLabel } from "./folioEntryPresentation.js";
+import { getDefaultFolioPaymentAmount } from "./folioPaymentAmount.js";
 import { folioPaymentMethodLabels, folioPaymentMethodOptions } from "./folioPaymentMethod.js";
 
 const formatMoney = (amount: string, currency: string) => new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(Number(amount) / 100);
@@ -28,7 +29,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
   const role = useAuthStore((state) => state.session?.role);
   const [amount, setAmount] = useState<MoneyInputValue>("");
   const [description, setDescription] = useState("");
-  const [entryMode, setEntryMode] = useState<FolioEntryMode>("charge");
+  const [entryMode, setEntryMode] = useState<FolioEntryMode>("payment");
   const [chargeCategory, setChargeCategory] = useState<FolioChargeCategory | "">("");
   const [paymentMethod, setPaymentMethod] = useState<FolioPaymentMethod | "">("");
   const [reversalEntryId, setReversalEntryId] = useState<string | null>(null);
@@ -74,14 +75,20 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
     },
   });
   const folio = folioQuery.data;
-
-  if (folioQuery.isLoading) return <p className="text-sm text-slate-500">Folyo yükleniyor…</p>;
-  if (!folio) return <p className="text-sm text-red-600">Folyo görüntülenemedi.</p>;
   const canManageFinances = role === "owner" || role === "manager";
   const canAddCharges = bookingStatus === "confirmed" || bookingStatus === "checked_in";
   const activeEntryMode = !canAddCharges && entryMode === "charge"
     ? "payment"
     : !canManageFinances && entryMode === "refund" ? "payment" : entryMode;
+  const folioBalanceMinor = folio?.balanceMinor;
+
+  useEffect(() => {
+    if (activeEntryMode !== "payment" || folioBalanceMinor === undefined) return;
+    setAmount(getDefaultFolioPaymentAmount(folioBalanceMinor));
+  }, [activeEntryMode, folioBalanceMinor]);
+
+  if (folioQuery.isLoading) return <p className="text-sm text-slate-500">Folyo yükleniyor…</p>;
+  if (!folio) return <p className="text-sm text-red-600">Folyo görüntülenemedi.</p>;
   const amountMinor = BigInt(Math.round(Number(amount || 0) * 100));
   const refundExceedsAvailable = amountMinor > BigInt(folio.refundableMinor);
   const reversalEntry = folio.entries.find((entry) => entry.id === reversalEntryId) ?? null;
@@ -113,9 +120,9 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
             "grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2",
             canAddCharges ? canManageFinances ? "grid-cols-3" : "grid-cols-2" : canManageFinances ? "grid-cols-2" : "grid-cols-1",
           )} aria-label="Folyo hareket türü">
-            {canAddCharges && <button type="button" aria-pressed={activeEntryMode === "charge"} disabled={mutation.isPending} onClick={() => setEntryMode("charge")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "charge" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><ReceiptText size={15} /> Ekstra ekle</button>}
-            <button type="button" aria-pressed={activeEntryMode === "payment"} disabled={mutation.isPending} onClick={() => setEntryMode("payment")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "payment" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><CreditCard size={15} /> Tahsilat al</button>
-            {canManageFinances && <button type="button" aria-pressed={activeEntryMode === "refund"} disabled={mutation.isPending} onClick={() => setEntryMode("refund")} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "refund" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><Undo2 size={15} /> İade yap</button>}
+            <button type="button" aria-pressed={activeEntryMode === "payment"} disabled={mutation.isPending} onClick={() => { setEntryMode("payment"); setAmount(getDefaultFolioPaymentAmount(folio.balanceMinor)); }} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "payment" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><CreditCard size={15} /> Tahsilat al</button>
+            {canAddCharges && <button type="button" aria-pressed={activeEntryMode === "charge"} disabled={mutation.isPending} onClick={() => { setEntryMode("charge"); setAmount(""); }} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "charge" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><ReceiptText size={15} /> Ekstra ekle</button>}
+            {canManageFinances && <button type="button" aria-pressed={activeEntryMode === "refund"} disabled={mutation.isPending} onClick={() => { setEntryMode("refund"); setAmount(""); }} className={cn("focus-ring inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition", activeEntryMode === "refund" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}><Undo2 size={15} /> İade yap</button>}
           </div>
           <MoneyInput value={amount} onValueChange={setAmount} currency={folio.currency} aria-label="Tutar" placeholder="0,00" />
           <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={activeEntryMode === "charge" ? "Ekstra açıklaması" : activeEntryMode === "refund" ? "İade açıklaması" : "Açıklama (isteğe bağlı)"} className="focus-ring h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm" />

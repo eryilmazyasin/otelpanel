@@ -12,6 +12,7 @@ const AccountPage = lazy(() => import("./views/Account/AccountPage.js").then((mo
 const AuditPage = lazy(() => import("./views/Audit/AuditPage.js").then((module) => ({ default: module.AuditPage })));
 const CalendarPage = lazy(() => import("./views/Calendar/CalendarPage.js").then((module) => ({ default: module.CalendarPage })));
 const CashierPage = lazy(() => import("./views/Cashier/CashierPage.js").then((module) => ({ default: module.CashierPage })));
+const CashierPrintPage = lazy(() => import("./views/Cashier/CashierPrintPage.js").then((module) => ({ default: module.CashierPrintPage })));
 const CustomersPage = lazy(() => import("./views/Customers/CustomersPage.js").then((module) => ({ default: module.CustomersPage })));
 const FolioStatementPage = lazy(() => import("./views/FolioStatement/FolioStatementPage.js").then((module) => ({ default: module.FolioStatementPage })));
 const HousekeepingPage = lazy(() => import("./views/Housekeeping/HousekeepingPage.js").then((module) => ({ default: module.HousekeepingPage })));
@@ -44,6 +45,7 @@ function AppRoutes() {
     <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-sm text-slate-500">Ekran yükleniyor…</div>}>
       <Routes>
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
+        <Route path="/cashier/print" element={session.role !== "housekeeping" ? <CashierPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/operations/print/:kind" element={session.role !== "housekeeping" ? <OperationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/reservations/print" element={session.role !== "housekeeping" ? <ReservationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route element={<AppLayout />}>

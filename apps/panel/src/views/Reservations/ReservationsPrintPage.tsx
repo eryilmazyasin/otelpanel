@@ -62,7 +62,7 @@ export function ReservationsPrintPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 print:bg-white print:p-0">
       <div className="print-hidden mx-auto mb-4 flex max-w-[1120px] items-center justify-between gap-3">
         <Link to={`/reservations${returnSearch ? `?${returnSearch}` : ""}`} className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-white"><ArrowLeft size={16} />Rezervasyonlara dön</Link>
-        <Button disabled={!reservationsQuery.data} onClick={() => window.print()}><Printer size={16} />Yazdır</Button>
+        <Button variant="secondary" disabled={!reservationsQuery.data} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
       {reservationsQuery.isLoading && <div className="mx-auto max-w-[1120px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Rezervasyon listesi hazırlanıyor…</div>}

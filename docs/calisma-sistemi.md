@@ -644,7 +644,8 @@ Mevcut davranış:
 
 - Rezervasyon oluşturulurken rezervasyona bağlı bir folyo oluşturulur.
 - Oda ücretleri folyo hareketi olarak kaydedilir.
-- Folyo giriş formu `Ekstra ekle` ve `Tahsilat al` olarak iki moda ayrılır; yalnızca seçilen işleme ait alanlar gösterilir.
+- Folyo giriş formu varsayılan olarak `Tahsilat al` modunda açılır; `Tahsilat al`, `Ekstra ekle` ve yetkili rollerde `İade yap` sırasıyla gösterilir. Yalnızca seçilen işleme ait alanlar gösterilir.
+- Pozitif folyo bakiyesi tahsilat formuna varsayılan tutar olarak gelir. Sıfır bakiyeli veya fazla ödemeli folyoda tahsilat tutarı boş başlar; ekstra ve iade modlarına geçildiğinde tutar temizlenir.
 - Manuel ekstra ücret için `Minibar`, `Restoran` veya `Diğer` kategorilerinden biri ve açıklama seçilmelidir.
 - Oda ücreti rezervasyondan otomatik oluştuğu için manuel ekstra kategorileri arasında sunulmaz.
 - Ekstra kategorisi finansal hareketle birlikte saklanır ve folyo hareket listesinde gösterilir.
@@ -669,7 +670,7 @@ Mevcut davranış:
 Manuel test:
 
 1. Ücretli bir rezervasyon oluşturup folyosundaki oda ücretini kontrol edin.
-2. Tutar girip ödeme yöntemi seçmeden tahsilat eklemeyi deneyin.
+2. Folyo formunun `Tahsilat al` modunda açıldığını, sekmenin `Ekstra ekle`den önce geldiğini ve pozitif folyo bakiyesinin varsayılan tahsilat tutarı olduğunu kontrol edin; ödeme yöntemi seçmeden tahsilat eklemeyi deneyin.
 3. Nakit, kredi/banka kartı, banka havalesi ve diğer yöntemleri ayrı tahsilatlarda seçerek hareket satırındaki etiketi kontrol edin.
 4. `Ekstra ekle` moduna geçip kategori veya açıklama seçmeden hareket eklemeyi deneyin.
 5. Minibar, restoran ve diğer kategorileri ayrı ekstra hareketlerinde seçerek hareket satırındaki etiketi kontrol edin; manuel oda ücreti seçeneği bulunmadığını doğrulayın.
@@ -927,6 +928,7 @@ Mevcut davranış:
 - Günlük kasa hareket listesi, özet toplamlarını oluşturan tahsilat ve ödeme iadelerini en yeni işlem önce olacak şekilde gösterir.
 - Her kasa hareketinde misafir adı, rezervasyon kodu, hareket açıklaması, tahsilat veya ödeme iadesi türü, ödeme yöntemi, tesis saat dilimindeki işlem saati, işlemi yapan kullanıcı ve tutar gösterilir.
 - Günlük kasa hareketleri ve özet kartları aynı para hareketlerinden hesaplanır; listede bulunmayan oda ücreti, ekstra ücret, indirim veya ekstra ücret iptali toplamları etkileyemez.
+- Günlük kasa hareketleri seçilen işletme günü için yazdırılabilir. Yazdırma görünümü işletme günü aralığını, günlük toplamları, ödeme yöntemi netlerini ve listedeki tüm tahsilat/iade hareketlerini gösterir.
 - Önceki/sonraki gün kontrolleri, tarih seçici ve `Bugün` butonu ile güncel veya geçmiş bir işletme günü görüntülenebilir.
 - Güncel işletme gününden sonraki tarihler seçilemez; geçersiz veya gelecek tarih içeren bağlantılar güncel işletme gününe yönlendirilir.
 - Seçilen işletme günü URL'deki `date` parametresinde saklanır; sayfa yenilendiğinde veya bağlantı paylaşıldığında aynı gün korunur.
@@ -946,13 +948,14 @@ Manuel test:
 7. Hareket listesindeki tahsilat ve ödeme iadelerinin tutarlarını ayrı ayrı toplayıp özet kartlarıyla karşılaştırın.
 8. Hareketlerde doğru misafir, rezervasyon kodu, yöntem, saat ve işlemi yapan kullanıcının gösterildiğini kontrol edin.
 9. Oda ücreti, ekstra ücret ve ekstra ücret iptali kayıtlarının günlük kasa hareket listesinde bulunmadığını kontrol edin.
-10. Önceki işletme gününe geçip özetlerin, yöntem dağılımının ve hareket listesinin birlikte değiştiğini kontrol edin.
-11. Tarih seçiciden geçmiş bir gün seçin; sayfayı yenileyip aynı tarihin URL'de ve ekranda korunduğunu kontrol edin.
-12. Sonraki gün düğmesiyle güncel işletme gününü aşmayı ve URL'ye gelecek veya geçersiz bir tarih yazmayı deneyin.
-13. `Bugün` düğmesiyle güncel işletme gününe dönün.
-14. Güncel işletme gününde `Devam ediyor`, geçmiş bir işletme gününde `Tamamlandı` etiketinin gösterildiğini kontrol edin.
-15. İşletme sahibi veya yönetici olarak Kasa ekranındaki açık alacak özetini kontrol edin; `Görüntüle` bağlantısının Raporlar ekranında açık bakiyeler bölümüne gittiğini doğrulayın.
-16. Açık alacak tutarının net tahsilat ve toplam tahsilat kartlarına eklenmediğini kontrol edin.
+10. Geçmiş bir işletme günü seçip `Günlük kasa hareketleri` başlığındaki `Yazdır` bağlantısını açın; tarih aralığının, toplamların, yöntem netlerinin ve hareket satırlarının seçilen günle eşleştiğini kontrol edin.
+11. Önceki işletme gününe geçip özetlerin, yöntem dağılımının ve hareket listesinin birlikte değiştiğini kontrol edin.
+12. Tarih seçiciden geçmiş bir gün seçin; sayfayı yenileyip aynı tarihin URL'de ve ekranda korunduğunu kontrol edin.
+13. Sonraki gün düğmesiyle güncel işletme gününü aşmayı ve URL'ye gelecek veya geçersiz bir tarih yazmayı deneyin.
+14. `Bugün` düğmesiyle güncel işletme gününe dönün.
+15. Güncel işletme gününde `Devam ediyor`, geçmiş bir işletme gününde `Tamamlandı` etiketinin gösterildiğini kontrol edin.
+16. İşletme sahibi veya yönetici olarak Kasa ekranındaki açık alacak özetini kontrol edin; `Görüntüle` bağlantısının Raporlar ekranında açık bakiyeler bölümüne gittiğini doğrulayın.
+17. Açık alacak tutarının net tahsilat ve toplam tahsilat kartlarına eklenmediğini kontrol edin.
 
 Beklenen sonuç: Yalnızca gerçek tahsilat ve ödeme iadesi hareketleri doğru işletme günü ile ödeme yöntemi altında listelenip toplanır; hareket listesi özetlerle birebir uyuşur, ücret hareketleri kasa toplamlarını değiştirmez, işletme gününün devam veya tamamlanma durumu otomatik anlaşılır ve kat hizmetleri rolü finansal özete erişemez.
 
@@ -1055,9 +1058,9 @@ Mevcut davranış:
 - Rezervasyon durumu, arama ve `Filtreler` aksiyonu tek araç çubuğunda yer alır. Durum chip'leri alan daraldığında yatay kaydırma yerine kompakt durum seçicisine dönüşür. Konaklama tarihleri, kaynak ve sıralama kontrolleri listeyi aşağı itmeyen popover'da açılır; düğmedeki sayaç tüm aktif filtre sayısını gösterir. Akış özetinden uygulanan geliş ve çıkış tarihleri popover içinde ayrı ayrı kaldırılabilir; `Tümünü temizle` araç çubuğunda boşluk veya kayma yaratmadan popover'ın altında bulunur.
 - Rezervasyon listesinin masaüstü görünümü yatay kaymaz. Misafir, konaklama, oda, durum ve ödeme her masaüstü genişliğinde korunur; kaynak ile rezervasyon kodu tek düşük öncelikli sütunda birleştirilir ve yalnız geniş ekranlarda gösterilir. Özel not misafir bilgisinin altında yer alır, konaklama alanı gece sayısını, durum rozeti ikonla birlikte metni gösterir. Ödeme alanı folyo bakiyesine göre tamamlandı, tahsil edilecek, fazla ödeme/iade veya bilgi yok durumunu tutarıyla açıklar.
 - Rezervasyon satırları bütünüyle tıklanarak detay çekmecesini açar; satır içinde ayrıca check-in düğmesi veya üç nokta menüsü bulunmaz. Operasyonel check-in ve check-out işlemleri doğrulama kurallarıyla birlikte detay çekmecesinde kalır.
-- `Listeyi yazdır` menüsü işletme tarihine göre bugünkü girişleri, gelecek yedi günlük girişleri ve içinde bulunulan ayın girişlerini hazır seçeneklerle açar. `Mevcut filtreler` seçeneği ekrandaki arama, durum, kaynak, konaklama, planlanan giriş/çıkış ve sıralama ölçütlerini korur. Yazdırma görünümü sayfalama sınırına takılmadan eşleşen bütün rezervasyonları getirir.
+- `Yazdır` menüsü işletme tarihine göre bugünkü girişleri, gelecek yedi günlük girişleri ve içinde bulunulan ayın girişlerini hazır seçeneklerle açar. `Mevcut filtreler` seçeneği ekrandaki arama, durum, kaynak, konaklama, planlanan giriş/çıkış ve sıralama ölçütlerini korur. Yazdırma görünümü sayfalama sınırına takılmadan eşleşen bütün rezervasyonları getirir.
 - Filtreli arama sonuç vermediğinde filtreleri temizleme aksiyonu sunulur; tesiste hiç rezervasyon yoksa yeni kayıtların burada görüneceği açıklanır.
-- Operasyon ekranındaki geliş ve çıkış yazdırma bağlantıları tek `Günlük listeler` menüsünde gruplanır. Operasyon kartlarında ayırıcı çizgiler yerine zemin, boşluk ve gölge katmanları kullanılır.
+- Operasyon ekranındaki geliş ve çıkış listesi bağlantıları tek `Yazdır` menüsünde gruplanır. Operasyon kartlarında ayırıcı çizgiler yerine zemin, boşluk ve gölge katmanları kullanılır.
 - CTA butonlarının etiketi işlem sırasında daha uzun bir yüklenme metniyle değiştirilmez. Buton kendi genişliğini korur, mevcut içerik alanında spinner gösterir ve erişilebilir yüklenme durumu bildirir.
 
 Manuel test:
@@ -1073,9 +1076,9 @@ Manuel test:
 9. Özet tarih aralığını, gelişlerde rezervasyon sayısını ve çıkışlarda oda ile rezervasyon sayısını kontrol edin; sıfır olan bir günde açıklayıcı boş durum metninin gösterildiğini doğrulayın.
 10. Masaüstü rezervasyon listesinin gece sayısını, ikonlu durum rozetini, folyo bakiyesine uygun ödeme metnini ve önemli not uyarısını kontrol edin. Pencereyi daraltın; listenin yatay kaymadığını, temel beş alanın kaldığını ve kaynak/kod sütununun düşük öncelikli olarak gizlendiğini doğrulayın.
 11. Herhangi bir rezervasyon satırına tıklayarak detay çekmecesini açın; satır içinde ayrıca check-in düğmesi, üç nokta menüsü veya seçim kutusu bulunmadığını doğrulayın.
-12. `Listeyi yazdır` menüsünden bugün, gelecek yedi gün ve bu ay seçeneklerini açıp planlanan giriş aralıklarını karşılaştırın. Ardından arama ve filtre uygulayarak `Mevcut filtreler` çıktısında bütün eşleşen kayıtların sayfalama olmadan yer aldığını doğrulayın.
+12. `Yazdır` menüsünden bugün, gelecek yedi gün ve bu ay seçeneklerini açıp planlanan giriş aralıklarını karşılaştırın. Ardından arama ve filtre uygulayarak `Mevcut filtreler` çıktısında bütün eşleşen kayıtların sayfalama olmadan yer aldığını doğrulayın.
 13. Sonuç üretmeyen bir filtre uygulayıp `Filtreleri temizle` aksiyonunu kullanın; filtresiz ve kayıtsız tesiste farklı boş durum açıklamasının gösterildiğini doğrulayın.
-14. Operasyon ekranındaki `Günlük listeler` menüsünden geliş ve çıkış listelerini ayrı ayrı açın; kartlardaki işlem düğmelerinin ve hazırlık uyarılarının çalışmaya devam ettiğini kontrol edin.
+14. Operasyon ekranındaki `Yazdır` menüsünden geliş ve çıkış listelerini ayrı ayrı açın; kartlardaki işlem düğmelerinin ve hazırlık uyarılarının çalışmaya devam ettiğini kontrol edin.
 15. Kaydetme, yenileme, giriş, check-in/out ve onay CTA’larını çalıştırın; yüklenme sırasında buton genişliğinin, yanındaki öğelerin ve sayfa yerleşiminin değişmediğini doğrulayın.
 
 Beklenen sonuç: Kullanıcı rolüne uygun navigasyonu daha az görsel yükle tarar, aktif konumunu kolayca anlar ve aynı renk ailesini uygulamanın farklı ekranlarında aynı operasyonel anlamla yorumlar.

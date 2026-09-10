@@ -22,7 +22,7 @@ export function FolioStatementPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 print:bg-white print:p-0">
       <div className="print-hidden mx-auto mb-4 flex max-w-[900px] items-center justify-between gap-3">
         <Link to="/calendar" className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-white"><ArrowLeft size={16} />Rezervasyonlara dön</Link>
-        <Button disabled={!statement} onClick={() => window.print()}><Printer size={16} />Yazdır</Button>
+        <Button variant="secondary" disabled={!statement} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
       {statementQuery.isLoading && <div className="mx-auto max-w-[900px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Hesap dökümü hazırlanıyor…</div>}

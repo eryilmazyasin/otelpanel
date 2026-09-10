@@ -88,7 +88,7 @@ export function OperationsPage() {
         <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><CalendarCheck2 size={21} /></span>
           <div><p className="mb-1 text-sm font-medium text-teal-700">Ön büro</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Operasyon</h1><p className="mb-0 mt-2 text-sm text-slate-500">Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin.</p></div>
         </div>
-        <details className="group relative"><summary className="focus-ring flex h-8 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Printer size={14} />Günlük listeler<ChevronDown size={13} className="transition group-open:rotate-180" /></summary><div className="absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5"><Link to="/operations/print/arrivals" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogIn size={14} />Geliş listesini yazdır</Link><Link to="/operations/print/departures" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogOut size={14} />Çıkış listesini yazdır</Link></div></details>
+        <details className="group relative"><summary className="focus-ring flex h-10 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Printer size={15} />Yazdır<ChevronDown size={13} className="transition group-open:rotate-180" /></summary><div className="absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5"><Link to="/operations/print/arrivals" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogIn size={14} />Geliş listesini yazdır</Link><Link to="/operations/print/departures" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogOut size={14} />Çıkış listesini yazdır</Link></div></details>
       </div>
 
       {turnovers.length > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50 px-4 py-3">
@@ -152,9 +152,9 @@ export function OperationsPage() {
                 folioSummary.kind === "unavailable" && "bg-slate-100 text-slate-600",
               )}><CircleDollarSign size={13} />{folioSummary.label}</span>
             </div>}
-            <div className="mt-4 flex flex-col gap-3 rounded-lg bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-4 flex flex-col gap-2 rounded-lg bg-slate-50 px-3 py-2.5">
               <span className="text-xs text-slate-500">Planlanan tarih: {formatBookingOperationDate(operation.scheduledDate)}</span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-nowrap items-center justify-start gap-2">
                 {isArrival ? <>
                   <Button
                     type="button"
