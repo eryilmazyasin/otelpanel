@@ -7,7 +7,9 @@ import { useState } from "react";
 import { getBusinessDate, type HousekeepingCleaningStatus, type HousekeepingStatus, type RoomOutOfService, type SameDayTurnoverSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
@@ -122,11 +124,7 @@ export function HousekeepingPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-4">
-        <p className="mb-1 text-sm font-medium text-teal-700">Günlük operasyon</p>
-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Kat hizmetleri</h1>
-        <p className="mb-0 mt-2 text-sm text-slate-500">Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin.</p>
-      </div>
+      <PageHeader className="mb-4" eyebrow="Günlük operasyon" title="Kat hizmetleri" description="Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin." icon={<BedDouble size={21} />} />
       <div className="mb-4">
         <FilterToolbar
           options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "turnover" ? "Öncelikli dönüş" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}
@@ -193,7 +191,7 @@ export function HousekeepingPage() {
           );
         })}
       </div>
-      {!roomsQuery.isLoading && visibleRooms.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Bu durumda oda bulunmuyor.</div>}
+      {!roomsQuery.isLoading && visibleRooms.length === 0 && <EmptyState title="Bu durumda oda bulunmuyor" description="Aramayı veya durum filtresini değiştirerek diğer odaları görüntüleyin." icon={<BedDouble size={28} />} />}
       <HousekeepingHistoryDrawer room={historyRoom} open={Boolean(historyRoom)} onOpenChange={(open) => { if (!open) setHistoryRoom(null); }} timezone={property?.timezone ?? "Europe/Istanbul"} />
     </PageContainer>
   );

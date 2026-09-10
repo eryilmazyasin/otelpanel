@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck2, CheckCircle2, ChevronDown, ChevronRight, CircleDollarSign, IdCard, LogIn, LogOut, MessageSquareText, Printer, RefreshCw, Sparkles, TriangleAlert, UserX } from "lucide-react";
+import { CalendarCheck2, CheckCircle2, ChevronRight, CircleDollarSign, IdCard, LogIn, LogOut, MessageSquareText, RefreshCw, Sparkles, TriangleAlert, UserX } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { Link } from "react-router-dom";
 
 import type { BookingOperation, DailyOperationsSummary, SameDayTurnoverSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { PrintMenu } from "../../components/ui/PrintMenu.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -84,12 +86,7 @@ export function OperationsPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><CalendarCheck2 size={21} /></span>
-          <div><p className="mb-1 text-sm font-medium text-teal-700">Ön büro</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Operasyon</h1><p className="mb-0 mt-2 text-sm text-slate-500">Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin.</p></div>
-        </div>
-        <details className="group relative"><summary className="focus-ring flex h-10 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Printer size={15} />Yazdır<ChevronDown size={13} className="transition group-open:rotate-180" /></summary><div className="absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5"><Link to="/operations/print/arrivals" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogIn size={14} />Geliş listesini yazdır</Link><Link to="/operations/print/departures" target="_blank" rel="noreferrer" className="focus-ring flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"><LogOut size={14} />Çıkış listesini yazdır</Link></div></details>
-      </div>
+      <PageHeader className="mb-5" eyebrow="Ön büro" title="Operasyon" description="Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin." icon={<CalendarCheck2 size={21} />} actions={<PrintMenu items={[{ label: "Geliş listesini yazdır", href: "/operations/print/arrivals", icon: <LogIn size={15} /> }, { label: "Çıkış listesini yazdır", href: "/operations/print/departures", icon: <LogOut size={15} /> }]} />} />
 
       {turnovers.length > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50 px-4 py-3">
         <div className="flex items-center gap-2 text-sm text-orange-900"><RefreshCw size={16} /><span><strong>{turnovers.length} oda</strong> bugün çıkış sonrası yeniden giriş alacak</span></div>
@@ -186,7 +183,7 @@ export function OperationsPage() {
         })}
       </div>}
 
-      {!operationsQuery.isLoading && !operationsQuery.error && result.items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><CalendarCheck2 className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Bekleyen operasyon bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama veya filtre seçiminizi değiştirin.</p></div>}
+      {!operationsQuery.isLoading && !operationsQuery.error && result.items.length === 0 && <EmptyState title="Bekleyen operasyon bulunamadı" description="Arama veya filtre seçiminizi değiştirin." icon={<CalendarCheck2 size={28} />} />}
 
       <ReservationDrawer
         booking={bookingQuery.data ?? null}

@@ -2,16 +2,19 @@ import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, endOfMonth, format, startOfMonth } from "date-fns";
 import { tr } from "date-fns/locale";
-import { Ban, BedDouble, CalendarClock, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, LogIn, LogOut, Mail, MessageSquareText, Phone, Plus, Printer, SlidersHorizontal, TriangleAlert, UserX, UsersRound, X } from "lucide-react";
+import { Ban, BedDouble, CalendarClock, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, LogIn, LogOut, Mail, MessageSquareText, Phone, Plus, SlidersHorizontal, TriangleAlert, UserX, UsersRound, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import type { BookingStatus, ReservationListItem, ReservationListResponse, ReservationListSort, ReservationListSource, ReservationListStatus, UpcomingBookingSummary } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { PrintMenu } from "../../components/ui/PrintMenu.js";
 import { Select } from "../../components/ui/Select.js";
 import { ApiClientError, apiRequest } from "../../lib/api.js";
 import { bookingSourceOptions, getBookingSourceLabel } from "../../lib/bookingSource.js";
@@ -123,6 +126,14 @@ export function ReservationsPage() {
   const monthPrintFrom = businessDate ? format(startOfMonth(new Date(`${businessDate}T12:00:00`)), "yyyy-MM-dd") : "";
   const monthPrintTo = businessDate ? format(endOfMonth(new Date(`${businessDate}T12:00:00`)), "yyyy-MM-dd") : "";
   const currentViewPrintSearch = createReservationListSearchParams({ ...urlState, page: 1, bookingId: null }).toString();
+  const printItems = [
+    ...(businessDate ? [
+      { label: "Bugünkü girişler", description: formatDate(businessDate), href: `/reservations/print?period=today&arrivalFrom=${businessDate}&arrivalTo=${businessDate}&sort=check_in_asc`, icon: <CalendarDays size={15} /> },
+      { label: "Gelecek 7 gün", description: "Planlanan giriş tarihine göre", href: `/reservations/print?period=week&arrivalFrom=${businessDate}&arrivalTo=${sevenDayPrintEnd}&sort=check_in_asc`, icon: <CalendarDays size={15} /> },
+      { label: "Bu ay", description: "Planlanan giriş tarihine göre", href: `/reservations/print?period=month&arrivalFrom=${monthPrintFrom}&arrivalTo=${monthPrintTo}&sort=check_in_asc`, icon: <CalendarDays size={15} /> },
+    ] : [{ label: "İşletme tarihi yükleniyor…", icon: <CalendarDays size={15} /> }]),
+    { label: "Mevcut filtreler", description: "Ekrandaki arama ve filtrelerle", href: `/reservations/print?period=filtered${currentViewPrintSearch ? `&${currentViewPrintSearch}` : ""}`, icon: <SlidersHorizontal size={15} /> },
+  ];
   useEffect(() => {
     if (canonicalSearch !== searchParams.toString()) setSearchParams(new URLSearchParams(canonicalSearch), { replace: true });
   }, [canonicalSearch, searchParams, setSearchParams]);
@@ -190,17 +201,18 @@ export function ReservationsPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><ClipboardList size={21} /></span>
-          <div><p className="mb-1 text-sm font-medium text-teal-700">Rezervasyon yönetimi</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Rezervasyonlar</h1><p className="mb-0 mt-2 text-sm text-slate-500">Geçmiş ve gelecek tüm rezervasyonları arayın, filtreleyin ve inceleyin.</p></div>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
+      <PageHeader
+        className="mb-5"
+        eyebrow="Rezervasyon yönetimi"
+        title="Rezervasyonlar"
+        description="Geçmiş ve gelecek tüm rezervasyonları arayın, filtreleyin ve inceleyin."
+        icon={<ClipboardList size={21} />}
+        actions={<>
           <Link to="/calendar" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><CalendarDays size={15} /> Takvime git</Link>
-          <details className="group relative"><summary className="focus-ring flex h-10 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Printer size={15} />Yazdır<ChevronDown size={13} className="transition group-open:rotate-180" /></summary><div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">{businessDate ? <><Link to={`/reservations/print?period=today&arrivalFrom=${businessDate}&arrivalTo=${businessDate}&sort=check_in_asc`} target="_blank" rel="noreferrer" className="focus-ring block rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"><strong className="block font-medium">Bugünkü girişler</strong><span className="mt-0.5 block text-xs text-slate-400">{formatDate(businessDate)}</span></Link><Link to={`/reservations/print?period=week&arrivalFrom=${businessDate}&arrivalTo=${sevenDayPrintEnd}&sort=check_in_asc`} target="_blank" rel="noreferrer" className="focus-ring block rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"><strong className="block font-medium">Gelecek 7 gün</strong><span className="mt-0.5 block text-xs text-slate-400">Planlanan giriş tarihine göre</span></Link><Link to={`/reservations/print?period=month&arrivalFrom=${monthPrintFrom}&arrivalTo=${monthPrintTo}&sort=check_in_asc`} target="_blank" rel="noreferrer" className="focus-ring block rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"><strong className="block font-medium">Bu ay</strong><span className="mt-0.5 block text-xs text-slate-400">Planlanan giriş tarihine göre</span></Link></> : <span className="block px-3 py-2.5 text-xs text-slate-400">İşletme tarihi yükleniyor…</span>}<Link to={`/reservations/print?period=filtered${currentViewPrintSearch ? `&${currentViewPrintSearch}` : ""}`} target="_blank" rel="noreferrer" className="focus-ring block rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"><strong className="block font-medium">Mevcut filtreler</strong><span className="mt-0.5 block text-xs text-slate-400">Ekrandaki arama ve filtrelerle</span></Link></div></details>
+          <PrintMenu items={printItems} />
           <Button onClick={() => { if (bookingId) updateUrlState({ bookingId: null }, true); setDetailOpenError(null); setCreateOpen(true); }}><Plus size={15} /> Yeni rezervasyon</Button>
-        </div>
-      </div>
+        </>}
+      />
 
       <section className="mb-4 rounded-xl bg-white p-4 shadow-sm" aria-labelledby="upcoming-reservations-title">
         <div><h2 id="upcoming-reservations-title" className="m-0 text-sm font-semibold text-slate-900">7 günlük rezervasyon akışı</h2><p className="mb-0 mt-0.5 text-xs text-slate-500">{upcomingSummary && sevenDayArrivalEnd ? `${formatDate(upcomingSummary.businessDate)} – ${formatDate(sevenDayArrivalEnd)} · ` : ""}Planlanan geliş ve çıkışlara göre hızlı filtreler</p></div>
@@ -301,7 +313,7 @@ export function ReservationsPage() {
         </div>
       </>}
 
-      {!reservationsQuery.isLoading && !reservationsQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><ClipboardList className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">{hasActiveFilters ? "Filtrelerle eşleşen rezervasyon yok" : "Henüz rezervasyon yok"}</p><p className="mb-0 mt-1 text-xs text-slate-500">{hasActiveFilters ? "Filtreleri değiştirin veya temizleyerek tüm rezervasyonları görün." : "Yeni rezervasyon oluşturduğunuzda kayıtlar burada görünecek."}</p>{hasActiveFilters && <Button type="button" size="sm" variant="secondary" className="mt-4" onClick={clearFilters}>Filtreleri temizle</Button>}</div>}
+      {!reservationsQuery.isLoading && !reservationsQuery.error && items.length === 0 && <EmptyState title={hasActiveFilters ? "Filtrelerle eşleşen rezervasyon yok" : "Henüz rezervasyon yok"} description={hasActiveFilters ? "Filtreleri değiştirin veya temizleyerek tüm rezervasyonları görün." : "Yeni rezervasyon oluşturduğunuzda kayıtlar burada görünecek."} icon={<ClipboardList size={28} />} actions={hasActiveFilters ? <Button type="button" size="sm" variant="secondary" onClick={clearFilters}>Filtreleri temizle</Button> : undefined} />}
 
       <ReservationDrawer
         booking={createOpen ? null : bookingQuery.data ?? null}

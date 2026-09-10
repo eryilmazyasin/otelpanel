@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { PropertyOperationsSettings } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
@@ -46,13 +47,7 @@ export function PropertiesPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6">
-      <div>
-        <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Tesisler</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          Otellerinizi ve tesise özel operasyon ayarlarını bu alandan yönetin.
-        </p>
-      </div>
+      <PageHeader eyebrow="Ayarlar" title="Tesisler" description="Otellerinizi ve tesise özel operasyon ayarlarını bu alandan yönetin." icon={<Building2 size={21} />} />
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">

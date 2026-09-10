@@ -7,9 +7,12 @@ import { useDeferredValue, useState } from "react";
 import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { cn } from "../../lib/cn.js";
@@ -23,6 +26,12 @@ import { getReportTabFromHash } from "./reportsNavigation.js";
 import { getSourcePerformanceMonthRange, getSourcePerformanceRate } from "./sourcePerformancePresentation.js";
 
 const rateFormatter = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+const reportTabs = [
+  { value: "occupancy" as const, label: "Beklenen doluluk", icon: ChartColumn },
+  { value: "source-performance" as const, label: "Rezervasyon kaynakları", icon: Route },
+  { value: "open-balances" as const, label: "Açık bakiyeler", icon: WalletCards },
+];
+const reportSelectOptions = reportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
 
 export function ReportsPage() {
   const property = useAuthStore((state) => state.session?.property);
@@ -68,6 +77,7 @@ export function ReportsPage() {
   const openBalances = openBalancesQuery.data;
   const sourcePerformance = sourcePerformanceQuery.data;
   const balanceView = getOpenBalancesView(openBalances?.items ?? [], balanceFilter, deferredBalanceSearch);
+  const hasBalanceFilters = balanceFilter !== "all" || balanceSearch.trim().length > 0;
   const isRefreshing = activeReport === "occupancy" ? forecastQuery.isFetching : activeReport === "source-performance" ? sourcePerformanceQuery.isFetching : openBalancesQuery.isFetching;
   const refreshActiveReport = () => {
     if (activeReport === "occupancy") return forecastQuery.refetch();
@@ -81,24 +91,13 @@ export function ReportsPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><ChartColumn size={21} /></span>
-          <div>
-            <p className="mb-1 text-sm font-medium text-teal-700">Yönetim özeti</p>
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Raporlar</h1>
-            <p className="mb-0 mt-2 text-sm text-slate-500">Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin.</p>
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={14} />Yenile</Button>
-      </div>
+      <PageHeader className="mb-5" eyebrow="Yönetim özeti" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button>} />
 
-      <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-slate-200/60 p-1" role="tablist" aria-label="Rapor türü">
-        {([
-          { value: "occupancy" as const, label: "Beklenen doluluk", icon: ChartColumn },
-          { value: "source-performance" as const, label: "Rezervasyon kaynakları", icon: Route },
-          { value: "open-balances" as const, label: "Açık bakiyeler", icon: WalletCards },
-        ]).map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-max flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} />{tab.label}</button>)}
+      <div className="mb-5 rounded-xl bg-slate-200/60 p-1">
+        <div className="sm:hidden"><Select value={activeReport} options={reportSelectOptions} onValueChange={(report) => changeActiveReport(report as ReportTab)} ariaLabel="Rapor türü" className="border-0 bg-white shadow-sm" /></div>
+        <div className="hidden grid-cols-3 gap-1 sm:grid" role="tablist" aria-label="Rapor türü">
+          {reportTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} aria-controls={tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} className="shrink-0" /><span className="truncate">{tab.label}</span></button>)}
+        </div>
       </div>
 
       {activeReport === "occupancy" && forecastQuery.isLoading && <div className="rounded-xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">Doluluk görünümü hazırlanıyor…</div>}
@@ -150,12 +149,18 @@ export function ReportsPage() {
             <article className="rounded-xl bg-orange-100 p-4"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-800"><UserX size={14} />Gelmedi</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{sourcePerformance.totals.noShowCount}</p><p className="mb-0 mt-1 text-xs text-orange-800">%{rateFormatter.format(getSourcePerformanceRate(sourcePerformance.totals.noShowCount, sourcePerformance.totals.bookingCount))}</p></article>
             <article className="rounded-xl bg-slate-100 p-4"><p className="m-0 text-xs font-medium text-slate-600">Toplam kayıp oranı</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">%{rateFormatter.format(sourcePerformance.totals.lossRate)}</p><p className="mb-0 mt-1 text-xs text-slate-600">İptal + gelmedi</p></article>
           </div>
-          {sourcePerformance.sources.length > 0 ? <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[720px] border-collapse text-left">
+          {sourcePerformance.sources.length > 0 ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <table className="hidden w-full table-fixed border-collapse text-left lg:table">
               <thead><tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600"><th className="px-4 py-3">Kaynak</th><th className="px-4 py-3 text-right">Rezervasyon</th><th className="px-4 py-3 text-right">Oda gecesi</th><th className="px-4 py-3 text-right">İptal</th><th className="px-4 py-3 text-right">Gelmedi</th><th className="px-4 py-3 text-right">Toplam kayıp</th></tr></thead>
               <tbody>{sourcePerformance.sources.map((item) => <tr key={item.source} className="border-b border-slate-100 text-sm last:border-b-0"><td className="px-4 py-3 font-semibold text-slate-900">{getBookingSourceLabel(item.source)}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.bookingCount}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.roomNightCount}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.cancelledCount} <span className="text-xs text-slate-400">(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.noShowCount} <span className="text-xs text-slate-400">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">%{rateFormatter.format(item.lossRate)}</td></tr>)}</tbody>
             </table>
-          </div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Seçilen giriş tarihinde rezervasyon bulunamadı.</div>}
+            <div className="divide-y divide-slate-100 lg:hidden">
+              {sourcePerformance.sources.map((item) => <article key={item.source} className="p-4">
+                <div className="flex items-start justify-between gap-3"><div><p className="m-0 text-sm font-semibold text-slate-900">{getBookingSourceLabel(item.source)}</p><p className="mb-0 mt-1 text-xs text-slate-500">{item.bookingCount} rezervasyon · {item.roomNightCount} oda gecesi</p></div><div className="shrink-0 text-right"><span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">Toplam kayıp</span><strong className="mt-0.5 block text-sm tabular-nums text-slate-900">%{rateFormatter.format(item.lossRate)}</strong></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg bg-orange-50 px-3 py-2"><span className="block text-[11px] text-orange-700">İptal</span><strong className="mt-0.5 block text-sm tabular-nums text-orange-950">{item.cancelledCount} <span className="text-xs font-normal text-orange-700">(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></strong></div><div className="rounded-lg bg-orange-50 px-3 py-2"><span className="block text-[11px] text-orange-700">Gelmedi</span><strong className="mt-0.5 block text-sm tabular-nums text-orange-950">{item.noShowCount} <span className="text-xs font-normal text-orange-700">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></strong></div></div>
+              </article>)}
+            </div>
+          </div> : <EmptyState className="p-8" title="Bu dönemde rezervasyon kaynağı bulunmuyor" description="Tarih aralığını değiştirerek farklı bir dönemi inceleyin." icon={<Route size={27} />} />}
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-slate-100 px-4 py-3 text-xs leading-5 text-slate-600"><Info className="mt-0.5 shrink-0 text-slate-400" size={14} /><p className="m-0">Oda gecesi, rezervasyondaki tüm odaların planlanan konaklama süresidir; iptal ve gelmedi kayıtları da kaynak performansını doğru göstermek için hacme dahildir.</p></div>
         </>}
       </section>}
@@ -196,7 +201,7 @@ export function ReportsPage() {
                 <Button size="sm" variant="ghost" loading={selectedBookingId === item.bookingId && bookingQuery.isLoading} onClick={() => setSelectedBookingId(item.bookingId)}>Detay <ChevronRight size={14} /></Button>
               </article>;
             })}
-          </div> : <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Seçili filtrelerle eşleşen açık bakiye bulunamadı.</div>}
+          </div> : <EmptyState className="mt-3 p-8" title={hasBalanceFilters ? "Filtrelerle eşleşen açık bakiye yok" : "Açık bakiye bulunmuyor"} description={hasBalanceFilters ? "Aramayı veya bakiye filtresini temizleyerek tüm folyoları görün." : "Tahsilat ya da iade bekleyen folyolar burada görünecek."} icon={<WalletCards size={27} />} actions={hasBalanceFilters ? <Button size="sm" variant="secondary" onClick={() => { setBalanceFilter("all"); setBalanceSearch(""); }}>Filtreleri temizle</Button> : undefined} />}
         </>}
       </section>}
       {bookingQuery.error && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Rezervasyon detayı açılamadı: {bookingQuery.error.message}</div>}

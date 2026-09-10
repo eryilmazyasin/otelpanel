@@ -5,7 +5,9 @@ import { useState } from "react";
 import type { PropertyMember, Role } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { Select } from "../../components/ui/Select.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
@@ -71,14 +73,7 @@ export function TeamPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
-          <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Ekip ve yetkiler</h1>
-          <p className="mb-0 mt-2 max-w-2xl text-sm leading-6 text-slate-600">Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin.</p>
-        </div>
-        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>
-      </div>
+      <PageHeader eyebrow="Ayarlar" title="Ekip ve yetkiler" description="Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin." icon={<UsersRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>} />
 
       {membersQuery.error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Ekip bilgileri yüklenemedi: {membersQuery.error.message}</div>}
 
@@ -92,11 +87,11 @@ export function TeamPage() {
         </div>
 
         {membersQuery.isLoading && <p className="m-0 p-8 text-center text-sm text-slate-500">Kullanıcılar yükleniyor…</p>}
-        {!membersQuery.isLoading && members.length === 0 && <p className="m-0 p-8 text-center text-sm text-slate-500">Bu tesise bağlı kullanıcı bulunmuyor.</p>}
-        {members.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-5 py-3">Kullanıcı</th><th className="px-5 py-3">Rol</th><th className="px-5 py-3">Durum</th><th className="px-5 py-3 text-right">İşlem</th></tr></thead>
+        {!membersQuery.isLoading && members.length === 0 && <EmptyState embedded title="Henüz ekip üyesi bulunmuyor" description="Tesiste görev alacak kullanıcıları davet ederek başlayın." icon={<UsersRound size={28} />} actions={<Button size="sm" variant="secondary" onClick={() => setCreateDrawerOpen(true)}><Plus size={14} />Kullanıcı ekle</Button>} />}
+        {members.length > 0 && <>
+          <div className="hidden lg:block">
+            <table className="w-full table-fixed border-collapse text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="w-[32%] px-5 py-3">Kullanıcı</th><th className="w-[22%] px-5 py-3">Rol</th><th className="w-[14%] px-5 py-3">Durum</th><th className="w-[32%] px-5 py-3 text-right">İşlem</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {members.map((member) => (
                   <tr key={member.userId}>
@@ -114,7 +109,20 @@ export function TeamPage() {
               </tbody>
             </table>
           </div>
-        )}
+          <div className="divide-y divide-slate-100 lg:hidden">
+            {members.map((member) => <article key={member.userId} className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{member.name.slice(0, 2).toLocaleUpperCase("tr-TR")}</div>
+                <div className="min-w-0 flex-1"><p className="m-0 flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-900"><span className="truncate">{member.name}</span>{member.userId === session?.user.id && <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">Siz</span>}</p><p className="mb-0 mt-0.5 truncate text-xs text-slate-500">{member.username}</p></div>
+                <span className={member.isActive ? "shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700" : "shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"}>{member.isActive ? "Aktif" : "Pasif"}</span>
+              </div>
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                {member.role === "owner" ? <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><ShieldCheck size={13} />{roleLabels[member.role]}</span> : <Select value={member.role} options={editableRoleOptions} onValueChange={(role) => { void changeRole(member, role as Exclude<Role, "owner">); }} ariaLabel={`${member.name} kullanıcı rolü`} size="sm" disabled={updateMutation.isPending} className="w-full" />}
+              </div>
+              {member.role !== "owner" && <div className="mt-2 flex items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setPasswordMember(member)}><KeyRound size={14} />Parola</Button><Button size="sm" variant={member.isActive ? "secondary" : "primary"} disabled={updateMutation.isPending} onClick={() => { void changeAccess(member); }}>{member.isActive ? "Pasife al" : "Aktifleştir"}</Button></div>}
+            </article>)}
+          </div>
+        </>}
       </section>
       {session && <TeamMemberCreateDrawer propertyId={session.property.id} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />}
       {session && passwordMember && <TeamMemberPasswordDrawer propertyId={session.property.id} member={passwordMember} open onOpenChange={(open) => { if (!open) setPasswordMember(null); }} />}

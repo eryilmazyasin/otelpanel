@@ -7,7 +7,9 @@ import { useDeferredValue, useState } from "react";
 import type { CustomerStayStatus } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -53,10 +55,7 @@ export function CustomersPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div><p className="mb-1 text-sm font-medium text-teal-700">Misafir ilişkileri</p><h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Misafirler</h1><p className="mb-0 mt-2 text-sm text-slate-500">İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın.</p></div>
-        <Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni misafir</Button>
-      </div>
+      <PageHeader className="mb-5" eyebrow="Misafir ilişkileri" title="Misafirler" description="İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın." icon={<UserRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni misafir</Button>} />
 
       <div className="mb-4">
         <FilterToolbar
@@ -106,7 +105,7 @@ export function CustomersPage() {
         </div>
       </>}
 
-      {!customersQuery.isLoading && !customersQuery.error && items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><UserRound className="mx-auto text-slate-300" size={28} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Misafir bulunamadı</p><p className="mb-0 mt-1 text-xs text-slate-500">Arama veya filtre seçiminizi değiştirin.</p></div>}
+      {!customersQuery.isLoading && !customersQuery.error && items.length === 0 && <EmptyState title="Misafir bulunamadı" description="Arama veya filtre seçiminizi değiştirin." icon={<UserRound size={28} />} />}
 
       <CustomerDrawer customer={selectedCustomer} propertyId={propertyId} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <CustomerCreateDrawer propertyId={propertyId} open={createDrawerOpen} onOpenChange={setCreateDrawerOpen} />

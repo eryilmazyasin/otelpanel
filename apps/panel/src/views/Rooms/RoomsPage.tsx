@@ -7,7 +7,9 @@ import { useState } from "react";
 import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -119,14 +121,7 @@ export function RoomsPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="mb-1 text-sm font-medium text-teal-700">Ayarlar</p>
-          <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Oda ve envanter</h1>
-          <p className="mb-0 mt-2 text-sm text-slate-500">Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin.</p>
-        </div>
-        <Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>
-      </div>
+      <PageHeader eyebrow="Ayarlar" title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
 
       {(statusMutation.error || cancelOutOfServiceMutation.error || outOfServiceQuery.error) && (
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -166,22 +161,23 @@ export function RoomsPage() {
             </div>
             <DoorOpen size={19} className="text-slate-400" />
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+          {rooms.length > 0 && <>
+            <div className="hidden lg:block">
+            <table className="w-full table-fixed border-collapse text-left text-sm">
               <thead className="bg-slate-50 text-xs font-medium text-slate-500">
-                <tr><th className="px-5 py-3">Oda</th><th className="px-5 py-3">Tip</th><th className="px-5 py-3">Kat</th><th className="px-5 py-3">Durum</th><th className="px-5 py-3 text-right">İşlem</th></tr>
+                <tr><th className="w-[18%] px-4 py-3">Oda</th><th className="w-[22%] px-4 py-3">Tip</th><th className="w-[10%] px-4 py-3">Kat</th><th className="w-[14%] px-4 py-3">Durum</th><th className="w-[36%] px-4 py-3 text-right">İşlem</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rooms.map((room) => (
                   <tr key={room.id} className={cn(!room.isActive && "bg-slate-50/70 text-slate-500")}>
-                    <td className="px-5 py-4"><span className="flex items-center gap-2 font-medium"><BedDouble size={16} className="text-teal-700" /> {room.name}</span></td>
-                    <td className="px-5 py-4">{room.roomTypeName}</td>
-                    <td className="px-5 py-4">{room.floor || "—"}</td>
-                    <td className="px-5 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span></td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} /> Düzenle</Button>
-                        <Button size="sm" variant="ghost" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} /> Satış dışı</Button>
+                    <td className="px-4 py-4"><span className="flex items-center gap-2 font-medium"><BedDouble size={16} className="shrink-0 text-teal-700" /><span className="truncate">{room.name}</span></span></td>
+                    <td className="truncate px-4 py-4" title={room.roomTypeName}>{room.roomTypeName}</td>
+                    <td className="truncate px-4 py-4">{room.floor || "—"}</td>
+                    <td className="px-4 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span></td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button size="sm" variant="ghost" className="px-2" onClick={() => openRoom(room)}><Pencil size={14} /><span className="hidden xl:inline">Düzenle</span></Button>
+                        <Button size="sm" variant="ghost" className="px-2" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} /><span className="hidden xl:inline">Satış dışı</span></Button>
                         <Button size="sm" variant="secondary" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
                       </div>
                     </td>
@@ -189,8 +185,22 @@ export function RoomsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
-          {!roomsQuery.isLoading && rooms.length === 0 && <div className="p-10 text-center text-sm text-slate-500">Henüz oda eklenmemiş.</div>}
+            </div>
+            <div className="divide-y divide-slate-100 lg:hidden">
+              {rooms.map((room) => <article key={room.id} className={cn("p-4", !room.isActive && "bg-slate-50/70")}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><p className="m-0 flex items-center gap-2 text-sm font-semibold text-slate-900"><BedDouble size={16} className="shrink-0 text-teal-700" /><span className="truncate">Oda {room.name}</span></p><p className="mb-0 mt-1 truncate text-xs text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
+                  <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
+                  <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} />Düzenle</Button>
+                  <Button size="sm" variant="ghost" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} />Satış dışı</Button>
+                  <Button size="sm" variant="secondary" className="ml-auto" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
+                </div>
+              </article>)}
+            </div>
+          </>}
+          {!roomsQuery.isLoading && rooms.length === 0 && <EmptyState embedded title="Henüz oda eklenmemiş" description="Oda tipini hazırladıktan sonra fiziksel odalarınızı ekleyin." icon={<DoorOpen size={28} />} actions={roomTypes.length > 0 ? <Button size="sm" variant="secondary" onClick={openNewRoom}><Plus size={14} />Oda ekle</Button> : undefined} />}
         </section>
       </div>
 
@@ -199,8 +209,9 @@ export function RoomsPage() {
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+        {outOfServiceEntries.length > 0 && <>
+          <div className="hidden lg:block">
+          <table className="w-full table-fixed border-collapse text-left text-sm">
             <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-5 py-3">Oda</th><th className="px-5 py-3">Tarih aralığı</th><th className="px-5 py-3">Neden</th><th className="px-5 py-3">Durum</th><th className="px-5 py-3 text-right">İşlem</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {outOfServiceEntries.map((entry) => {
@@ -211,8 +222,21 @@ export function RoomsPage() {
               })}
             </tbody>
           </table>
-        </div>
-        {!outOfServiceQuery.isLoading && outOfServiceEntries.length === 0 && <div className="p-8 text-center text-sm text-slate-500">Henüz satış dışı bırakılan oda yok.</div>}
+          </div>
+          <div className="divide-y divide-slate-100 lg:hidden">
+            {outOfServiceEntries.map((entry) => {
+              const status = entry.cancelledAt ? "İptal edildi" : entry.endsOn <= businessDate ? "Tamamlandı" : entry.startsOn <= businessDate ? "Devam ediyor" : "Planlandı";
+              const statusClass = entry.cancelledAt ? "bg-slate-100 text-slate-500" : entry.endsOn <= businessDate ? "bg-slate-100 text-slate-600" : entry.startsOn <= businessDate ? "bg-orange-100 text-orange-800" : "bg-orange-50 text-orange-700";
+              const canCancel = !entry.cancelledAt && entry.endsOn > businessDate;
+              return <article key={entry.id} className={cn("p-4", entry.cancelledAt && "opacity-60")}>
+                <div className="flex items-start justify-between gap-3"><div><p className="m-0 text-sm font-semibold text-slate-900">Oda {entry.roomName}</p><p className="mb-0 mt-1 text-xs text-slate-500">{formatDate(entry.startsOn)} – {formatDate(entry.endsOn)}</p></div><span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", statusClass)}>{status}</span></div>
+                <p className="mb-0 mt-3 text-sm leading-5 text-slate-600">{entry.reason}</p>
+                {canCancel && <div className="mt-3 border-t border-slate-100 pt-2"><Button size="sm" variant="ghost" disabled={cancelOutOfServiceMutation.isPending} onClick={() => cancelOutOfService(entry)}>Kaydı iptal et</Button></div>}
+              </article>;
+            })}
+          </div>
+        </>}
+        {!outOfServiceQuery.isLoading && outOfServiceEntries.length === 0 && <EmptyState embedded className="p-8" title="Satış dışı oda bulunmuyor" description="Bakım veya operasyon için kapatılan dönemler burada görünecek." icon={<CalendarOff size={26} />} />}
       </section>
 
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />

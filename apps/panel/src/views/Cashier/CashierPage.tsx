@@ -6,8 +6,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { getBusinessDate, type DailyCashSummary, type OpenBalancesReport, type PaymentMethod } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
+import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
+import { EmptyState } from "../../components/ui/EmptyState.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
@@ -57,14 +59,7 @@ export function CashierPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700"><WalletCards size={21} /></span>
-        <div>
-          <p className="mb-1 text-sm font-medium text-teal-700">Finans</p>
-          <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Kasa</h1>
-          <p className="mb-0 mt-2 text-sm text-slate-500">Seçilen işletme günündeki tahsilat ve ödeme iadelerini takip edin.</p>
-        </div>
-      </div>
+      <PageHeader className="mb-5" eyebrow="Finans" title="Kasa" description="Seçilen işletme günündeki tahsilat ve ödeme iadelerini takip edin." icon={<WalletCards size={21} />} />
 
       <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -163,7 +158,7 @@ export function CashierPage() {
                 <p className={`m-0 text-right text-sm font-semibold tabular-nums ${isPayment ? "text-teal-700" : "text-orange-700"}`}>{isPayment ? "+" : "−"}{formatCashierMoney(movement.amountMinor, summary.currency)}</p>
               </article>;
             })}
-          </div> : <div className="px-5 py-10 text-center"><WalletCards className="mx-auto text-slate-300" size={26} /><p className="mb-0 mt-3 text-sm font-medium text-slate-700">Bu işletme gününde kasa hareketi yok</p><p className="mb-0 mt-1 text-xs text-slate-500">Tahsilat veya ödeme iadesi kaydedildiğinde burada gösterilir.</p></div>}
+          </div> : <EmptyState embedded title="Bu işletme gününde kasa hareketi yok" description="Tahsilat veya ödeme iadesi kaydedildiğinde burada gösterilir." icon={<WalletCards size={26} />} />}
         </section>
       </>}
     </PageContainer>
