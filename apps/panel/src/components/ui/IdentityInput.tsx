@@ -35,7 +35,7 @@ export function IdentityInput({ label, hasStoredIdentity, revealPath = "", error
           aria-label={identity.identityNumber ? "Kimlik numarasını gizle" : "Kimlik numarasını göster"}
           title={identity.identityNumber ? "Gizle" : "Göster"}
           disabled={identity.isLoading}
-          className="focus-ring absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-wait disabled:opacity-50"
+          className="focus-ring absolute inset-y-0 right-0 grid w-10 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-wait disabled:opacity-50"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => identity.identityNumber ? identity.hide() : void identity.reveal()}
         >

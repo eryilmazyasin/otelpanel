@@ -32,7 +32,7 @@ export function Select({
         aria-invalid={invalid || undefined}
         className={cn(
           "focus-ring flex w-full items-center justify-between gap-2 border border-slate-300 bg-white text-left text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 data-[placeholder]:text-slate-400 aria-invalid:border-red-400",
-          size === "sm" ? "h-8 rounded-md px-2.5 text-xs" : "h-10 rounded-lg px-3 text-sm",
+          size === "sm" ? "h-10 rounded-md px-2.5 text-xs lg:h-8" : "h-10 rounded-lg px-3 text-sm",
           className,
         )}
       >

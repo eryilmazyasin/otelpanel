@@ -172,10 +172,10 @@ export function HousekeepingPage() {
               </div>
               {turnover && <p className="mb-0 mt-2 rounded-md bg-orange-50/70 px-2.5 py-2 text-[11px] leading-4 text-orange-900">Bugün çıkış + yeni giriş · Geliş {turnover.arrivalConfirmationCode}</p>}
               {outOfServiceEntry && <p className="mb-0 mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] leading-4 text-slate-600"><span className="font-medium text-slate-700">{outOfServiceEntry.reason}</span> · {formatDate(outOfServiceEntry.endsOn)} tarihinde satışa açılır</p>}
-              <label className="mt-3 block text-[11px] font-medium text-slate-500">Operasyon notu <span className="font-normal text-slate-400">(isteğe bağlı)</span><input value={noteDraft} onChange={(event) => setNoteDrafts((current) => ({ ...current, [room.id]: event.target.value }))} maxLength={500} disabled={isUpdating} placeholder="Kısa bir not ekleyin" className="focus-ring mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50" /></label>
+              <label className="mt-3 block text-[11px] font-medium text-slate-500">Operasyon notu <span className="font-normal text-slate-400">(isteğe bağlı)</span><input value={noteDraft} onChange={(event) => setNoteDrafts((current) => ({ ...current, [room.id]: event.target.value }))} maxLength={500} disabled={isUpdating} placeholder="Kısa bir not ekleyin" className="focus-ring mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 lg:h-8" /></label>
               <div className="mt-1.5 flex min-h-7 items-center justify-between gap-2">
                 {room.housekeepingUpdatedAt ? <p className="m-0 text-[10px] text-slate-400">Son güncelleme: {formatUpdateTime(room.housekeepingUpdatedAt, property?.timezone ?? "Europe/Istanbul")} · {room.housekeepingChangedByName ?? "Sistem"}</p> : <span />}
-                <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setHistoryRoom(room)}><History size={13} /> Geçmiş</Button>
+                <Button size="sm" variant="ghost" className="h-10 shrink-0 px-2 text-xs lg:h-7" onClick={() => setHistoryRoom(room)}><History size={13} /> Geçmiş</Button>
               </div>
               <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                 <div className="min-w-0 flex-1">

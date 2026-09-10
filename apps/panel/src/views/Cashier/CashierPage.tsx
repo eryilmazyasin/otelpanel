@@ -72,10 +72,10 @@ export function CashierPage() {
           <p className="mb-0 mt-1 text-xs text-slate-500">İşletme günü aralığı: {formatCashierBusinessWindow(businessDate, displayedBusinessDayCutoff)} · {property.timezone}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1">
-            <button type="button" onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, -1))} className="focus-ring grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-50" aria-label="Önceki işletme günü"><ChevronLeft size={16} /></button>
-            <DatePicker value={businessDate} onValueChange={setBusinessDate} maxDate={currentBusinessDate} showTodayShortcut={false} ariaLabel="İşletme günü seç" className="h-8 w-40 border-0 px-2 shadow-none hover:border-transparent" />
-            <button type="button" disabled={businessDate >= currentBusinessDate} onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, 1))} className="focus-ring grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent" aria-label="Sonraki işletme günü"><ChevronRight size={16} /></button>
+          <div className="flex h-12 items-center rounded-lg border border-slate-200 bg-white p-1 lg:h-10">
+            <button type="button" onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, -1))} className="focus-ring grid size-10 place-items-center rounded-md text-slate-500 hover:bg-slate-50 lg:size-8" aria-label="Önceki işletme günü"><ChevronLeft size={16} /></button>
+            <DatePicker value={businessDate} onValueChange={setBusinessDate} maxDate={currentBusinessDate} showTodayShortcut={false} ariaLabel="İşletme günü seç" className="h-10 w-40 border-0 px-2 shadow-none hover:border-transparent lg:h-8" />
+            <button type="button" disabled={businessDate >= currentBusinessDate} onClick={() => setBusinessDate(shiftCashierBusinessDate(businessDate, 1))} className="focus-ring grid size-10 place-items-center rounded-md text-slate-500 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent lg:size-8" aria-label="Sonraki işletme günü"><ChevronRight size={16} /></button>
           </div>
           <Button size="sm" variant="ghost" disabled={businessDate === currentBusinessDate} onClick={() => setBusinessDate(currentBusinessDate)}>Bugün</Button>
           <Button size="sm" variant="secondary" loading={summaryQuery.isFetching} onClick={() => summaryQuery.refetch()}><RotateCcw size={14} />Yenile</Button>

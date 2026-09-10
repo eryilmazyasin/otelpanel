@@ -77,25 +77,27 @@ export function CustomersPage() {
 
       {!customersQuery.isLoading && !customersQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
-          <table className="w-full border-collapse text-left">
-            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-4 py-3">Misafir</th><th className="px-4 py-3">İletişim</th><th className="px-4 py-3">Durum</th><th className="px-4 py-3">İlgili konaklama</th><th className="px-4 py-3 text-right">Kayıt</th></tr></thead>
+          <table className="w-full table-fixed border-collapse text-left">
+            <thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="w-[24%] px-4 py-3">Misafir</th><th className="w-[22%] px-4 py-3">İletişim</th><th className="w-[14%] px-4 py-3">Durum</th><th className="w-[24%] px-4 py-3">İlgili konaklama</th><th className="w-[12%] px-4 py-3 text-right">Kayıt</th><th className="w-[4%] px-1 py-3"><span className="sr-only">Detay</span></th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {items.map((customer) => <tr key={customer.id} tabIndex={0} onClick={() => selectCustomer(customer)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") selectCustomer(customer); }} className="cursor-pointer text-sm transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">
-                <td className="px-4 py-3"><span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700"><UserRound size={16} /></span><span><strong className="block font-medium text-slate-900">{customer.firstName} {customer.lastName}</strong><span className="mt-0.5 block text-xs text-slate-400">{customer.completedStayCount} tamamlanan konaklama</span></span></span></td>
+              {items.map((customer) => <tr key={customer.id} onClick={() => selectCustomer(customer)} className="cursor-pointer text-sm transition hover:bg-slate-50">
+                <td className="px-4 py-3"><span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700"><UserRound size={16} /></span><span className="min-w-0"><strong className="block truncate font-medium text-slate-900">{customer.firstName} {customer.lastName}</strong><span className="mt-0.5 block truncate text-xs text-slate-400">{customer.completedStayCount} tamamlanan konaklama</span></span></span></td>
                 <td className="px-4 py-3 text-xs text-slate-600"><span className="block">{customer.phone || "Telefon yok"}</span><span className="mt-1 block truncate text-slate-400">{customer.email || "E-posta yok"}</span></td>
                 <td className="px-4 py-3"><span className={cn("inline-flex rounded-full border px-2.5 py-1 text-xs font-medium", customerStatusInfo[customer.status].className)}>{customerStatusInfo[customer.status].label}</span></td>
-                <td className="px-4 py-3 text-xs text-slate-600">{describeBooking(customer)}</td>
+                <td className="truncate px-4 py-3 text-xs text-slate-600" title={describeBooking(customer)}>{describeBooking(customer)}</td>
                 <td className="px-4 py-3 text-right text-sm font-medium text-slate-700">{customer.bookingCount}</td>
+                <td className="px-1 py-2 text-right"><Button type="button" variant="ghost" className="size-10 p-0 text-slate-400" aria-label={`${customer.firstName} ${customer.lastName} misafir detayını aç`} onClick={(event) => { event.stopPropagation(); selectCustomer(customer); }}><ChevronRight size={16} aria-hidden="true" /></Button></td>
               </tr>)}
             </tbody>
           </table>
         </div>
 
         <div className="grid gap-2.5 md:hidden">
-          {items.map((customer) => <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className="focus-ring rounded-xl border border-slate-200 bg-white p-4 text-left">
+          {items.map((customer) => <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className="focus-ring relative rounded-xl border border-slate-200 bg-white py-4 pl-4 pr-10 text-left">
             <span className="flex items-start justify-between gap-3"><span className="flex items-center gap-2 font-medium text-slate-900"><UserRound size={16} className="text-teal-700" /> {customer.firstName} {customer.lastName}</span><span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium", customerStatusInfo[customer.status].className)}>{customerStatusInfo[customer.status].label}</span></span>
             <span className="mt-3 block text-xs text-slate-500">{describeBooking(customer)}</span>
             <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-400">{customer.phone && <span className="flex items-center gap-1"><Phone size={12} /> {customer.phone}</span>}{customer.email && <span className="flex items-center gap-1"><Mail size={12} /> {customer.email}</span>}</span>
+            <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} aria-hidden="true" />
           </button>)}
         </div>
 
