@@ -5,6 +5,8 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import type { DailyOperationsSummary } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -42,8 +44,8 @@ export function OperationsPrintPage() {
         <Button variant="secondary" disabled={!summary} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
-      {operationsQuery.isLoading && <div className="mx-auto max-w-[1000px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Liste hazırlanıyor…</div>}
-      {operationsQuery.error && <div className="mx-auto max-w-[1000px] rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Liste hazırlanamadı: {operationsQuery.error.message}</div>}
+      {operationsQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[1000px]" label="Liste hazırlanıyor…" />}
+      {operationsQuery.error && <ErrorState className="mx-auto max-w-[1000px]" message={<>Liste hazırlanamadı: {operationsQuery.error.message}</>} onAction={() => operationsQuery.refetch()} />}
 
       {summary && <main className="print-document mx-auto max-w-[1000px] rounded-xl border border-slate-200 bg-white p-8 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex items-end justify-between gap-6 border-b-2 border-slate-900 pb-5">

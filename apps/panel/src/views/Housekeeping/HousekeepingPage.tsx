@@ -10,7 +10,9 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -139,7 +141,8 @@ export function HousekeepingPage() {
           searchPlaceholder="Oda ara"
         />
       </div>
-      {roomsQuery.isLoading && <p className="text-sm text-slate-500">Odalar yükleniyor…</p>}
+      {roomsQuery.isLoading && <LoadingState label="Odalar yükleniyor…" className="min-h-64" />}
+      {roomsQuery.error && <ErrorState message={<>Odalar yüklenemedi: {roomsQuery.error.message}</>} onAction={() => roomsQuery.refetch()} />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
         {visibleRooms.map((room) => {
           const status = room.housekeepingStatus ?? "clean";
@@ -191,7 +194,7 @@ export function HousekeepingPage() {
           );
         })}
       </div>
-      {!roomsQuery.isLoading && visibleRooms.length === 0 && <EmptyState title="Bu durumda oda bulunmuyor" description="Aramayı veya durum filtresini değiştirerek diğer odaları görüntüleyin." icon={<BedDouble size={28} />} />}
+      {!roomsQuery.isLoading && !roomsQuery.error && visibleRooms.length === 0 && <EmptyState title="Bu durumda oda bulunmuyor" description="Aramayı veya durum filtresini değiştirerek diğer odaları görüntüleyin." icon={<BedDouble size={28} />} />}
       <HousekeepingHistoryDrawer room={historyRoom} open={Boolean(historyRoom)} onOpenChange={(open) => { if (!open) setHistoryRoom(null); }} timezone={property?.timezone ?? "Europe/Istanbul"} />
     </PageContainer>
   );

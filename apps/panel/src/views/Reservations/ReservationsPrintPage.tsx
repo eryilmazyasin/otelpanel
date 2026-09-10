@@ -7,6 +7,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { ReservationListResponse } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -65,8 +67,8 @@ export function ReservationsPrintPage() {
         <Button variant="secondary" disabled={!reservationsQuery.data} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
-      {reservationsQuery.isLoading && <div className="mx-auto max-w-[1120px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Rezervasyon listesi hazırlanıyor…</div>}
-      {reservationsQuery.error && <div className="mx-auto max-w-[1120px] rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Liste hazırlanamadı: {reservationsQuery.error.message}</div>}
+      {reservationsQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[1120px]" label="Rezervasyon listesi hazırlanıyor…" />}
+      {reservationsQuery.error && <ErrorState className="mx-auto max-w-[1120px]" message={<>Liste hazırlanamadı: {reservationsQuery.error.message}</>} onAction={() => reservationsQuery.refetch()} />}
 
       {reservationsQuery.data && <main className="print-document mx-auto max-w-[1120px] rounded-xl border border-slate-200 bg-white p-8 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex items-end justify-between gap-6 border-b-2 border-slate-900 pb-5">

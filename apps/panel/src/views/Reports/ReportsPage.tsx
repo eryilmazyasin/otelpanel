@@ -11,7 +11,9 @@ import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { Select } from "../../components/ui/Select.js";
 import { apiRequest } from "../../lib/api.js";
 import { getBookingSourceLabel } from "../../lib/bookingSource.js";
@@ -100,8 +102,8 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {activeReport === "occupancy" && forecastQuery.isLoading && <div className="rounded-xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">Doluluk görünümü hazırlanıyor…</div>}
-      {activeReport === "occupancy" && forecastQuery.error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Doluluk görünümü yüklenemedi: {forecastQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => forecastQuery.refetch()}>Tekrar dene</Button></div>}
+      {activeReport === "occupancy" && forecastQuery.isLoading && <LoadingState label="Doluluk görünümü hazırlanıyor…" />}
+      {activeReport === "occupancy" && forecastQuery.error && <ErrorState message={<>Doluluk görünümü yüklenemedi: {forecastQuery.error.message}</>} onAction={() => forecastQuery.refetch()} />}
 
       {activeReport === "occupancy" && forecast && <>
         <section id="occupancy" className="rounded-xl bg-white shadow-sm" aria-labelledby="occupancy-forecast-title">
@@ -139,8 +141,8 @@ export function ReportsPage() {
           </div>
         </div>
         {!sourceRangeIsValid && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Bitiş tarihi başlangıç tarihinden önce olamaz.</div>}
-        {sourceRangeIsValid && sourcePerformanceQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Kaynak performansı hazırlanıyor…</div>}
-        {sourcePerformanceQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Kaynak performansı yüklenemedi: {sourcePerformanceQuery.error.message}</div>}
+        {sourceRangeIsValid && sourcePerformanceQuery.isLoading && <LoadingState label="Kaynak performansı hazırlanıyor…" />}
+        {sourcePerformanceQuery.error && <ErrorState message={<>Kaynak performansı yüklenemedi: {sourcePerformanceQuery.error.message}</>} onAction={() => sourcePerformanceQuery.refetch()} />}
         {sourcePerformance && <>
           <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <article className="rounded-xl bg-white p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><Route size={14} />Rezervasyon</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{sourcePerformance.totals.bookingCount}</p></article>
@@ -169,8 +171,8 @@ export function ReportsPage() {
         <div className="mb-3 flex items-end justify-between gap-3">
           <div><h2 id="open-balances-title" className="m-0 text-base font-semibold text-slate-900">Açık bakiyeler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Tahsilat veya iade işlemi bekleyen açık folyolar.</p></div>
         </div>
-        {openBalancesQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Açık bakiyeler yükleniyor…</div>}
-        {openBalancesQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Açık bakiyeler yüklenemedi: {openBalancesQuery.error.message}</div>}
+        {openBalancesQuery.isLoading && <LoadingState label="Açık bakiyeler yükleniyor…" />}
+        {openBalancesQuery.error && <ErrorState message={<>Açık bakiyeler yüklenemedi: {openBalancesQuery.error.message}</>} onAction={() => openBalancesQuery.refetch()} />}
         {openBalances && <>
           <div className="mb-3 grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl bg-orange-50 p-4"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-700"><ArrowDownToLine size={14} />Tahsil edilecek</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{formatReportMoney(openBalances.totalReceivableMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-orange-700">{openBalances.receivableCount} açık folyo</p></article>
@@ -204,7 +206,7 @@ export function ReportsPage() {
           </div> : <EmptyState className="mt-3 p-8" title={hasBalanceFilters ? "Filtrelerle eşleşen açık bakiye yok" : "Açık bakiye bulunmuyor"} description={hasBalanceFilters ? "Aramayı veya bakiye filtresini temizleyerek tüm folyoları görün." : "Tahsilat ya da iade bekleyen folyolar burada görünecek."} icon={<WalletCards size={27} />} actions={hasBalanceFilters ? <Button size="sm" variant="secondary" onClick={() => { setBalanceFilter("all"); setBalanceSearch(""); }}>Filtreleri temizle</Button> : undefined} />}
         </>}
       </section>}
-      {bookingQuery.error && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Rezervasyon detayı açılamadı: {bookingQuery.error.message}</div>}
+      {bookingQuery.error && <ErrorState className="mt-3" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
       <ReservationDrawer booking={bookingQuery.data ?? null} selection={null} rooms={roomsQuery.data ?? []} open={Boolean(selectedBookingId && bookingQuery.data)} onOpenChange={(open) => { if (!open) setSelectedBookingId(null); }} />
     </PageContainer>
   );

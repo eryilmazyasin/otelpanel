@@ -13,7 +13,9 @@ import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { PrintMenu } from "../../components/ui/PrintMenu.js";
 import { Select } from "../../components/ui/Select.js";
 import { ApiClientError, apiRequest } from "../../lib/api.js";
@@ -216,8 +218,8 @@ export function ReservationsPage() {
 
       <section className="mb-4 rounded-xl bg-white p-4 shadow-sm" aria-labelledby="upcoming-reservations-title">
         <div><h2 id="upcoming-reservations-title" className="m-0 text-sm font-semibold text-slate-900">7 günlük rezervasyon akışı</h2><p className="mb-0 mt-0.5 text-xs text-slate-500">{upcomingSummary && sevenDayArrivalEnd ? `${formatDate(upcomingSummary.businessDate)} – ${formatDate(sevenDayArrivalEnd)} · ` : ""}Planlanan geliş ve çıkışlara göre hızlı filtreler</p></div>
-        {upcomingSummaryQuery.isLoading && <p className="mb-0 mt-4 text-sm text-slate-500">Yaklaşan rezervasyonlar yükleniyor…</p>}
-        {upcomingSummaryQuery.error && <p className="mb-0 mt-4 text-sm text-red-600">Yaklaşan rezervasyon özeti yüklenemedi.</p>}
+        {upcomingSummaryQuery.isLoading && <LoadingState embedded className="mt-3 min-h-24 p-4" label="Yaklaşan rezervasyonlar yükleniyor…" />}
+        {upcomingSummaryQuery.error && <ErrorState className="mt-3" message="Yaklaşan rezervasyon özeti yüklenemedi." onAction={() => upcomingSummaryQuery.refetch()} />}
         {upcomingSummary && <div className="mt-4 grid gap-3 lg:grid-cols-2">
           <article className="rounded-xl bg-violet-50/70 p-3"><div className="mb-2 flex items-center gap-2 text-violet-800"><CalendarClock size={16} /><h3 className="m-0 text-xs font-semibold uppercase tracking-wide">Geliş rezervasyonları</h3></div><div className="grid grid-cols-3 gap-2">
             <button type="button" disabled={(upcomingSummary.days[0]?.bookingCount ?? 0) === 0} onClick={() => filterByArrivalRange(upcomingSummary.businessDate, upcomingSummary.businessDate)} className={cn("focus-ring rounded-lg bg-white/80 px-2.5 py-2 text-left transition hover:bg-white disabled:cursor-default disabled:opacity-50", arrivalFrom === upcomingSummary.businessDate && arrivalTo === upcomingSummary.businessDate && "ring-2 ring-violet-500")}><span className="block text-[11px] font-medium text-violet-700">Bugün</span><strong className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">{upcomingSummary.days[0]?.bookingCount ?? 0}</strong><span className="text-[10px] text-slate-500">{(upcomingSummary.days[0]?.bookingCount ?? 0) === 0 ? "Geliş yok" : "rezervasyon"}</span></button>
@@ -267,10 +269,10 @@ export function ReservationsPage() {
           </>}
         />
       </div>
-      {reservationsQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Rezervasyonlar yükleniyor…</div>}
-      {reservationsQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{reservationsQuery.error.message}</div>}
-      {detailOpenError && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>{detailOpenError}</span><Button size="sm" variant="secondary" onClick={() => setDetailOpenError(null)}>Kapat</Button></div>}
-      {bookingQuery.error && !detailOpenError && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => bookingQuery.refetch()}>Tekrar dene</Button></div>}
+      {reservationsQuery.isLoading && <LoadingState label="Rezervasyonlar yükleniyor…" />}
+      {reservationsQuery.error && <ErrorState message={reservationsQuery.error.message} onAction={() => reservationsQuery.refetch()} />}
+      {detailOpenError && <ErrorState className="mb-4" message={detailOpenError} actionLabel="Kapat" onAction={() => setDetailOpenError(null)} />}
+      {bookingQuery.error && !detailOpenError && <ErrorState className="mb-4" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
 
       {!reservationsQuery.isLoading && !reservationsQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">

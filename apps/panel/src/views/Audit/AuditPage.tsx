@@ -6,6 +6,8 @@ import type { AuditLogEntry } from "@otelpanel/contracts";
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { formatAuditDateTime, getAuditActionLabel, getAuditEntityLabel } from "./auditPresentation.js";
@@ -28,8 +30,8 @@ export function AuditPage() {
           <div className="grid size-10 place-items-center rounded-lg bg-teal-50 text-teal-700"><History size={19} /></div>
         </div>
 
-        {activityQuery.isLoading && <p className="m-0 p-8 text-center text-sm text-slate-500">İşlem geçmişi yükleniyor…</p>}
-        {activityQuery.error && <p role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">İşlem geçmişi yüklenemedi: {activityQuery.error.message}</p>}
+        {activityQuery.isLoading && <LoadingState embedded label="İşlem geçmişi yükleniyor…" />}
+        {activityQuery.error && <ErrorState className="m-4" message={<>İşlem geçmişi yüklenemedi: {activityQuery.error.message}</>} onAction={() => activityQuery.refetch()} />}
         {activityQuery.data?.length === 0 && <EmptyState embedded title="Henüz kayıtlı işlem bulunmuyor" description="Yönetim ve operasyon değişiklikleri yapıldığında burada listelenecek." icon={<History size={28} />} />}
         {activityQuery.data && activityQuery.data.length > 0 && <>
           <div className="hidden lg:block">

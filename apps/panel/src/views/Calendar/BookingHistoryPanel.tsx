@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import type { BookingHistoryEntry } from "@otelpanel/contracts";
 
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import type { BookingHistoryPanelProps } from "./BookingHistoryPanel.types.js";
@@ -36,8 +38,8 @@ export function BookingHistoryPanel({ bookingId, currency, timezone }: BookingHi
         <ChevronDown className={cn("shrink-0 text-slate-400 transition-transform", isOpen && "rotate-180")} size={16} />
       </button>
       {isOpen && <div id={`booking-history-${bookingId}`} className="border-t border-slate-200 bg-white px-3 py-1">
-        {historyQuery.isPending && <p className="my-4 text-center text-xs text-slate-500">İşlem geçmişi yükleniyor…</p>}
-        {historyQuery.error && <p className="my-4 text-center text-xs text-red-600">{historyQuery.error.message}</p>}
+        {historyQuery.isPending && <LoadingState embedded className="min-h-24 p-3" label="İşlem geçmişi yükleniyor…" />}
+        {historyQuery.error && <ErrorState className="my-3" message={historyQuery.error.message} onAction={() => { void historyQuery.refetch(); }} />}
         {historyQuery.data?.length === 0 && <p className="my-4 text-center text-xs text-slate-500">Bu rezervasyon için kayıtlı işlem bulunmuyor.</p>}
         {historyQuery.data && historyQuery.data.length > 0 && <ol className="m-0 divide-y divide-slate-100 p-0">
           {historyQuery.data.map((entry) => {

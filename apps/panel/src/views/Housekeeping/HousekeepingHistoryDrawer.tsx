@@ -4,6 +4,8 @@ import { Clock3 } from "lucide-react";
 import type { HousekeepingStatus, RoomHousekeepingHistoryEntry } from "@otelpanel/contracts";
 
 import { Drawer } from "../../components/ui/Drawer.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import type { HousekeepingHistoryDrawerProps } from "./HousekeepingHistoryDrawer.types.js";
 
@@ -33,8 +35,8 @@ export function HousekeepingHistoryDrawer({ room, open, onOpenChange, timezone }
 
   return (
     <Drawer title={`${room?.name ?? "Oda"} temizlik geçmişi`} description="Son 20 durum değişikliği" open={open} onOpenChange={onOpenChange}>
-      {historyQuery.isPending && <p className="my-8 text-center text-sm text-slate-500">Geçmiş yükleniyor…</p>}
-      {historyQuery.error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{historyQuery.error.message}</p>}
+      {historyQuery.isPending && <LoadingState embedded className="min-h-32 p-4" label="Geçmiş yükleniyor…" />}
+      {historyQuery.error && <ErrorState message={historyQuery.error.message} onAction={() => { void historyQuery.refetch(); }} />}
       {historyQuery.data?.length === 0 && <p className="my-8 text-center text-sm text-slate-500">Bu oda için kayıtlı temizlik hareketi bulunmuyor.</p>}
       {historyQuery.data && historyQuery.data.length > 0 && (
         <ol className="m-0 divide-y divide-slate-100 p-0">

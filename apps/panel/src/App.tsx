@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthBootstrap } from "./components/AuthBootstrap.js";
 import { AppLayout } from "./components/layout/AppLayout.js";
 import { ConfirmationProvider } from "./components/ui/ConfirmationProvider.js";
+import { LoadingState } from "./components/ui/LoadingState.js";
 import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
 
@@ -37,12 +38,12 @@ function AppRoutes() {
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping);
 
   if (isBootstrapping) {
-    return <div className="grid min-h-screen place-items-center text-sm text-slate-500">OtelPanel hazırlanıyor…</div>;
+    return <LoadingState embedded className="min-h-screen" label="OtelPanel hazırlanıyor…" />;
   }
   if (!session) return <Routes><Route path="*" element={<LoginPage />} /></Routes>;
 
   return (
-    <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-sm text-slate-500">Ekran yükleniyor…</div>}>
+    <Suspense fallback={<LoadingState embedded className="min-h-[50vh]" label="Ekran yükleniyor…" />}>
       <Routes>
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/cashier/print" element={session.role !== "housekeeping" ? <CashierPrintPage /> : <Navigate to="/housekeeping" replace />} />

@@ -8,6 +8,8 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { Select } from "../../components/ui/Select.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
@@ -75,7 +77,7 @@ export function TeamPage() {
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
       <PageHeader eyebrow="Ayarlar" title="Ekip ve yetkiler" description="Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin." icon={<UsersRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>} />
 
-      {membersQuery.error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Ekip bilgileri yüklenemedi: {membersQuery.error.message}</div>}
+      {membersQuery.error && <ErrorState message={<>Ekip bilgileri yüklenemedi: {membersQuery.error.message}</>} onAction={() => membersQuery.refetch()} />}
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
@@ -86,7 +88,7 @@ export function TeamPage() {
           <div className="grid size-10 place-items-center rounded-lg bg-teal-50 text-teal-700"><UsersRound size={19} /></div>
         </div>
 
-        {membersQuery.isLoading && <p className="m-0 p-8 text-center text-sm text-slate-500">Kullanıcılar yükleniyor…</p>}
+        {membersQuery.isLoading && <LoadingState embedded label="Kullanıcılar yükleniyor…" />}
         {!membersQuery.isLoading && members.length === 0 && <EmptyState embedded title="Henüz ekip üyesi bulunmuyor" description="Tesiste görev alacak kullanıcıları davet ederek başlayın." icon={<UsersRound size={28} />} actions={<Button size="sm" variant="secondary" onClick={() => setCreateDrawerOpen(true)}><Plus size={14} />Kullanıcı ekle</Button>} />}
         {members.length > 0 && <>
           <div className="hidden lg:block">

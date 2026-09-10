@@ -6,7 +6,9 @@ import { useState } from "react";
 
 import { Button } from "../../components/ui/Button.js";
 import { Drawer } from "../../components/ui/Drawer.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { IdentityReveal } from "../../components/ui/IdentityReveal.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -56,8 +58,8 @@ export function CustomerDrawer({ customer, propertyId, open, onOpenChange }: Cus
 
   return (
     <Drawer title={detail ? `${detail.firstName} ${detail.lastName}` : customer ? `${customer.firstName} ${customer.lastName}` : "Misafir"} description="İletişim ve konaklama geçmişi" open={open} onOpenChange={closeSafely}>
-      {detailQuery.isLoading && <p className="text-sm text-slate-500">Misafir bilgileri yükleniyor…</p>}
-      {detailQuery.error && <p className="text-sm text-red-600">{detailQuery.error.message}</p>}
+      {detailQuery.isLoading && <LoadingState embedded className="min-h-32 p-4" label="Misafir bilgileri yükleniyor…" />}
+      {detailQuery.error && <ErrorState message={detailQuery.error.message} onAction={() => { void detailQuery.refetch(); }} />}
       {detail && (isEditing ? (
         <CustomerEditForm
           customer={detail}

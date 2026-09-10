@@ -5,6 +5,8 @@ import { Link, useParams } from "react-router-dom";
 import type { FolioStatement } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { formatStatementDate, formatStatementDateTime, formatStatementMoney, getStatementBalanceLabel, getStatementEntryLabel, getStatementEntrySign, folioStatementStatusLabels } from "./folioStatementPresentation.js";
 
@@ -25,8 +27,8 @@ export function FolioStatementPage() {
         <Button variant="secondary" disabled={!statement} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
-      {statementQuery.isLoading && <div className="mx-auto max-w-[900px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Hesap dökümü hazırlanıyor…</div>}
-      {statementQuery.error && <div className="mx-auto max-w-[900px] rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Hesap dökümü hazırlanamadı: {statementQuery.error.message}</div>}
+      {statementQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[900px]" label="Hesap dökümü hazırlanıyor…" />}
+      {statementQuery.error && <ErrorState className="mx-auto max-w-[900px]" message={<>Hesap dökümü hazırlanamadı: {statementQuery.error.message}</>} onAction={() => statementQuery.refetch()} />}
 
       {statement && <main className="print-document mx-auto max-w-[900px] rounded-xl border border-slate-200 bg-white p-8 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-6">

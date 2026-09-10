@@ -5,6 +5,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { getBusinessDate, type DailyCashSummary } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate } from "./cashierDate.js";
@@ -33,8 +35,8 @@ export function CashierPrintPage() {
         <Button variant="secondary" disabled={!summary} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
       </div>
 
-      {summaryQuery.isLoading && <div className="mx-auto max-w-[1120px] rounded-xl bg-white p-10 text-center text-sm text-slate-500">Kasa hareketleri hazırlanıyor…</div>}
-      {summaryQuery.error && <div className="mx-auto max-w-[1120px] rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Kasa hareketleri hazırlanamadı: {summaryQuery.error.message}</div>}
+      {summaryQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[1120px]" label="Kasa hareketleri hazırlanıyor…" />}
+      {summaryQuery.error && <ErrorState className="mx-auto max-w-[1120px]" message={<>Kasa hareketleri hazırlanamadı: {summaryQuery.error.message}</>} onAction={() => summaryQuery.refetch()} />}
 
       {summary && <main className="print-document mx-auto max-w-[1120px] rounded-xl border border-slate-200 bg-white p-8 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex items-end justify-between gap-6 border-b-2 border-slate-900 pb-5">

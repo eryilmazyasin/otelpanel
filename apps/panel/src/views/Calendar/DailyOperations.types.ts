@@ -12,4 +12,5 @@ export type DailyOperationsProps = {
   summary: DailyOperationsSummary | undefined;
   isLoading: boolean;
   hasError: boolean;
+  onRetry: () => void;
 };

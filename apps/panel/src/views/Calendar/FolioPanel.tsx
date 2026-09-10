@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button.js";
 import { CollapsibleSection } from "../../components/ui/CollapsibleSection.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import type { MoneyInputValue } from "../../components/ui/MoneyInput.types.js";
 import { Select } from "../../components/ui/Select.js";
@@ -87,8 +89,9 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
     setAmount(getDefaultFolioPaymentAmount(folioBalanceMinor));
   }, [activeEntryMode, folioBalanceMinor]);
 
-  if (folioQuery.isLoading) return <p className="text-sm text-slate-500">Folyo yükleniyor…</p>;
-  if (!folio) return <p className="text-sm text-red-600">Folyo görüntülenemedi.</p>;
+  if (folioQuery.isLoading) return <LoadingState embedded className="min-h-32 p-4" label="Folyo yükleniyor…" />;
+  if (folioQuery.error) return <ErrorState message={folioQuery.error.message} onAction={() => { void folioQuery.refetch(); }} />;
+  if (!folio) return <ErrorState message="Folyo görüntülenemedi." onAction={() => { void folioQuery.refetch(); }} />;
   const amountMinor = BigInt(Math.round(Number(amount || 0) * 100));
   const refundExceedsAvailable = amountMinor > BigInt(folio.refundableMinor);
   const reversalEntry = folio.entries.find((entry) => entry.id === reversalEntryId) ?? null;

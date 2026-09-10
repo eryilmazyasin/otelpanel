@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { getBusinessDate } from '@otelpanel/contracts';
 import { addDays, format, startOfDay, subDays } from 'date-fns';
 import { PageContainer } from '../../components/layout/PageContainer.js';
+import { ErrorState } from '../../components/ui/ErrorState.js';
+import { LoadingState } from '../../components/ui/LoadingState.js';
 import { apiRequest } from '../../lib/api.js';
 import { cn } from '../../lib/cn.js';
 import { useAuthStore } from '../../store/auth.js';
@@ -114,6 +116,7 @@ export function CalendarPage() {
         summary={operationsQuery.data}
         isLoading={operationsQuery.isLoading}
         hasError={Boolean(operationsQuery.error)}
+        onRetry={() => { void operationsQuery.refetch(); }}
       />
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-200/50">
         <CalendarToolbar
@@ -156,20 +159,8 @@ export function CalendarPage() {
           </div>
         )}
         <div className="pt-3">
-          {(roomsQuery.isLoading ||
-            bookingsQuery.isLoading ||
-            outOfServiceQuery.isLoading) && (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-              Takvim yükleniyor…
-            </div>
-          )}
-          {(roomsQuery.error ||
-            bookingsQuery.error ||
-            outOfServiceQuery.error) && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              Takvim yüklenemedi. API bağlantısını kontrol edin.
-            </div>
-          )}
+          {(roomsQuery.isLoading || bookingsQuery.isLoading || outOfServiceQuery.isLoading) && <LoadingState label="Takvim yükleniyor…" className="min-h-72" />}
+          {(roomsQuery.error || bookingsQuery.error || outOfServiceQuery.error) && <ErrorState message="Takvim yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin." onAction={() => { void Promise.all([roomsQuery.refetch(), bookingsQuery.refetch(), outOfServiceQuery.refetch()]); }} />}
           {roomsQuery.data &&
             bookingsQuery.data &&
             (view === "tape"

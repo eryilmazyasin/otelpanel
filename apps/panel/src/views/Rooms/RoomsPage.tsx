@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, CalendarOff, CircleAlert, DoorOpen, Pencil, Plus, Users } from "lucide-react";
+import { BedDouble, CalendarOff, DoorOpen, Pencil, Plus, Users } from "lucide-react";
 import { useState } from "react";
 
 import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
@@ -10,6 +10,8 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -123,11 +125,14 @@ export function RoomsPage() {
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
       <PageHeader eyebrow="Ayarlar" title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
 
-      {(statusMutation.error || cancelOutOfServiceMutation.error || outOfServiceQuery.error) && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <CircleAlert size={17} /> {(statusMutation.error ?? cancelOutOfServiceMutation.error ?? outOfServiceQuery.error)?.message}
-        </div>
-      )}
+      {(statusMutation.error || cancelOutOfServiceMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error) && <ErrorState
+        message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error)?.message}
+        onAction={() => {
+          statusMutation.reset();
+          cancelOutOfServiceMutation.reset();
+          void Promise.all([roomTypesQuery.refetch(), roomsQuery.refetch(), outOfServiceQuery.refetch()]);
+        }}
+      />}
 
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[320px_1fr]">
         <section className="h-fit rounded-xl border border-slate-200 bg-white">
@@ -138,6 +143,7 @@ export function RoomsPage() {
             </div>
             <Button size="sm" variant="secondary" onClick={openNewRoomType}><Plus size={14} /> Ekle</Button>
           </div>
+          {roomTypesQuery.isLoading && <LoadingState embedded className="min-h-32" label="Oda tipleri yükleniyor…" />}
           <div className="divide-y divide-slate-100">
             {roomTypes.map((roomType) => (
               <button key={roomType.id} onClick={() => openRoomType(roomType)} className="focus-ring flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-slate-50">
@@ -161,6 +167,7 @@ export function RoomsPage() {
             </div>
             <DoorOpen size={19} className="text-slate-400" />
           </div>
+          {roomsQuery.isLoading && <LoadingState embedded label="Odalar yükleniyor…" />}
           {rooms.length > 0 && <>
             <div className="hidden lg:block">
             <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -209,6 +216,7 @@ export function RoomsPage() {
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
         </div>
+        {outOfServiceQuery.isLoading && <LoadingState embedded label="Satış dışı dönemler yükleniyor…" />}
         {outOfServiceEntries.length > 0 && <>
           <div className="hidden lg:block">
           <table className="w-full table-fixed border-collapse text-left text-sm">

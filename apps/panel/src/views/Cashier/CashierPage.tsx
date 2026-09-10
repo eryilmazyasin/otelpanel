@@ -10,6 +10,8 @@ import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
@@ -82,8 +84,8 @@ export function CashierPage() {
         </div>
       </div>
 
-      {summaryQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Kasa özeti yükleniyor…</div>}
-      {summaryQuery.error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Kasa özeti yüklenemedi: {summaryQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => summaryQuery.refetch()}>Tekrar dene</Button></div>}
+      {summaryQuery.isLoading && <LoadingState label="Kasa özeti yükleniyor…" />}
+      {summaryQuery.error && <ErrorState message={<>Kasa özeti yüklenemedi: {summaryQuery.error.message}</>} onAction={() => summaryQuery.refetch()} />}
 
       {summary && <>
         <section className="grid gap-3 md:grid-cols-3" aria-label="Günlük kasa toplamları">

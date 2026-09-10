@@ -8,7 +8,9 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { PrintMenu } from "../../components/ui/PrintMenu.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -108,10 +110,10 @@ export function OperationsPage() {
         />
       </div>
 
-      {operationsQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Operasyonlar yükleniyor…</div>}
-      {operationsQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{operationsQuery.error.message}</div>}
-      {bookingQuery.error && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</span><Button size="sm" variant="secondary" onClick={() => bookingQuery.refetch()}>Tekrar dene</Button></div>}
-      {actionMutation.error && !noShowOperation && !checkoutOperation && <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>İşlem tamamlanamadı: {actionMutation.error.message}</span><Button size="sm" variant="secondary" onClick={() => actionMutation.reset()}>Kapat</Button></div>}
+      {operationsQuery.isLoading && <LoadingState label="Operasyonlar yükleniyor…" />}
+      {operationsQuery.error && <ErrorState message={operationsQuery.error.message} onAction={() => operationsQuery.refetch()} />}
+      {bookingQuery.error && <ErrorState className="mb-4" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
+      {actionMutation.error && !noShowOperation && !checkoutOperation && <ErrorState className="mb-4" message={<>İşlem tamamlanamadı: {actionMutation.error.message}</>} actionLabel="Kapat" onAction={() => actionMutation.reset()} />}
 
       {!operationsQuery.isLoading && !operationsQuery.error && result.items.length > 0 && <div className="grid gap-3 lg:grid-cols-2">
         {result.items.map((operation) => {

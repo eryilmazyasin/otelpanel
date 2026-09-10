@@ -10,7 +10,9 @@ import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
+import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
+import { LoadingState } from "../../components/ui/LoadingState.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -72,8 +74,8 @@ export function CustomersPage() {
         />
       </div>
 
-      {customersQuery.isLoading && <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Misafirler yükleniyor…</div>}
-      {customersQuery.error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{customersQuery.error.message}</div>}
+      {customersQuery.isLoading && <LoadingState label="Misafirler yükleniyor…" />}
+      {customersQuery.error && <ErrorState message={customersQuery.error.message} onAction={() => customersQuery.refetch()} />}
 
       {!customersQuery.isLoading && !customersQuery.error && items.length > 0 && <>
         <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
