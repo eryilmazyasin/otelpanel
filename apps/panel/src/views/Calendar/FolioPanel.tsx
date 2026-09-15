@@ -55,6 +55,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
       setPaymentMethod("");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["daily-cash-summary"] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-history", bookingId] }),
@@ -71,6 +72,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
       setReversalEntryId(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
         queryClient.invalidateQueries({ queryKey: ["booking-history", bookingId] }),
       ]);
