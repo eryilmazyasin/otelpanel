@@ -183,9 +183,9 @@ export function RoomsPage() {
                     <td className="px-4 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span></td>
                     <td className="px-4 py-4">
                       <div className="flex items-center justify-end gap-1">
-                        <Button size="sm" variant="ghost" className="px-2" onClick={() => openRoom(room)}><Pencil size={14} /><span className="hidden xl:inline">Düzenle</span></Button>
-                        <Button size="sm" variant="ghost" className="px-2" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} /><span className="hidden xl:inline">Satış dışı</span></Button>
-                        <Button size="sm" variant="secondary" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
+                        <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0 2xl:w-auto 2xl:px-2" aria-label={`${room.name} odasını düzenle`} title="Düzenle" onClick={() => openRoom(room)}><Pencil size={14} /><span className="hidden 2xl:inline">Düzenle</span></Button>
+                        <Button size="sm" variant="ghost" className="size-8 shrink-0 p-0 2xl:w-auto 2xl:px-2" aria-label={`${room.name} odasını satış dışı bırak`} title="Satış dışı bırak" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} /><span className="hidden 2xl:inline">Satış dışı</span></Button>
+                        <Button size="sm" variant="secondary" className="w-24 shrink-0 whitespace-nowrap" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
                       </div>
                     </td>
                   </tr>
@@ -202,7 +202,7 @@ export function RoomsPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
                   <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} />Düzenle</Button>
                   <Button size="sm" variant="ghost" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} />Satış dışı</Button>
-                  <Button size="sm" variant="secondary" className="ml-auto" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
+                  <Button size="sm" variant="secondary" className="ml-auto w-24 shrink-0 whitespace-nowrap" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
                 </div>
               </article>)}
             </div>
