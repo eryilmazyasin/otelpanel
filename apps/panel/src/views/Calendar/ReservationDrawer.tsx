@@ -38,6 +38,7 @@ import { StayExtensionDialog } from "./StayExtensionDialog.js";
 import type { StayExtensionRoomInput } from "./StayExtensionDialog.types.js";
 import { StayShorteningDialog } from "./StayShorteningDialog.js";
 import type { StayShorteningInput } from "./StayShorteningDialog.types.js";
+import { cancelledBookingStyles } from "./bookingStatusStyles.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { getFolioBalanceSummary, hasNonZeroFolioBalance } from "./folioBalance.js";
@@ -377,7 +378,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           <p className="m-0 text-xs font-semibold">{booking.isImportantNote ? "Önemli resepsiyon notu" : "Resepsiyon notu"}</p>
           <p className="mb-0 mt-1 whitespace-pre-wrap text-sm leading-5">{booking.notes}</p>
         </div>}
-        {booking.status === "cancelled" && <section className="mt-4 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-900">
+        {booking.status === "cancelled" && <section className={cn("mt-4 rounded-lg border p-3 text-sm", cancelledBookingStyles.panel, cancelledBookingStyles.strongText)}>
           <p className="m-0 font-semibold">İptal bilgisi</p>
           <p className="mb-0 mt-1 text-xs leading-5">Neden: {booking.cancellationReason ? cancellationReasonLabels[booking.cancellationReason] : "Kaydedilmemiş"}</p>
           {booking.cancellationNote && <p className="mb-0 mt-1 text-xs leading-5">Açıklama: {booking.cancellationNote}</p>}

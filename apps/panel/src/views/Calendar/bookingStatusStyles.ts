@@ -1,5 +1,13 @@
 import type { BookingStatus } from "@otelpanel/contracts";
 
+export const cancelledBookingStyles = {
+  panel: "border-rose-200 bg-rose-50",
+  text: "text-rose-700",
+  strongText: "text-rose-950",
+  badge: "bg-rose-50 text-rose-700",
+  card: "border-l-rose-400 bg-rose-50/30",
+} as const;
+
 export const bookingStatusStyles = {
   confirmed: {
     label: "Onaylandı",
@@ -34,8 +42,8 @@ export const bookingStatusStyles = {
     tape: "border-rose-200 bg-rose-50 text-rose-700",
     dot: "bg-rose-400",
     dotRing: "ring-rose-100",
-    roomBadge: "bg-red-50 text-red-600",
-    roomCard: "border-l-red-400 bg-red-50/30",
+    roomBadge: cancelledBookingStyles.badge,
+    roomCard: cancelledBookingStyles.card,
   },
   no_show: {
     label: "Aksiyon gerekli",
