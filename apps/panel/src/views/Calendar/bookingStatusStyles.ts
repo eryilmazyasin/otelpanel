@@ -1,7 +1,7 @@
 import type { BookingStatus } from "@otelpanel/contracts";
 
 export const cancelledBookingStyles = {
-  panel: "border-rose-200 bg-rose-50",
+  panel: "bg-rose-50",
   text: "text-rose-700",
   strongText: "text-rose-950",
   badge: "bg-rose-50 text-rose-700",

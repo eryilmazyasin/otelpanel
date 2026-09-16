@@ -137,6 +137,8 @@ export function ReportsPage() {
   const averageOccupancyTone = occupancySummary ? getOccupancyTone(occupancySummary.averageRate, occupancySummary.totalSellableRoomNights) : null;
   const openBalances = openBalancesQuery.data;
   const sourcePerformance = sourcePerformanceQuery.data;
+  const sourceCancellationRate = sourcePerformance ? getSourcePerformanceRate(sourcePerformance.totals.cancelledCount, sourcePerformance.totals.bookingCount) : 0;
+  const sourceNoShowRate = sourcePerformance ? getSourcePerformanceRate(sourcePerformance.totals.noShowCount, sourcePerformance.totals.bookingCount) : 0;
   const balanceView = getOpenBalancesView(openBalances?.items ?? [], balanceFilter, deferredBalanceSearch);
   const hasBalanceFilters = balanceFilter !== "all" || balanceSearch.trim().length > 0;
   const isRefreshing = activeReport === "occupancy" ? forecastQuery.isFetching : activeReport === "source-performance" ? sourcePerformanceQuery.isFetching : activeReport === "open-balances" ? openBalancesQuery.isFetching : tgaPreviewMutation.isPending;
@@ -181,22 +183,22 @@ export function ReportsPage() {
           </div>
 
           <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <article className={cn("rounded-xl border p-4", averageOccupancyTone.card)}>
+            <article className={cn("rounded-xl p-4 shadow-sm", averageOccupancyTone.card)}>
               <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs font-medium text-slate-600"><ChartColumn size={15} />7 günlük ortalama</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", averageOccupancyTone.badge)}>{averageOccupancyTone.label}</span></div>
               <strong className={cn("mt-3 block text-2xl font-semibold tabular-nums", averageOccupancyTone.value)}>%{rateFormatter.format(occupancySummary.averageRate)}</strong>
               <p className="mb-0 mt-1 text-[11px] text-slate-500">Toplam satılabilir oda-gece üzerinden</p>
             </article>
-            <article className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-4">
+            <article className="rounded-xl bg-gradient-to-br from-violet-50 to-white p-4 shadow-sm">
               <span className="flex items-center gap-2 text-xs font-medium text-violet-700"><BedDouble size={15} />Rezerve oda-gece</span>
               <strong className="mt-3 block text-2xl font-semibold tabular-nums text-violet-950">{occupancySummary.totalReservedRoomNights}</strong>
               <p className="mb-0 mt-1 text-[11px] text-violet-700/80">{occupancySummary.totalSellableRoomNights} satılabilir oda-gecenin</p>
             </article>
-            <article className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
+            <article className="rounded-xl bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm">
               <span className="flex items-center gap-2 text-xs font-medium text-emerald-700"><DoorOpen size={15} />Kalan kapasite</span>
               <strong className="mt-3 block text-2xl font-semibold tabular-nums text-emerald-950">{occupancySummary.totalAvailableRoomNights}</strong>
               <p className="mb-0 mt-1 text-[11px] text-emerald-700/80">Önümüzdeki 7 günde müsait oda-gece</p>
             </article>
-            <article className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4">
+            <article className="rounded-xl bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm">
               <span className="flex items-center gap-2 text-xs font-medium text-amber-700"><CalendarDays size={15} />En yoğun gün</span>
               <strong className="mt-3 block text-lg font-semibold capitalize text-amber-950">{occupancySummary.busiestDay ? format(new Date(`${occupancySummary.busiestDay.date}T12:00:00`), "d MMMM EEEE", { locale: tr }) : "—"}</strong>
               <p className="mb-0 mt-1 text-[11px] text-amber-700/80">{occupancySummary.busiestDay ? `%${rateFormatter.format(occupancySummary.busiestDay.occupancyRate)} beklenen doluluk` : "Doluluk verisi bulunmuyor"}</p>
@@ -206,7 +208,7 @@ export function ReportsPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             {forecast.days.map((day, index) => {
               const tone = getOccupancyTone(day.occupancyRate, day.sellableRooms);
-              return <article key={day.date} className={cn("relative overflow-hidden rounded-xl border p-4 shadow-sm", tone.card, index === 0 && "ring-2 ring-teal-500/20")}>
+              return <article key={day.date} className={cn("relative overflow-hidden rounded-xl p-4", tone.card, index === 0 && "ring-2 ring-teal-500/20")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="m-0 text-xs font-medium capitalize text-slate-600">{format(new Date(`${day.date}T12:00:00`), "EEE", { locale: tr })}</p>
@@ -240,8 +242,8 @@ export function ReportsPage() {
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div><h2 id="source-performance-title" className="m-0 text-base font-semibold text-slate-900">Rezervasyon kaynakları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Planlanan giriş tarihine göre kaynak hacmi ve kayıp oranları.</p></div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="sm:w-40"><label htmlFor="source-performance-from" className="text-xs font-medium text-slate-600">Giriş başlangıcı</label><DatePicker id="source-performance-from" value={sourceRange.from} maxDate={sourceRange.to} onValueChange={(from) => setSelectedSourceRange({ ...sourceRange, from })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş başlangıcı" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
-            <div className="sm:w-40"><label htmlFor="source-performance-to" className="text-xs font-medium text-slate-600">Giriş bitişi</label><DatePicker id="source-performance-to" value={sourceRange.to} minDate={sourceRange.from} onValueChange={(to) => setSelectedSourceRange({ ...sourceRange, to })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş bitişi" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
+            <div className="sm:w-40 lg:w-48"><label htmlFor="source-performance-from" className="text-xs font-medium text-slate-600">Giriş başlangıcı</label><DatePicker id="source-performance-from" value={sourceRange.from} maxDate={sourceRange.to} onValueChange={(from) => setSelectedSourceRange({ ...sourceRange, from })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş başlangıcı" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
+            <div className="sm:w-40 lg:w-48"><label htmlFor="source-performance-to" className="text-xs font-medium text-slate-600">Giriş bitişi</label><DatePicker id="source-performance-to" value={sourceRange.to} minDate={sourceRange.from} onValueChange={(to) => setSelectedSourceRange({ ...sourceRange, to })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş bitişi" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
           </div>
         </div>
         {!sourceRangeIsValid && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Bitiş tarihi başlangıç tarihinden önce olamaz.</div>}
@@ -249,21 +251,44 @@ export function ReportsPage() {
         {sourcePerformanceQuery.error && <ErrorState message={<>Kaynak performansı yüklenemedi: {sourcePerformanceQuery.error.message}</>} onAction={() => sourcePerformanceQuery.refetch()} />}
         {sourcePerformance && <>
           <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <article className="rounded-xl bg-white p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><Route size={14} />Rezervasyon</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{sourcePerformance.totals.bookingCount}</p></article>
-            <article className="rounded-xl bg-white p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><BedDouble size={14} />Planlanan oda gecesi</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{sourcePerformance.totals.roomNightCount}</p></article>
-            <article className={cn("rounded-xl border p-4", cancelledBookingStyles.panel)}><p className={cn("m-0 flex items-center gap-1.5 text-xs font-medium", cancelledBookingStyles.text)}><Ban size={14} />İptal</p><p className={cn("mb-0 mt-2 text-xl font-semibold tabular-nums", cancelledBookingStyles.strongText)}>{sourcePerformance.totals.cancelledCount}</p><p className={cn("mb-0 mt-1 text-xs", cancelledBookingStyles.text)}>%{rateFormatter.format(getSourcePerformanceRate(sourcePerformance.totals.cancelledCount, sourcePerformance.totals.bookingCount))}</p></article>
-            <article className="rounded-xl bg-orange-100 p-4"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-800"><UserX size={14} />Gelmedi</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{sourcePerformance.totals.noShowCount}</p><p className="mb-0 mt-1 text-xs text-orange-800">%{rateFormatter.format(getSourcePerformanceRate(sourcePerformance.totals.noShowCount, sourcePerformance.totals.bookingCount))}</p></article>
-            <article className="rounded-xl bg-slate-100 p-4"><p className="m-0 text-xs font-medium text-slate-600">Toplam kayıp oranı</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">%{rateFormatter.format(sourcePerformance.totals.lossRate)}</p><p className="mb-0 mt-1 text-xs text-slate-600">İptal + gelmedi</p></article>
+            <article className="flex min-h-32 flex-col rounded-xl bg-gradient-to-br from-blue-50 to-white p-4 shadow-sm">
+              <p className="m-0 flex items-center gap-2 text-xs font-medium text-blue-700"><span className="grid size-7 place-items-center rounded-lg bg-blue-100"><Route size={14} /></span>Rezervasyon</p>
+              <p className="mb-0 mt-3 text-2xl font-semibold tabular-nums text-blue-950">{sourcePerformance.totals.bookingCount}</p>
+              <p className="mb-0 mt-auto pt-1 text-[11px] text-blue-700/80">Seçili dönemdeki toplam kayıt</p>
+            </article>
+            <article className="flex min-h-32 flex-col rounded-xl bg-gradient-to-br from-violet-50 to-white p-4 shadow-sm">
+              <p className="m-0 flex items-center gap-2 text-xs font-medium text-violet-700"><span className="grid size-7 place-items-center rounded-lg bg-violet-100"><BedDouble size={14} /></span>Planlanan oda gecesi</p>
+              <p className="mb-0 mt-3 text-2xl font-semibold tabular-nums text-violet-950">{sourcePerformance.totals.roomNightCount}</p>
+              <p className="mb-0 mt-auto pt-1 text-[11px] text-violet-700/80">Tüm rezervasyon odaları × gece</p>
+            </article>
+            <article className={cn("flex min-h-32 flex-col rounded-xl p-4 shadow-sm", cancelledBookingStyles.panel)}>
+              <p className={cn("m-0 flex items-center gap-2 text-xs font-medium", cancelledBookingStyles.text)}><span className="grid size-7 place-items-center rounded-lg bg-rose-100"><Ban size={14} /></span>İptal</p>
+              <p className={cn("mb-0 mt-3 text-2xl font-semibold tabular-nums", cancelledBookingStyles.strongText)}>{sourcePerformance.totals.cancelledCount}</p>
+              <p className={cn("mb-0 mt-auto pt-1 text-[11px]", cancelledBookingStyles.text)}>%{rateFormatter.format(sourceCancellationRate)} rezervasyon</p>
+            </article>
+            <article className="flex min-h-32 flex-col rounded-xl bg-gradient-to-br from-orange-50 to-white p-4 shadow-sm">
+              <p className="m-0 flex items-center gap-2 text-xs font-medium text-orange-700"><span className="grid size-7 place-items-center rounded-lg bg-orange-100"><UserX size={14} /></span>Gelmedi</p>
+              <p className="mb-0 mt-3 text-2xl font-semibold tabular-nums text-orange-950">{sourcePerformance.totals.noShowCount}</p>
+              <p className="mb-0 mt-auto pt-1 text-[11px] text-orange-700">%{rateFormatter.format(sourceNoShowRate)} rezervasyon</p>
+            </article>
+            <article className="flex min-h-32 flex-col rounded-xl bg-gradient-to-br from-slate-100 to-white p-4 shadow-sm">
+              <p className="m-0 flex items-center gap-2 text-xs font-medium text-slate-600"><span className="grid size-7 place-items-center rounded-lg bg-slate-200"><ChartColumn size={14} /></span>Toplam kayıp oranı</p>
+              <p className="mb-0 mt-3 text-2xl font-semibold tabular-nums text-slate-950">%{rateFormatter.format(sourcePerformance.totals.lossRate)}</p>
+              <div className="mt-auto pt-2">
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={`İptal yüzde ${rateFormatter.format(sourceCancellationRate)}, gelmedi yüzde ${rateFormatter.format(sourceNoShowRate)}`}><span className="bg-rose-500" style={{ width: `${sourceCancellationRate}%` }} /><span className="bg-orange-500" style={{ width: `${sourceNoShowRate}%` }} /></div>
+                <p className="mb-0 mt-1.5 text-[10px] text-slate-500"><span className="text-rose-700">İptal</span> + <span className="text-orange-700">gelmedi</span></p>
+              </div>
+            </article>
           </div>
           {sourcePerformance.sources.length > 0 ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <table className="hidden w-full table-fixed border-collapse text-left lg:table">
-              <thead><tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600"><th className="px-4 py-3">Kaynak</th><th className="px-4 py-3 text-right">Rezervasyon</th><th className="px-4 py-3 text-right">Oda gecesi</th><th className="px-4 py-3 text-right">İptal</th><th className="px-4 py-3 text-right">Gelmedi</th><th className="px-4 py-3 text-right">Toplam kayıp</th></tr></thead>
-              <tbody>{sourcePerformance.sources.map((item) => <tr key={item.source} className="border-b border-slate-100 text-sm last:border-b-0"><td className="px-4 py-3 font-semibold text-slate-900">{getBookingSourceLabel(item.source)}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.bookingCount}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.roomNightCount}</td><td className={cn("px-4 py-3 text-right tabular-nums", cancelledBookingStyles.text)}>{item.cancelledCount} <span className="text-xs opacity-70">(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.noShowCount} <span className="text-xs text-slate-400">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">%{rateFormatter.format(item.lossRate)}</td></tr>)}</tbody>
+              <thead><tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600"><th className="px-4 py-3">Kaynak</th><th className="px-4 py-3 text-right">Rezervasyon</th><th className="px-4 py-3 text-right">Oda gecesi</th><th className="px-4 py-3 text-right text-rose-700">İptal</th><th className="px-4 py-3 text-right text-orange-700">Gelmedi</th><th className="px-4 py-3 text-right">Toplam kayıp</th></tr></thead>
+              <tbody>{sourcePerformance.sources.map((item) => <tr key={item.source} className="border-b border-slate-100 text-sm last:border-b-0"><td className="px-4 py-3 font-semibold text-slate-900">{getBookingSourceLabel(item.source)}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.bookingCount}</td><td className="px-4 py-3 text-right tabular-nums text-slate-700">{item.roomNightCount}</td><td className={cn("px-4 py-3 text-right tabular-nums", cancelledBookingStyles.text)}>{item.cancelledCount} <span className="text-xs opacity-70">(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right tabular-nums text-orange-700">{item.noShowCount} <span className="text-xs opacity-70">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></td><td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">%{rateFormatter.format(item.lossRate)}</td></tr>)}</tbody>
             </table>
             <div className="divide-y divide-slate-100 lg:hidden">
               {sourcePerformance.sources.map((item) => <article key={item.source} className="p-4">
                 <div className="flex items-start justify-between gap-3"><div><p className="m-0 text-sm font-semibold text-slate-900">{getBookingSourceLabel(item.source)}</p><p className="mb-0 mt-1 text-xs text-slate-500">{item.bookingCount} rezervasyon · {item.roomNightCount} oda gecesi</p></div><div className="shrink-0 text-right"><span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">Toplam kayıp</span><strong className="mt-0.5 block text-sm tabular-nums text-slate-900">%{rateFormatter.format(item.lossRate)}</strong></div></div>
-                <div className="mt-3 grid grid-cols-2 gap-2"><div className={cn("rounded-lg border px-3 py-2", cancelledBookingStyles.panel)}><span className={cn("block text-[11px]", cancelledBookingStyles.text)}>İptal</span><strong className={cn("mt-0.5 block text-sm tabular-nums", cancelledBookingStyles.strongText)}>{item.cancelledCount} <span className={cn("text-xs font-normal", cancelledBookingStyles.text)}>(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></strong></div><div className="rounded-lg bg-orange-50 px-3 py-2"><span className="block text-[11px] text-orange-700">Gelmedi</span><strong className="mt-0.5 block text-sm tabular-nums text-orange-950">{item.noShowCount} <span className="text-xs font-normal text-orange-700">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></strong></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2"><div className={cn("rounded-lg px-3 py-2", cancelledBookingStyles.panel)}><span className={cn("block text-[11px]", cancelledBookingStyles.text)}>İptal</span><strong className={cn("mt-0.5 block text-sm tabular-nums", cancelledBookingStyles.strongText)}>{item.cancelledCount} <span className={cn("text-xs font-normal", cancelledBookingStyles.text)}>(%{rateFormatter.format(getSourcePerformanceRate(item.cancelledCount, item.bookingCount))})</span></strong></div><div className="rounded-lg bg-orange-50 px-3 py-2"><span className="block text-[11px] text-orange-700">Gelmedi</span><strong className="mt-0.5 block text-sm tabular-nums text-orange-950">{item.noShowCount} <span className="text-xs font-normal text-orange-700">(%{rateFormatter.format(getSourcePerformanceRate(item.noShowCount, item.bookingCount))})</span></strong></div></div>
               </article>)}
             </div>
           </div> : <EmptyState className="p-8" title="Bu dönemde rezervasyon kaynağı bulunmuyor" description="Tarih aralığını değiştirerek farklı bir dönemi inceleyin." icon={<Route size={27} />} />}
@@ -279,8 +304,8 @@ export function ReportsPage() {
         {openBalancesQuery.error && <ErrorState message={<>Açık bakiyeler yüklenemedi: {openBalancesQuery.error.message}</>} onAction={() => openBalancesQuery.refetch()} />}
         {openBalances && <>
           <div className="mb-3 grid gap-3 sm:grid-cols-2">
-            <article className="rounded-xl bg-orange-50 p-4"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-700"><ArrowDownToLine size={14} />Tahsil edilecek</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{formatReportMoney(openBalances.totalReceivableMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-orange-700">{openBalances.receivableCount} açık folyo</p></article>
-            <article className="rounded-xl bg-slate-100 p-4"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><ArrowUpFromLine size={14} />İade edilecek / fazla ödeme</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{formatReportMoney(openBalances.totalCreditMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-slate-600">{openBalances.creditCount} açık folyo</p></article>
+            <article className="rounded-xl bg-orange-50 p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-700"><ArrowDownToLine size={14} />Tahsil edilecek</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{formatReportMoney(openBalances.totalReceivableMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-orange-700">{openBalances.receivableCount} açık folyo</p></article>
+            <article className="rounded-xl bg-slate-100 p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><ArrowUpFromLine size={14} />İade edilecek / fazla ödeme</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{formatReportMoney(openBalances.totalCreditMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-slate-600">{openBalances.creditCount} açık folyo</p></article>
           </div>
           <FilterToolbar
             options={[

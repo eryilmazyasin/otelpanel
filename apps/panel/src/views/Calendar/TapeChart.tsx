@@ -88,15 +88,18 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                 <span className="text-sm font-semibold text-slate-900">Oda {room.name}</span>
                 <span className="mt-0.5 truncate text-[11px] text-slate-400">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</span>
               </div>
-              {dates.map((date) => (
-                <button
+              {dates.map((date, dateIndex) => {
+                const cellIsUnavailable = visibleOutOfServiceEntries.some(({ starts, ends }) => starts <= dateIndex && ends > dateIndex)
+                  || visibleRoomBookings.some(({ booking, bookingRoom, starts, ends }) => booking.status !== "cancelled" && booking.status !== "no_show" && bookingRoom.occupancyStatus !== "checked_out" && starts <= dateIndex && ends > dateIndex);
+                return <button
                   key={date.toISOString()}
                   style={{ width: dayWidth }}
                   onClick={() => onSelectCell({ roomId: room.id, checkIn: format(date, "yyyy-MM-dd") })}
-                  className={cn("focus-ring group/cell grid shrink-0 place-items-center border-r border-slate-100 transition hover:bg-teal-50/70", isWeekend(date) && "bg-slate-50/50", isSameDay(date, new Date()) && "bg-teal-50/40")}
-                  aria-label={`${room.name}, ${format(date, "d MMMM", { locale: tr })}`}
-                ><Plus size={15} className="text-teal-600 opacity-0 transition group-hover/cell:opacity-60" /></button>
-              ))}
+                  disabled={cellIsUnavailable}
+                  className={cn("focus-ring group/cell grid shrink-0 place-items-center border-r border-slate-100 transition", cellIsUnavailable ? "cursor-default" : "hover:bg-teal-50/70", isWeekend(date) && "bg-slate-50/50", isSameDay(date, new Date()) && "bg-teal-50/40")}
+                  aria-label={`${room.name}, ${format(date, "d MMMM", { locale: tr })}${cellIsUnavailable ? ", dolu" : ""}`}
+                >{!cellIsUnavailable && <Plus size={15} className="text-teal-600 opacity-0 transition group-hover/cell:opacity-60" />}</button>;
+              })}
               {visibleRoomBookings.map(({ booking, bookingRoom, starts, ends }) => {
                 const nights = differenceInCalendarDays(new Date(`${bookingRoom.checkOut}T00:00:00`), new Date(`${bookingRoom.checkIn}T00:00:00`));
                 const nightlyRate = Number(bookingRoom.nightlyRateMinor);
