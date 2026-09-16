@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, ChartColumn, ChevronRight, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, CalendarDays, ChartColumn, ChevronRight, DoorOpen, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaIntegrationStatus, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse, type TgaSubmission } from "@otelpanel/contracts";
@@ -25,6 +25,7 @@ import type { Booking, Room } from "../../types.js";
 import { ReservationDrawer } from "../Calendar/ReservationDrawer.js";
 import { bookingStatusStyles, cancelledBookingStyles } from "../Calendar/bookingStatusStyles.js";
 import type { OpenBalanceFilter, ReportTab, SourcePerformanceDateRange } from "./Reports.types.js";
+import { getOccupancyForecastSummary, getOccupancyTone } from "./occupancyPresentation.js";
 import { formatReportMoney, getOpenBalancesView, openBalanceStatusLabels } from "./openBalancesPresentation.js";
 import { getReportTabFromHash } from "./reportsNavigation.js";
 import { getSourcePerformanceMonthRange, getSourcePerformanceRate } from "./sourcePerformancePresentation.js";
@@ -132,6 +133,8 @@ export function ReportsPage() {
 
   if (!property) return null;
   const forecast = forecastQuery.data;
+  const occupancySummary = forecast ? getOccupancyForecastSummary(forecast.days) : null;
+  const averageOccupancyTone = occupancySummary ? getOccupancyTone(occupancySummary.averageRate, occupancySummary.totalSellableRoomNights) : null;
   const openBalances = openBalancesQuery.data;
   const sourcePerformance = sourcePerformanceQuery.data;
   const balanceView = getOpenBalancesView(openBalances?.items ?? [], balanceFilter, deferredBalanceSearch);
@@ -162,31 +165,75 @@ export function ReportsPage() {
       {activeReport === "occupancy" && forecastQuery.isLoading && <LoadingState label="Doluluk görünümü hazırlanıyor…" />}
       {activeReport === "occupancy" && forecastQuery.error && <ErrorState message={<>Doluluk görünümü yüklenemedi: {forecastQuery.error.message}</>} onAction={() => forecastQuery.refetch()} />}
 
-      {activeReport === "occupancy" && forecast && <>
-        <section id="occupancy" className="rounded-xl bg-white shadow-sm" aria-labelledby="occupancy-forecast-title">
-          <div className="px-5 pb-2 pt-5">
-            <h2 id="occupancy-forecast-title" className="m-0 text-base font-semibold text-slate-900">7 günlük beklenen doluluk</h2>
-            <p className="mb-0 mt-1 text-xs text-slate-500">Onaylı ve devam eden rezervasyonların oda gecelerine göre hesaplanır.</p>
+      {activeReport === "occupancy" && forecast && occupancySummary && averageOccupancyTone && <>
+        <section id="occupancy" aria-labelledby="occupancy-forecast-title">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 id="occupancy-forecast-title" className="m-0 text-base font-semibold text-slate-900">7 günlük beklenen doluluk</h2>
+              <p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Onaylı ve devam eden rezervasyonlara göre kapasite, talep seviyesi ve kalan oda sayısı.</p>
+            </div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-medium text-slate-500" aria-label="Doluluk seviyeleri">
+              <span><i className="mr-1 inline-block size-2 rounded-full bg-blue-500" />Düşük</span>
+              <span><i className="mr-1 inline-block size-2 rounded-full bg-teal-500" />Dengeli</span>
+              <span><i className="mr-1 inline-block size-2 rounded-full bg-amber-500" />Yüksek</span>
+              <span><i className="mr-1 inline-block size-2 rounded-full bg-rose-500" />Dolu</span>
+            </div>
           </div>
-          <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-            {forecast.days.map((day, index) => (
-              <article key={day.date} className="rounded-lg bg-slate-50 p-4">
+
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article className={cn("rounded-xl border p-4", averageOccupancyTone.card)}>
+              <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs font-medium text-slate-600"><ChartColumn size={15} />7 günlük ortalama</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", averageOccupancyTone.badge)}>{averageOccupancyTone.label}</span></div>
+              <strong className={cn("mt-3 block text-2xl font-semibold tabular-nums", averageOccupancyTone.value)}>%{rateFormatter.format(occupancySummary.averageRate)}</strong>
+              <p className="mb-0 mt-1 text-[11px] text-slate-500">Toplam satılabilir oda-gece üzerinden</p>
+            </article>
+            <article className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-4">
+              <span className="flex items-center gap-2 text-xs font-medium text-violet-700"><BedDouble size={15} />Rezerve oda-gece</span>
+              <strong className="mt-3 block text-2xl font-semibold tabular-nums text-violet-950">{occupancySummary.totalReservedRoomNights}</strong>
+              <p className="mb-0 mt-1 text-[11px] text-violet-700/80">{occupancySummary.totalSellableRoomNights} satılabilir oda-gecenin</p>
+            </article>
+            <article className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
+              <span className="flex items-center gap-2 text-xs font-medium text-emerald-700"><DoorOpen size={15} />Kalan kapasite</span>
+              <strong className="mt-3 block text-2xl font-semibold tabular-nums text-emerald-950">{occupancySummary.totalAvailableRoomNights}</strong>
+              <p className="mb-0 mt-1 text-[11px] text-emerald-700/80">Önümüzdeki 7 günde müsait oda-gece</p>
+            </article>
+            <article className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4">
+              <span className="flex items-center gap-2 text-xs font-medium text-amber-700"><CalendarDays size={15} />En yoğun gün</span>
+              <strong className="mt-3 block text-lg font-semibold capitalize text-amber-950">{occupancySummary.busiestDay ? format(new Date(`${occupancySummary.busiestDay.date}T12:00:00`), "d MMMM EEEE", { locale: tr }) : "—"}</strong>
+              <p className="mb-0 mt-1 text-[11px] text-amber-700/80">{occupancySummary.busiestDay ? `%${rateFormatter.format(occupancySummary.busiestDay.occupancyRate)} beklenen doluluk` : "Doluluk verisi bulunmuyor"}</p>
+            </article>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            {forecast.days.map((day, index) => {
+              const tone = getOccupancyTone(day.occupancyRate, day.sellableRooms);
+              return <article key={day.date} className={cn("relative overflow-hidden rounded-xl border p-4 shadow-sm", tone.card, index === 0 && "ring-2 ring-teal-500/20")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="m-0 text-xs font-medium capitalize text-slate-600">{format(new Date(`${day.date}T12:00:00`), "EEE", { locale: tr })}</p>
-                    <p className="mb-0 mt-0.5 text-sm font-semibold text-slate-900">{format(new Date(`${day.date}T12:00:00`), "d MMM", { locale: tr })}</p>
+                    <p className="mb-0 mt-0.5 text-sm font-semibold text-slate-950">{format(new Date(`${day.date}T12:00:00`), "d MMM", { locale: tr })}</p>
                   </div>
-                  {index === 0 && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">Bugün</span>}
+                  {index === 0 && <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-semibold text-white">Bugün</span>}
                 </div>
-                <p className="mb-0 mt-4 text-2xl font-semibold tabular-nums text-slate-900">%{rateFormatter.format(day.occupancyRate)}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-500" style={{ width: `${day.occupancyRate}%` }} /></div>
-                <p className="mb-0 mt-3 text-xs font-medium text-slate-700">{day.reservedRooms} / {day.sellableRooms} oda rezerve</p>
-                <p className="mb-0 mt-1 text-[11px] leading-4 text-slate-500">{day.availableRooms} müsait{day.outOfServiceRooms > 0 ? ` · ${day.outOfServiceRooms} satış dışı` : ""}</p>
-              </article>
-            ))}
+
+                <div className="mt-4 flex items-end justify-between gap-2">
+                  <strong className={cn("text-2xl font-semibold tabular-nums", tone.value)}>%{rateFormatter.format(day.occupancyRate)}</strong>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", tone.badge)}>{tone.label}</span>
+                </div>
+                <div className={cn("mt-2 h-2 overflow-hidden rounded-full", tone.track)} role="progressbar" aria-label={`${day.date} beklenen doluluk`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={day.occupancyRate}>
+                  <div className={cn("h-full rounded-full transition-[width]", tone.progress)} style={{ width: `${day.occupancyRate}%` }} />
+                </div>
+                <p className="mb-0 mt-2 min-h-4 text-[10px] font-medium leading-4 text-slate-500">{tone.description}</p>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-900/5 pt-3">
+                  <div><span className="block text-[9px] font-medium uppercase tracking-wide text-slate-400">Rezerve</span><strong className="mt-0.5 block text-sm tabular-nums text-slate-800">{day.reservedRooms}</strong></div>
+                  <div><span className="block text-[9px] font-medium uppercase tracking-wide text-slate-400">Müsait</span><strong className="mt-0.5 block text-sm tabular-nums text-slate-800">{day.availableRooms}</strong></div>
+                </div>
+                <p className="mb-0 mt-2 text-[10px] leading-4 text-slate-500">{day.sellableRooms} satılabilir oda{day.outOfServiceRooms > 0 && <span className="mt-1 block font-medium text-orange-700">{day.outOfServiceRooms} oda satış dışı</span>}</p>
+              </article>;
+            })}
           </div>
         </section>
-        <div className="mt-3 flex items-start gap-2 rounded-lg bg-slate-100 px-4 py-3 text-xs leading-5 text-slate-600"><Info className="mt-0.5 shrink-0 text-slate-400" size={14} /><p className="m-0">Beklenen doluluk, henüz check-in yapılmamış onaylı rezervasyonları da içerir. Takvimdeki günlük doluluk ise yalnızca gerçekleşen check-in'leri gösterir.</p></div>
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-xs leading-5 text-sky-900"><Info className="mt-0.5 shrink-0 text-sky-600" size={14} /><p className="m-0"><strong>Nasıl okunur?</strong> Beklenen doluluk, henüz check-in yapılmamış onaylı rezervasyonları da içerir. Yüzde, o gün satışa açık odalar üzerinden hesaplanır; satış dışı odalar kapasiteye dahil edilmez. Takvimdeki günlük doluluk ise yalnızca gerçekleşen check-in’leri gösterir.</p></div>
       </>}
 
       {activeReport === "source-performance" && <section id="source-performance" aria-labelledby="source-performance-title">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getTapeChartLaneLayout } from "./tapeChartLayout.js";
+import { getTapeChartFocusedScrollLeft, getTapeChartLaneLayout } from "./tapeChartLayout.js";
 
 describe("getTapeChartLaneLayout", () => {
   it("places overlapping active and cancelled records on separate lanes", () => {
@@ -22,5 +22,20 @@ describe("getTapeChartLaneLayout", () => {
 
     expect(layout.laneCount).toBe(1);
     expect(layout.placements.map((item) => item.lane)).toEqual([0, 0]);
+  });
+});
+
+describe("getTapeChartFocusedScrollLeft", () => {
+  it("centers today inside the visible timeline area", () => {
+    expect(getTapeChartFocusedScrollLeft(8, 14, 1_200, 160, 168)).toBe(844);
+  });
+
+  it("keeps the first day at the start and clamps the last day to the chart end", () => {
+    expect(getTapeChartFocusedScrollLeft(0, 14, 1_200, 160, 168)).toBe(0);
+    expect(getTapeChartFocusedScrollLeft(13, 14, 1_200, 160, 168)).toBe(1_208);
+  });
+
+  it("does not move when the focused day is outside the range", () => {
+    expect(getTapeChartFocusedScrollLeft(-1, 14, 1_200, 160, 168)).toBe(0);
   });
 });

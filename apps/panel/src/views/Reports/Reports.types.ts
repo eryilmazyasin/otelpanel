@@ -6,3 +6,15 @@ export type SourcePerformanceDateRange = {
   from: string;
   to: string;
 };
+
+export type OccupancyLevel = "unavailable" | "empty" | "low" | "balanced" | "high" | "nearly_full" | "full";
+
+export type OccupancyTone = {
+  label: string;
+  description: string;
+  card: string;
+  badge: string;
+  value: string;
+  track: string;
+  progress: string;
+};

@@ -1,12 +1,13 @@
 import { differenceInCalendarDays, format, isSameDay, isWeekend } from "date-fns";
 import { CalendarOff, CircleAlert, Plus, UsersRound } from "lucide-react";
 import { tr } from "date-fns/locale";
+import { useLayoutEffect, useRef } from "react";
 
 import { cn } from "../../lib/cn.js";
 import type { CalendarBoardProps } from "./Calendar.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { bookingStatusStyles, outOfServiceStyles } from "./bookingStatusStyles.js";
-import { getTapeChartLaneLayout } from "./tapeChartLayout.js";
+import { getTapeChartFocusedScrollLeft, getTapeChartLaneLayout } from "./tapeChartLayout.js";
 
 const dayWidth = 160;
 const labelWidth = 168;
@@ -19,11 +20,21 @@ const formatNightlyRate = (amountMinor: string, currency: string) => new Intl.Nu
 }).format(Number(amountMinor) / 100);
 
 export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEntries, onSelectBooking, onSelectCell }: CalendarBoardProps) {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const firstDate = dates[0];
+
+  useLayoutEffect(() => {
+    const scrollContainer = scrollContainerRef.current;
+    const focusedDayIndex = dates.findIndex((date) => format(date, "yyyy-MM-dd") === businessDate);
+    if (!scrollContainer || focusedDayIndex === -1) return;
+
+    scrollContainer.scrollLeft = getTapeChartFocusedScrollLeft(focusedDayIndex, dates.length, scrollContainer.clientWidth, dayWidth, labelWidth);
+  }, [businessDate, dates]);
+
   if (!firstDate) return null;
 
   return (
-    <div className="calendar-scrollbar max-h-[calc(100dvh-16.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
+    <div ref={scrollContainerRef} className="calendar-scrollbar h-fit max-h-[calc(100dvh-16.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
       <div style={{ minWidth: labelWidth + dates.length * dayWidth }}>
         <div className="sticky top-0 z-30 flex h-16 border-b border-slate-200 bg-white">
           <div style={{ width: labelWidth }} className="sticky left-0 top-0 z-40 flex shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-4 shadow-[2px_0_0_0_rgb(226_232_240/0.7)]">
@@ -39,8 +50,9 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
             </div>
           ))}
         </div>
-        {rooms.map((room) => {
+        {rooms.map((room, roomIndex) => {
           const roomBookings = bookings.flatMap((booking) => booking.rooms.filter((item) => item.roomId === room.id).map((item) => ({ booking, room: item })));
+          const showTooltipAbove = roomIndex >= rooms.length / 2;
           const visibleRoomBookings = roomBookings.map(({ booking, room: bookingRoom }) => ({
             booking,
             bookingRoom,
@@ -133,7 +145,7 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                         </span>}
                       </>}
                     </button>
-                    <span id={tooltipId} role="tooltip" className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/booking:visible group-hover/booking:translate-y-0 group-hover/booking:opacity-100 group-focus-within/booking:visible group-focus-within/booking:translate-y-0 group-focus-within/booking:opacity-100">
+                    <span id={tooltipId} role="tooltip" className={cn("pointer-events-none invisible absolute left-0 z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/booking:visible group-hover/booking:translate-y-0 group-hover/booking:opacity-100 group-focus-within/booking:visible group-focus-within/booking:translate-y-0 group-focus-within/booking:opacity-100", showTooltipAbove ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]")}>
                       <strong className="block truncate text-sm font-semibold">{guestName}</strong>
                       <span className="mt-1 block text-slate-300">Oda {room.name} · {format(new Date(`${bookingRoom.checkIn}T12:00:00`), "d MMM", { locale: tr })}–{format(new Date(`${bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
                       <span className="mt-1 block">{nights} gece{nightlyRate > 0 ? ` · Toplam ${formatNightlyRate(String(totalAmount), booking.currency)}` : ""}</span>
@@ -146,7 +158,7 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                 const clippedStart = Math.max(0, starts);
                 const lane = laneByBookingRoomId.get(`out-of-service:${entry.id}`) ?? 0;
                 const cardWidth = Math.max(40, (ends - clippedStart) * dayWidth - 10);
-                return <div key={entry.id} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth }} className="group/out-of-service absolute z-10 h-[52px] hover:z-40"><div className={cn("flex h-full items-center overflow-hidden rounded-xl border text-left shadow-sm", cardWidth < 84 ? "justify-center px-0" : "gap-2 px-3", outOfServiceStyles.tape)}><CalendarOff size={16} className="shrink-0 text-slate-700" />{cardWidth >= 84 && <span className="min-w-0"><strong className="block truncate text-xs font-bold uppercase tracking-wide">{outOfServiceStyles.compactLabel}</strong>{cardWidth >= 240 && <span className="block truncate text-[10px] leading-4 text-slate-600">{entry.reason}</span>}</span>}</div><span role="tooltip" className="pointer-events-none invisible absolute left-0 top-[calc(100%+0.5rem)] z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/out-of-service:visible group-hover/out-of-service:translate-y-0 group-hover/out-of-service:opacity-100"><strong className="block text-sm font-semibold">{outOfServiceStyles.label}</strong><span className="mt-1 block text-slate-300">Oda {room.name} · {entry.startsOn}–{entry.endsOn}</span><span className="mt-1 block leading-5">{entry.reason}</span></span></div>;
+                return <div key={entry.id} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth }} className="group/out-of-service absolute z-10 h-[52px] hover:z-40"><div className={cn("flex h-full items-center overflow-hidden rounded-xl border text-left shadow-sm", cardWidth < 84 ? "justify-center px-0" : "gap-2 px-3", outOfServiceStyles.tape)}><CalendarOff size={16} className="shrink-0 text-slate-700" />{cardWidth >= 84 && <span className="min-w-0"><strong className="block truncate text-xs font-bold uppercase tracking-wide">{outOfServiceStyles.compactLabel}</strong>{cardWidth >= 240 && <span className="block truncate text-[10px] leading-4 text-slate-600">{entry.reason}</span>}</span>}</div><span role="tooltip" className={cn("pointer-events-none invisible absolute left-0 z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/out-of-service:visible group-hover/out-of-service:translate-y-0 group-hover/out-of-service:opacity-100", showTooltipAbove ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]")}><strong className="block text-sm font-semibold">{outOfServiceStyles.label}</strong><span className="mt-1 block text-slate-300">Oda {room.name} · {entry.startsOn}–{entry.endsOn}</span><span className="mt-1 block leading-5">{entry.reason}</span></span></div>;
               })}
             </div>
           );

@@ -16,3 +16,12 @@ export const getTapeChartLaneLayout = (items: TapeChartLaneInput[]): TapeChartLa
   });
   return { placements, laneCount: laneEnds.length };
 };
+
+export const getTapeChartFocusedScrollLeft = (dayIndex: number, dayCount: number, viewportWidth: number, dayWidth: number, labelWidth: number) => {
+  if (dayIndex < 0 || dayCount <= 0 || viewportWidth <= 0) return 0;
+
+  const visibleTimelineWidth = Math.max(dayWidth, viewportWidth - labelWidth);
+  const centeredPosition = dayIndex * dayWidth - (visibleTimelineWidth - dayWidth) / 2;
+  const maxScrollLeft = Math.max(0, labelWidth + dayCount * dayWidth - viewportWidth);
+  return Math.min(maxScrollLeft, Math.max(0, centeredPosition));
+};
