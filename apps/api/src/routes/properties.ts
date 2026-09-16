@@ -2,11 +2,12 @@ import { hash } from "@node-rs/argon2";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, propertyTgaSettingsSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, updatePropertyTgaSettingsSchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, propertyTgaSettings, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
+import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, propertyTgaCredentialStatusSchema, propertyTgaSettingsSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, updatePropertyTgaCredentialSchema, updatePropertyTgaSettingsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, propertyTgaCredentials, propertyTgaSettings, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
+import { encryptSensitiveValue } from "../lib/security.js";
 
 const propertyRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
@@ -250,7 +251,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
     const [settings] = await withTenant(app.db, request.auth, (tx) => tx.select().from(propertyTgaSettings).where(and(
       eq(propertyTgaSettings.tenantId, request.auth.tenantId), eq(propertyTgaSettings.propertyId, propertyId),
     )).limit(1));
-    return sendData(request, propertyTgaSettingsSchema.parse(settings ?? { propertyId, provinceCode: null, districtCode: null, officialRoomCount: null, officialBedCount: null, isEnabled: false }));
+    return sendData(request, propertyTgaSettingsSchema.parse(settings ?? { propertyId, facilityId: null, provinceCode: null, districtCode: null, officialRoomCount: null, officialBedCount: null, isEnabled: false }));
   });
 
   app.patch("/properties/:propertyId/tga-settings", async (request) => {
@@ -264,6 +265,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       )).limit(1);
       const values = {
         tenantId: request.auth.tenantId, propertyId,
+        facilityId: input.facilityId !== undefined ? input.facilityId : current?.facilityId ?? null,
         provinceCode: input.provinceCode !== undefined ? input.provinceCode : current?.provinceCode ?? null,
         districtCode: input.districtCode !== undefined ? input.districtCode : current?.districtCode ?? null,
         officialRoomCount: input.officialRoomCount !== undefined ? input.officialRoomCount : current?.officialRoomCount ?? null,
@@ -279,6 +281,45 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       return propertyTgaSettingsSchema.parse(saved);
     });
     return sendData(request, result);
+  });
+
+  app.get("/properties/:propertyId/tga-test-credential", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const [credential] = await withTenant(app.db, request.auth, (tx) => tx.select({ credentialVersion: propertyTgaCredentials.credentialVersion }).from(propertyTgaCredentials).where(and(eq(propertyTgaCredentials.tenantId, request.auth.tenantId), eq(propertyTgaCredentials.propertyId, propertyId), eq(propertyTgaCredentials.environment, "test"))).limit(1));
+    return sendData(request, propertyTgaCredentialStatusSchema.parse({ propertyId, environment: "test", configured: Boolean(credential), credentialVersion: credential?.credentialVersion ?? null }));
+  });
+
+  app.put("/properties/:propertyId/tga-test-credential", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const input = updatePropertyTgaCredentialSchema.parse(request.body);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select({ id: propertyTgaCredentials.id, credentialVersion: propertyTgaCredentials.credentialVersion }).from(propertyTgaCredentials).where(and(eq(propertyTgaCredentials.tenantId, request.auth.tenantId), eq(propertyTgaCredentials.propertyId, propertyId), eq(propertyTgaCredentials.environment, "test"))).limit(1);
+      const version = (current?.credentialVersion ?? 0) + 1;
+      const aad = `tga:${request.auth.tenantId}:${propertyId}:test`;
+      const values = { apiKeyCiphertext: encryptSensitiveValue(input.apiKey, request.server.config.INTEGRATION_CREDENTIAL_ENCRYPTION_KEY, aad), credentialVersion: version, updatedBy: request.auth.userId, updatedAt: new Date() };
+      const [saved] = current
+        ? await tx.update(propertyTgaCredentials).set(values).where(eq(propertyTgaCredentials.id, current.id)).returning({ credentialVersion: propertyTgaCredentials.credentialVersion })
+        : await tx.insert(propertyTgaCredentials).values({ tenantId: request.auth.tenantId, propertyId, environment: "test", ...values, createdBy: request.auth.userId }).returning({ credentialVersion: propertyTgaCredentials.credentialVersion });
+      if (!saved) throw new AppError(500, "INTERNAL_ERROR", "TGA test anahtarı kaydedilemedi.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId, actorUserId: request.auth.userId, action: current ? "property.tga_test_credential_rotated" : "property.tga_test_credential_created", entityType: "property_tga_credential", entityId: propertyId, metadata: { environment: "test", credentialVersion: saved.credentialVersion } });
+      return propertyTgaCredentialStatusSchema.parse({ propertyId, environment: "test", configured: true, credentialVersion: saved.credentialVersion });
+    });
+    return sendData(request, result);
+  });
+
+  app.delete("/properties/:propertyId/tga-test-credential", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    await withTenant(app.db, request.auth, async (tx) => {
+      const deleted = await tx.delete(propertyTgaCredentials).where(and(eq(propertyTgaCredentials.tenantId, request.auth.tenantId), eq(propertyTgaCredentials.propertyId, propertyId), eq(propertyTgaCredentials.environment, "test"))).returning({ id: propertyTgaCredentials.id });
+      if (deleted.length > 0) await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId, actorUserId: request.auth.userId, action: "property.tga_test_credential_cleared", entityType: "property_tga_credential", entityId: propertyId, metadata: { environment: "test" } });
+    });
+    return sendData(request, { propertyId, environment: "test", configured: false, credentialVersion: null });
   });
 };
 

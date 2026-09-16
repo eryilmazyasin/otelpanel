@@ -16,4 +16,12 @@ describe("sensitive value encryption", () => {
 
     expect(() => decryptSensitiveValue(ciphertext, "wrong-key")).toThrow();
   });
+
+  it("binds integration credentials to their tenant and property context", () => {
+    const secret = "integration-encryption-secret";
+    const ciphertext = encryptSensitiveValue("tga-test-key", secret, "tga:tenant-a:property-a:test");
+
+    expect(decryptSensitiveValue(ciphertext, secret, "tga:tenant-a:property-a:test")).toBe("tga-test-key");
+    expect(() => decryptSensitiveValue(ciphertext, secret, "tga:tenant-a:property-b:test")).toThrow();
+  });
 });

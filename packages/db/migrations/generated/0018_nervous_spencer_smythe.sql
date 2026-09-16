@@ -1,0 +1,1 @@
+ALTER TABLE "tga_monthly_submissions" ALTER COLUMN "request_id" SET DATA TYPE varchar(200);

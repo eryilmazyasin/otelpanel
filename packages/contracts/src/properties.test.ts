@@ -4,7 +4,7 @@ import { createPropertyMemberSchema, propertyMemberSchema, resetPropertyMemberPa
 
 describe("updatePropertyTgaSettingsSchema", () => {
   it("preserves leading-zero codes and requires official values when enabled", () => {
-    expect(updatePropertyTgaSettingsSchema.parse({ provinceCode: "07", districtCode: "0123", officialRoomCount: 10, officialBedCount: 20, isEnabled: true })).toMatchObject({ provinceCode: "07", districtCode: "0123" });
+    expect(updatePropertyTgaSettingsSchema.parse({ facilityId: "550e8400-e29b-41d4-a716-446655440000", provinceCode: "07", districtCode: "0123", officialRoomCount: 10, officialBedCount: 20, isEnabled: true })).toMatchObject({ provinceCode: "07", districtCode: "0123" });
     expect(updatePropertyTgaSettingsSchema.safeParse({ isEnabled: true, provinceCode: "07" }).success).toBe(false);
   });
 

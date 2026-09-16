@@ -29,6 +29,11 @@ pnpm db:seed
 pnpm dev
 ```
 
+`INTEGRATION_CREDENTIAL_ENCRYPTION_KEY`, tesis entegrasyon anahtarlarını
+şifrelemek için kullanılan sistem anahtarıdır. Geliştirme ve test ortamlarında
+alan boş bırakılırsa mevcut `PII_ENCRYPTION_KEY` yeniden kullanılır; production
+ortamında ise ayrı bir değer zorunludur.
+
 Seed işleminden sonra demo girişi:
 
 ```text

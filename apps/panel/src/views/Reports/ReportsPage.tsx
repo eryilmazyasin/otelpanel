@@ -4,11 +4,12 @@ import { tr } from "date-fns/locale";
 import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, ChartColumn, ChevronRight, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
-import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse } from "@otelpanel/contracts";
+import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaIntegrationStatus, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse, type TgaSubmission } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Button } from "../../components/ui/Button.js";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
@@ -40,6 +41,7 @@ export function ReportsPage() {
   const property = useAuthStore((state) => state.session?.property);
   const role = useAuthStore((state) => state.session?.role);
   const queryClient = useQueryClient();
+  const confirm = useConfirmDialog();
   const visibleReportTabs = reportTabs.filter((tab) => tab.value !== "tga-monthly" || role === "owner" || role === "manager");
   const reportSelectOptions = visibleReportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
@@ -53,6 +55,7 @@ export function ReportsPage() {
   const [tgaOpenDays, setTgaOpenDays] = useState("");
   const [tgaPrice, setTgaPrice] = useState("");
   const [tgaPreviewInputKey, setTgaPreviewInputKey] = useState<string | null>(null);
+  const [selectedTgaSnapshotId, setSelectedTgaSnapshotId] = useState<string | null>(null);
   const parsedTgaOpenDays = tgaOpenDays === "" || !/^\d+$/.test(tgaOpenDays) ? null : Number(tgaOpenDays);
   const tgaOpenDaysIsValid = parsedTgaOpenDays !== null && Number.isSafeInteger(parsedTgaOpenDays) && parsedTgaOpenDays >= 0;
   const deferredBalanceSearch = useDeferredValue(balanceSearch);
@@ -96,6 +99,16 @@ export function ReportsPage() {
     queryFn: () => apiRequest<TgaMonthlyDraftSnapshot[]>(`/reports/tga-monthly-snapshots?propertyId=${property?.id}&reportMonth=${tgaMonth}`),
     enabled: Boolean(property && activeReport === "tga-monthly" && /^\d{4}-\d{2}$/.test(tgaMonth)),
   });
+  const tgaIntegrationStatusQuery = useQuery({
+    queryKey: ["tga-integration-status", property?.id],
+    queryFn: () => apiRequest<TgaIntegrationStatus>(`/reports/tga-integration-status?propertyId=${property?.id}`),
+    enabled: Boolean(property && activeReport === "tga-monthly"),
+  });
+  const tgaSubmissionsQuery = useQuery({
+    queryKey: ["tga-submissions", selectedTgaSnapshotId],
+    queryFn: () => apiRequest<TgaSubmission[]>(`/reports/tga-monthly-snapshots/${selectedTgaSnapshotId}/submissions`),
+    enabled: Boolean(selectedTgaSnapshotId),
+  });
   const tgaSnapshotMutation = useMutation({
     mutationFn: () => {
       if (!tgaPreviewMutation.data || tgaPreviewMutation.data.status !== "ready") throw new Error("Önce hazır bir TGA taslağı oluşturun.");
@@ -104,6 +117,18 @@ export function ReportsPage() {
     },
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["tga-monthly-snapshots", property?.id, tgaMonth] }); },
   });
+  const tgaSubmissionMutation = useMutation({
+    mutationFn: (snapshotId: string) => apiRequest<TgaSubmission>(`/reports/tga-monthly-snapshots/${snapshotId}/test-submissions`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } }),
+    onSuccess: (_, snapshotId) => { setSelectedTgaSnapshotId(snapshotId); void queryClient.invalidateQueries({ queryKey: ["tga-submissions", snapshotId] }); },
+  });
+  const submitTgaSnapshot = async (snapshotId: string) => {
+    await confirm({
+      title: "TGA test ortamına gönder",
+      description: "Bu işlem kaydedilmiş snapshot’ı TGA’nın test ortamına gönderecektir. Gerçek işletme sistemine gönderim yapılmaz; yine de dış sistemde bir test kaydı oluşturulur.",
+      confirmLabel: "Test ortamına gönder",
+      onConfirm: async () => { await tgaSubmissionMutation.mutateAsync(snapshotId); },
+    });
+  };
 
   if (!property) return null;
   const forecast = forecastQuery.data;
@@ -261,7 +286,8 @@ export function ReportsPage() {
           <div className="mb-3 flex items-center justify-between gap-3"><div><h3 id="tga-saved-snapshots-title" className="m-0 text-sm font-semibold text-slate-900">Kaydedilmiş taslaklar</h3><p className="mb-0 mt-1 text-xs text-slate-500">Seçili tesis ve rapor ayına ait sürümler.</p></div>{tgaSnapshotsQuery.isFetching && <span className="text-xs text-slate-500">Yükleniyor…</span>}</div>
           {tgaSnapshotsQuery.error && <ErrorState message={<>Kaydedilmiş taslaklar yüklenemedi: {tgaSnapshotsQuery.error.message}</>} onAction={() => tgaSnapshotsQuery.refetch()} />}
           {!tgaSnapshotsQuery.isLoading && !tgaSnapshotsQuery.error && (tgaSnapshotsQuery.data?.length ?? 0) === 0 && <EmptyState className="p-5" title="Bu ay için kaydedilmiş taslak yok" description="Hazır bir önizlemeyi kaydederek aylık geçmiş oluşturmaya başlayın." icon={<BedDouble size={24} />} />}
-          <div className="space-y-2">{tgaSnapshotsQuery.data?.map((snapshot) => <details key={snapshot.id} className="rounded-lg border border-slate-200"><summary className="cursor-pointer list-none px-3 py-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-slate-900">Sürüm {snapshot.revision}</span><span className="text-xs text-slate-500">{format(new Date(snapshot.createdAt), "d MMM yyyy HH:mm", { locale: tr })} · {snapshot.createdByName}</span></div><p className="mb-0 mt-1 text-xs text-slate-500">{snapshot.sourceSummary.completedStayCount} konaklama · {snapshot.sourceSummary.roomSegmentCount} oda segmenti · {snapshot.sourceSummary.guestSegmentCount} misafir segmenti</p></summary><div className="grid gap-2 border-t border-slate-100 px-3 py-3 text-xs text-slate-700 sm:grid-cols-4"><span>Açık gün: <strong>{snapshot.openDays}</strong></span><span>Ort. net EUR: <strong>{snapshot.averageNetEurPrice ?? "—"}</strong></span><span>Oda: <strong>{snapshot.payload.oda_sayisi}</strong></span><span>Yatak: <strong>{snapshot.payload.yatak_sayisi}</strong></span></div>{snapshot.payload.data.length > 0 && <div className="divide-y border-t border-slate-100 text-xs text-slate-600">{snapshot.payload.data.map((country) => <div key={country.iso_kodu} className="grid grid-cols-2 gap-2 px-3 py-2 sm:grid-cols-4"><strong className="text-slate-900">{country.iso_kodu}</strong><span>Giriş: {country.haftaici_toplam_giris_yapan_misafir + country.haftasonu_toplam_giris_yapan_misafir}</span><span>Geceleme: {country.haftaici_toplam_geceleme + country.haftasonu_toplam_geceleme}</span><span>Oda-gece: {country.haftaici_toplam_satilan_oda_gece + country.haftasonu_toplam_satilan_oda_gece}</span></div>)}</div>}</details>)}</div>
+          <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"><span className="mr-2 inline-flex rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white">TEST</span>{tgaIntegrationStatusQuery.data?.testConfigured ? "TGA test ortamı yapılandırıldı." : "Bu tesis için test API anahtarı tanımlı değil."}</div>
+          <div className="space-y-2">{tgaSnapshotsQuery.data?.map((snapshot) => <details key={snapshot.id} className="rounded-lg border border-slate-200"><summary className="cursor-pointer list-none px-3 py-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-slate-900">Sürüm {snapshot.revision}</span><span className="text-xs text-slate-500">{format(new Date(snapshot.createdAt), "d MMM yyyy HH:mm", { locale: tr })} · {snapshot.createdByName}</span></div><p className="mb-0 mt-1 text-xs text-slate-500">{snapshot.sourceSummary.completedStayCount} konaklama · {snapshot.sourceSummary.roomSegmentCount} oda segmenti · {snapshot.sourceSummary.guestSegmentCount} misafir segmenti</p></summary><div className="grid gap-2 border-t border-slate-100 px-3 py-3 text-xs text-slate-700 sm:grid-cols-4"><span>Açık gün: <strong>{snapshot.openDays}</strong></span><span>Ort. net EUR: <strong>{snapshot.averageNetEurPrice ?? "—"}</strong></span><span>Oda: <strong>{snapshot.payload.oda_sayisi}</strong></span><span>Yatak: <strong>{snapshot.payload.yatak_sayisi}</strong></span></div>{snapshot.payload.data.length > 0 && <div className="divide-y border-t border-slate-100 text-xs text-slate-600">{snapshot.payload.data.map((country) => <div key={country.iso_kodu} className="grid grid-cols-2 gap-2 px-3 py-2 sm:grid-cols-4"><strong className="text-slate-900">{country.iso_kodu}</strong><span>Giriş: {country.haftaici_toplam_giris_yapan_misafir + country.haftasonu_toplam_giris_yapan_misafir}</span><span>Geceleme: {country.haftaici_toplam_geceleme + country.haftasonu_toplam_geceleme}</span><span>Oda-gece: {country.haftaici_toplam_satilan_oda_gece + country.haftasonu_toplam_satilan_oda_gece}</span></div>)}</div>}<div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-3 py-3"><span className="mr-auto inline-flex rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white">TEST</span><Button size="sm" variant="secondary" disabled={!tgaIntegrationStatusQuery.data?.testConfigured || tgaSubmissionMutation.isPending} loading={tgaSubmissionMutation.isPending && tgaSubmissionMutation.variables === snapshot.id} onClick={() => void submitTgaSnapshot(snapshot.id)}>TGA test ortamına gönder</Button>{!tgaIntegrationStatusQuery.data?.testConfigured && <span className="basis-full text-xs text-amber-700">Test API anahtarı sunucuda tanımlı değil.</span>}</div>{selectedTgaSnapshotId === snapshot.id && tgaSubmissionsQuery.data && <div className="border-t border-slate-100 px-3 py-3 text-xs text-slate-600"><strong className="text-slate-900">Gönderim geçmişi</strong>{tgaSubmissionsQuery.data.map((submission) => <div key={submission.id} className="mt-2 rounded border border-slate-100 p-2"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium text-slate-900">{submission.status}</span><span>{format(new Date(submission.startedAt), "d MMM yyyy HH:mm", { locale: tr })} · {submission.createdByName}</span></div><div>{submission.requestId ? `Request ID: ${submission.requestId}` : "Request ID yok"}{submission.apiVersion ? ` · API ${submission.apiVersion}` : ""}</div>{submission.message && <div>{submission.message}</div>}{submission.errors.length > 0 && <div className="text-red-700">Hatalar: {submission.errors.map((error) => String(error)).join(", ")}</div>}</div>)}</div>}</details>)}</div>
         </section>
       </section>}
       {bookingQuery.error && <ErrorState className="mt-3" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}

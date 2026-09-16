@@ -134,6 +134,7 @@ beforeAll(async () => {
   process.env.JWT_ACCESS_SECRET = "integration-access-secret-at-least-32-characters";
   process.env.JWT_REFRESH_SECRET = "integration-refresh-secret-at-least-32-characters";
   process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+  process.env.INTEGRATION_CREDENTIAL_ENCRYPTION_KEY = Buffer.alloc(32, 8).toString("base64");
   app = await buildApp();
 
   const loginResponse = await app.inject({

@@ -30,6 +30,8 @@ export const housekeepingStatusEnum = pgEnum("housekeeping_status", ["clean", "d
 export const identityTypeEnum = pgEnum("identity_type", ["national_id", "passport", "other"]);
 export const occupancyTypeEnum = pgEnum("occupancy_type", ["adult", "child"]);
 export const folioEntryTypeEnum = pgEnum("folio_entry_type", ["room_charge", "extra", "discount", "payment", "refund", "reversal"]);
+export const tgaSubmissionEnvironmentEnum = pgEnum("tga_submission_environment", ["test", "live"]);
+export const tgaSubmissionStatusEnum = pgEnum("tga_submission_status", ["sending", "accepted", "rejected", "outcome_unknown"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -75,6 +77,7 @@ export const properties = pgTable("properties", {
 export const propertyTgaSettings = pgTable("property_tga_settings", {
   tenantId: uuid("tenant_id").notNull(),
   propertyId: uuid("property_id").notNull(),
+  facilityId: uuid("facility_id"),
   provinceCode: varchar("province_code", { length: 10 }),
   districtCode: varchar("district_code", { length: 10 }),
   officialRoomCount: integer("official_room_count"),
@@ -84,6 +87,24 @@ export const propertyTgaSettings = pgTable("property_tga_settings", {
 }, (table) => [
   unique("property_tga_settings_pk").on(table.tenantId, table.propertyId),
   foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+]);
+
+export const propertyTgaCredentials = pgTable("property_tga_credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  environment: tgaSubmissionEnvironmentEnum("environment").notNull().default("test"),
+  apiKeyCiphertext: text("api_key_ciphertext").notNull(),
+  credentialVersion: integer("credential_version").notNull().default(1),
+  encryptionKeyVersion: integer("encryption_key_version").notNull().default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  ...timestamps,
+}, (table) => [
+  unique("property_tga_credentials_tenant_property_environment_unique").on(table.tenantId, table.propertyId, table.environment),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id], name: "property_tga_credentials_property_fk" }),
+  check("property_tga_credentials_credential_version_positive", sql`${table.credentialVersion} > 0`),
+  index("property_tga_credentials_property_idx").on(table.propertyId, table.environment),
 ]);
 
 export const tgaMonthlyDraftSnapshots = pgTable("tga_monthly_draft_snapshots", {
@@ -104,6 +125,33 @@ export const tgaMonthlyDraftSnapshots = pgTable("tga_monthly_draft_snapshots", {
   unique("tga_monthly_draft_snapshots_tenant_property_month_hash_unique").on(table.tenantId, table.propertyId, table.reportMonth, table.contentHash),
   foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id], name: "tga_monthly_draft_snapshots_property_fk" }),
   index("tga_monthly_draft_snapshots_lookup_idx").on(table.propertyId, table.reportMonth, table.createdAt),
+]);
+
+export const tgaMonthlySubmissions = pgTable("tga_monthly_submissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  snapshotId: uuid("snapshot_id").notNull(),
+  reportMonth: varchar("report_month", { length: 7 }).notNull(),
+  environment: tgaSubmissionEnvironmentEnum("environment").notNull().default("test"),
+  attemptNumber: integer("attempt_number").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  payloadHash: varchar("payload_hash", { length: 64 }).notNull(),
+  credentialVersion: integer("credential_version"),
+  status: tgaSubmissionStatusEnum("status").notNull().default("sending"),
+  httpStatus: integer("http_status"),
+  requestId: varchar("request_id", { length: 200 }),
+  apiVersion: varchar("api_version", { length: 100 }),
+  message: text("message"),
+  errors: jsonb("errors").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
+  rawResponse: jsonb("raw_response").$type<Record<string, unknown> | null>(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id], name: "tga_monthly_submissions_property_fk" }),
+  foreignKey({ columns: [table.snapshotId], foreignColumns: [tgaMonthlyDraftSnapshots.id], name: "tga_monthly_submissions_snapshot_fk" }),
+  index("tga_monthly_submissions_lookup_idx").on(table.propertyId, table.reportMonth, table.startedAt),
 ]);
 
 export const propertyBusinessDayCutoffHistory = pgTable("property_business_day_cutoff_history", {

@@ -2,7 +2,7 @@ import type { CompletedStay, TgaMonthlyPreviewBlocker, TgaMonthlyReportInput } f
 
 export type TgaPreviewRoomRow = { id: string; bookingId: string; startedOn: string; endedOn: string | null };
 export type TgaPreviewGuestRow = { id: string; bookingId: string; bookingGuestId: string; actualStaySegmentId: string; nationalityCode: string | null; startedOn: string; endedOn: string | null };
-export type TgaPreviewProperty = { provinceCode: string | null; districtCode: string | null; officialRoomCount: number | null; officialBedCount: number | null; isEnabled: boolean };
+export type TgaPreviewProperty = { facilityId: string | null; provinceCode: string | null; districtCode: string | null; officialRoomCount: number | null; officialBedCount: number | null; isEnabled: boolean };
 
 const day = (value: string) => Date.parse(`${value}T00:00:00Z`);
 const nextMonth = (month: string) => { const value = new Date(day(`${month}-01`)); value.setUTCMonth(value.getUTCMonth() + 1); return value.toISOString().slice(0, 10); };
@@ -62,6 +62,6 @@ export const assembleTgaMonthlyStays = (month: string, roomRows: TgaPreviewRoomR
 export const getTgaConfigBlockers = (property: TgaPreviewProperty | undefined): TgaMonthlyPreviewBlocker[] => {
   if (!property) return [blocker("TGA_CONFIG_MISSING", "TGA ayarları bulunamadı.")];
   if (!property.isEnabled) return [blocker("TGA_CONFIG_DISABLED", "TGA raporlaması etkin değil.")];
-  if (!property.provinceCode || !property.districtCode || property.officialRoomCount === null || property.officialBedCount === null) return [blocker("TGA_CONFIG_MISSING", "TGA için resmî tesis bilgileri eksik.")];
+  if (!property.facilityId || !property.provinceCode || !property.districtCode || property.officialRoomCount === null || property.officialBedCount === null) return [blocker("TGA_CONFIG_MISSING", "TGA için resmî tesis bilgileri eksik.")];
   return [];
 };

@@ -19,6 +19,7 @@ export const propertyOperationsSettingsSchema = z.object({
 
 const tgaCodeSchema = z.string().regex(/^\d+$/, "Kod yalnızca rakamlardan oluşmalıdır.");
 export const updatePropertyTgaSettingsSchema = z.object({
+  facilityId: uuidSchema.nullable().optional(),
   provinceCode: tgaCodeSchema.nullable().optional(),
   districtCode: tgaCodeSchema.nullable().optional(),
   officialRoomCount: z.number().int().nonnegative().nullable().optional(),
@@ -26,7 +27,7 @@ export const updatePropertyTgaSettingsSchema = z.object({
   isEnabled: z.boolean(),
 }).superRefine((value, context) => {
   if (!value.isEnabled) return;
-  for (const field of ["provinceCode", "districtCode", "officialRoomCount", "officialBedCount"] as const) {
+  for (const field of ["facilityId", "provinceCode", "districtCode", "officialRoomCount", "officialBedCount"] as const) {
     if (value[field] === undefined || value[field] === null || (typeof value[field] === "string" && value[field].length === 0)) {
       context.addIssue({ code: "custom", path: [field], message: "TGA etkinleştirildiğinde bu alan zorunludur." });
     }
@@ -34,11 +35,21 @@ export const updatePropertyTgaSettingsSchema = z.object({
 });
 export const propertyTgaSettingsSchema = z.object({
   propertyId: uuidSchema,
+  facilityId: uuidSchema.nullable(),
   provinceCode: tgaCodeSchema.nullable(),
   districtCode: tgaCodeSchema.nullable(),
   officialRoomCount: z.number().int().nonnegative().nullable(),
   officialBedCount: z.number().int().nonnegative().nullable(),
   isEnabled: z.boolean(),
+});
+export const updatePropertyTgaCredentialSchema = z.object({
+  apiKey: z.string().trim().min(8, "API anahtarı en az 8 karakter olmalıdır.").max(500, "API anahtarı çok uzun.")
+});
+export const propertyTgaCredentialStatusSchema = z.object({
+  propertyId: uuidSchema,
+  environment: z.literal("test"),
+  configured: z.boolean(),
+  credentialVersion: z.number().int().positive().nullable(),
 });
 
 export const propertyMemberSchema = z.object({
@@ -75,6 +86,8 @@ export type UpdatePropertyOperationsInput = z.infer<typeof updatePropertyOperati
 export type PropertyOperationsSettings = z.infer<typeof propertyOperationsSettingsSchema>;
 export type UpdatePropertyTgaSettingsInput = z.infer<typeof updatePropertyTgaSettingsSchema>;
 export type PropertyTgaSettings = z.infer<typeof propertyTgaSettingsSchema>;
+export type UpdatePropertyTgaCredentialInput = z.infer<typeof updatePropertyTgaCredentialSchema>;
+export type PropertyTgaCredentialStatus = z.infer<typeof propertyTgaCredentialStatusSchema>;
 export type PropertyMember = z.infer<typeof propertyMemberSchema>;
 export type CreatePropertyMemberInput = z.infer<typeof createPropertyMemberSchema>;
 export type UpdatePropertyMemberInput = z.infer<typeof updatePropertyMemberSchema>;

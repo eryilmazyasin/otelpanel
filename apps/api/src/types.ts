@@ -23,9 +23,12 @@ export type AppConfig = {
   JWT_ACCESS_SECRET: string;
   JWT_REFRESH_SECRET: string;
   PII_ENCRYPTION_KEY: string;
+  INTEGRATION_CREDENTIAL_ENCRYPTION_KEY: string;
   ACCESS_TOKEN_TTL: string;
   REFRESH_TOKEN_TTL_DAYS: number;
   PANEL_ORIGIN: string;
+  TGA_TEST_API_URL: string;
+  TGA_REQUEST_TIMEOUT_MS: number;
 };
 
 declare module "fastify" {

@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, exists, gt, gte, inArray, isNull, lt, notExists, or } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, sourcePerformanceQuerySchema, tgaMonthlyDraftSnapshotListQuerySchema, tgaMonthlyDraftSnapshotListResponseSchema, tgaMonthlyDraftSnapshotSchema, tgaMonthlyPreviewInputSchema, tgaMonthlyPreviewResponseSchema, type TgaMonthlyPreviewInput, type TgaMonthlyReportPayload, uuidSchema } from "@otelpanel/contracts";
-import { actualStayGuestSegments, actualStaySegments, auditLogs, bookingGuests, bookingRooms, bookings, folioEntries, folios, properties, propertyTgaSettings, roomOutOfService, rooms, tgaMonthlyDraftSnapshots, users, withTenant, type Database } from "@otelpanel/db";
+import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, sourcePerformanceQuerySchema, tgaIntegrationStatusSchema, tgaMonthlyDraftSnapshotListQuerySchema, tgaMonthlyDraftSnapshotListResponseSchema, tgaMonthlyDraftSnapshotSchema, tgaMonthlyPreviewInputSchema, tgaMonthlyPreviewResponseSchema, tgaSubmissionListSchema, tgaSubmissionSchema, type TgaMonthlyPreviewInput, type TgaMonthlyReportPayload, uuidSchema } from "@otelpanel/contracts";
+import { actualStayGuestSegments, actualStaySegments, auditLogs, bookingGuests, bookingRooms, bookings, folioEntries, folios, idempotencyKeys, properties, propertyTgaCredentials, propertyTgaSettings, roomOutOfService, rooms, tgaMonthlyDraftSnapshots, tgaMonthlySubmissions, users, withTenant, type Database } from "@otelpanel/db";
 
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance } from "../domain/folio-balance.js";
@@ -12,7 +12,10 @@ import { getSourcePerformanceReport } from "../domain/source-performance.js";
 import { assembleTgaMonthlyStays, getTgaConfigBlockers } from "../domain/tga-monthly-preview.js";
 import { buildTgaMonthlyReport, TgaReadinessError } from "../domain/tga-monthly-report.js";
 import { AppError, sendData } from "../lib/api-error.js";
+import { requireIdempotencyKey } from "../lib/idempotency.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
+import { sendTgaTestReport } from "../domain/tga-test-transport.js";
+import { decryptSensitiveValue } from "../lib/security.js";
 
 const addDays = (date: string, days: number) => {
   const value = new Date(`${date}T12:00:00.000Z`);
@@ -23,13 +26,13 @@ const addDays = (date: string, days: number) => {
 type ReportTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const buildTgaMonthlyPreview = async (tx: ReportTransaction, input: TgaMonthlyPreviewInput) => {
-  const [settings] = await tx.select({ provinceCode: propertyTgaSettings.provinceCode, districtCode: propertyTgaSettings.districtCode, officialRoomCount: propertyTgaSettings.officialRoomCount, officialBedCount: propertyTgaSettings.officialBedCount, isEnabled: propertyTgaSettings.isEnabled })
+  const [settings] = await tx.select({ facilityId: propertyTgaSettings.facilityId, provinceCode: propertyTgaSettings.provinceCode, districtCode: propertyTgaSettings.districtCode, officialRoomCount: propertyTgaSettings.officialRoomCount, officialBedCount: propertyTgaSettings.officialBedCount, isEnabled: propertyTgaSettings.isEnabled })
     .from(propertyTgaSettings).where(eq(propertyTgaSettings.propertyId, input.propertyId)).limit(1);
   const configBlockers = getTgaConfigBlockers(settings);
   const summary = { completedStayCount: 0, roomSegmentCount: 0, guestSegmentCount: 0 };
   if (configBlockers.length > 0) return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "blocked", blockers: configBlockers, payload: null, sourceSummary: summary });
   if (input.openDays === 0) {
-    const payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: 0, stays: [] });
+    const payload = buildTgaMonthlyReport({ id: settings!.facilityId!, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: 0, stays: [] });
     return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "ready", blockers: [], payload, sourceSummary: summary });
   }
   const monthStart = `${input.reportMonth}-01`;
@@ -49,7 +52,7 @@ const buildTgaMonthlyPreview = async (tx: ReportTransaction, input: TgaMonthlyPr
   if (assembled.stays.length === 0 && blockers.length === 0) blockers.push({ code: "NO_COMPLETED_STAY", message: "Rapor ayı için tamamlanmış fiilî konaklama bulunamadı." });
   let payload: TgaMonthlyReportPayload | null = null;
   if (blockers.length === 0) {
-    try { payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: input.openDays, averageNetEurPrice: input.averageNetEurPrice, stays: assembled.stays }); }
+    try { payload = buildTgaMonthlyReport({ id: settings!.facilityId!, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: input.openDays, averageNetEurPrice: input.averageNetEurPrice, stays: assembled.stays }); }
     catch (error) { if (error instanceof TgaReadinessError) blockers.push({ code: error.message.includes("fiyat") ? "PRICE_REQUIRED" : "NO_COMPLETED_STAY", message: error.message }); else throw error; }
   }
   return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: blockers.length === 0 ? "ready" : "blocked", blockers, payload, sourceSummary: assembled.sourceSummary });
@@ -77,13 +80,13 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
     const input = tgaMonthlyPreviewInputSchema.parse(request.body);
     requireProperty(request, input.propertyId);
     const result = await withTenant(app.db, request.auth, async (tx) => {
-      const [settings] = await tx.select({ provinceCode: propertyTgaSettings.provinceCode, districtCode: propertyTgaSettings.districtCode, officialRoomCount: propertyTgaSettings.officialRoomCount, officialBedCount: propertyTgaSettings.officialBedCount, isEnabled: propertyTgaSettings.isEnabled })
+  const [settings] = await tx.select({ facilityId: propertyTgaSettings.facilityId, provinceCode: propertyTgaSettings.provinceCode, districtCode: propertyTgaSettings.districtCode, officialRoomCount: propertyTgaSettings.officialRoomCount, officialBedCount: propertyTgaSettings.officialBedCount, isEnabled: propertyTgaSettings.isEnabled })
         .from(propertyTgaSettings).where(eq(propertyTgaSettings.propertyId, input.propertyId)).limit(1);
       const configBlockers = getTgaConfigBlockers(settings);
       const summary = { completedStayCount: 0, roomSegmentCount: 0, guestSegmentCount: 0 };
       if (configBlockers.length > 0) return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "blocked", blockers: configBlockers, payload: null, sourceSummary: summary });
       if (input.openDays === 0) {
-        const payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: 0, stays: [] });
+        const payload = buildTgaMonthlyReport({ id: settings!.facilityId!, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: 0, stays: [] });
         return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "ready", blockers: [], payload, sourceSummary: summary });
       }
       const monthStart = `${input.reportMonth}-01`;
@@ -105,7 +108,7 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
       if (assembled.stays.length === 0 && blockers.length === 0) blockers.push({ code: "NO_COMPLETED_STAY", message: "Rapor ayı için tamamlanmış fiilî konaklama bulunamadı." });
       let payload: TgaMonthlyReportPayload | null = null;
       if (blockers.length === 0) {
-        try { payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: input.openDays, averageNetEurPrice: input.averageNetEurPrice, stays: assembled.stays }); }
+        try { payload = buildTgaMonthlyReport({ id: settings!.facilityId!, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: input.openDays, averageNetEurPrice: input.averageNetEurPrice, stays: assembled.stays }); }
         catch (error) { if (error instanceof TgaReadinessError) blockers.push({ code: error.message.includes("fiyat") ? "PRICE_REQUIRED" : "NO_COMPLETED_STAY", message: error.message }); else throw error; }
       }
       return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: blockers.length === 0 ? "ready" : "blocked", blockers, payload, sourceSummary: assembled.sourceSummary });
@@ -169,6 +172,69 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
       return serializeSnapshot(row);
     });
     return sendData(request, result);
+  });
+
+  app.get("/reports/tga-integration-status", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const propertyId = uuidSchema.parse((request.query as { propertyId?: string }).propertyId);
+    requireProperty(request, propertyId);
+    const [credential] = await withTenant(app.db, request.auth, (tx) => tx.select({ id: propertyTgaCredentials.id }).from(propertyTgaCredentials).where(and(eq(propertyTgaCredentials.tenantId, request.auth.tenantId), eq(propertyTgaCredentials.propertyId, propertyId), eq(propertyTgaCredentials.environment, "test"))).limit(1));
+    return sendData(request, tgaIntegrationStatusSchema.parse({ testConfigured: Boolean(credential), endpointLabel: "TGA test ortamı" }));
+  });
+
+  app.get("/reports/tga-monthly-snapshots/:snapshotId/submissions", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const snapshotId = uuidSchema.parse((request.params as { snapshotId?: string }).snapshotId);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const rows = await tx.select({ submission: tgaMonthlySubmissions, createdByName: users.name }).from(tgaMonthlySubmissions).innerJoin(users, eq(users.id, tgaMonthlySubmissions.createdBy)).where(and(eq(tgaMonthlySubmissions.snapshotId, snapshotId), eq(tgaMonthlySubmissions.propertyId, request.auth.propertyId))).orderBy(desc(tgaMonthlySubmissions.startedAt));
+      return tgaSubmissionListSchema.parse(rows.map(({ submission, createdByName }) => ({ id: submission.id, snapshotId: submission.snapshotId, reportMonth: submission.reportMonth, environment: "test", attemptNumber: submission.attemptNumber, credentialVersion: submission.credentialVersion, status: submission.status, httpStatus: submission.httpStatus, requestId: submission.requestId, apiVersion: submission.apiVersion, message: submission.message, errors: submission.errors, createdByName, startedAt: submission.startedAt.toISOString(), completedAt: submission.completedAt?.toISOString() ?? null })));
+    });
+    return sendData(request, result);
+  });
+
+  app.post("/reports/tga-monthly-snapshots/:snapshotId/test-submissions", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const idempotencyKey = requireIdempotencyKey(request);
+    const snapshotId = uuidSchema.parse((request.params as { snapshotId?: string }).snapshotId);
+    const snapshot = await withTenant(app.db, request.auth, async (tx) => {
+      const requestHash = createHash("sha256").update(JSON.stringify({ snapshotId, environment: "test" })).digest("hex");
+      const [existingKey] = await tx.select().from(idempotencyKeys).where(and(eq(idempotencyKeys.tenantId, request.auth.tenantId), eq(idempotencyKeys.key, idempotencyKey))).limit(1);
+      if (existingKey) {
+        if (existingKey.requestHash !== requestHash) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Bu anahtar farklı bir TGA gönderimi için kullanılmış.");
+        if (existingKey.responseBody) return { replay: existingKey.responseBody } as const;
+        throw new AppError(409, "CONFLICT", "Aynı TGA gönderimi halen devam ediyor.");
+      }
+      const [row] = await tx.select().from(tgaMonthlyDraftSnapshots).where(and(eq(tgaMonthlyDraftSnapshots.id, snapshotId), eq(tgaMonthlyDraftSnapshots.propertyId, request.auth.propertyId))).limit(1);
+      if (!row) throw new AppError(404, "NOT_FOUND", "TGA taslağı bulunamadı.");
+      const [settings] = await tx.select({ facilityId: propertyTgaSettings.facilityId }).from(propertyTgaSettings).where(eq(propertyTgaSettings.propertyId, row.propertyId)).limit(1);
+      const [credential] = await tx.select({ ciphertext: propertyTgaCredentials.apiKeyCiphertext, credentialVersion: propertyTgaCredentials.credentialVersion }).from(propertyTgaCredentials).where(and(eq(propertyTgaCredentials.tenantId, request.auth.tenantId), eq(propertyTgaCredentials.propertyId, row.propertyId), eq(propertyTgaCredentials.environment, "test"))).limit(1);
+      if (!credential) throw new AppError(409, "CONFLICT", "Bu tesis için test TGA API anahtarı tanımlı değil.");
+      if (!settings?.facilityId || row.reportPayload.id !== settings.facilityId) throw new AppError(409, "CONFLICT", "Yeni TGA tesis UUID’siyle taslağı yeniden oluşturun.");
+      const [existing] = await tx.select().from(tgaMonthlySubmissions).where(and(eq(tgaMonthlySubmissions.snapshotId, snapshotId), eq(tgaMonthlySubmissions.environment, "test"), inArray(tgaMonthlySubmissions.status, ["sending", "accepted"]))).limit(1);
+      if (existing) throw new AppError(409, "CONFLICT", existing.status === "accepted" ? "Bu taslak TGA test ortamında zaten kabul edildi." : "Bu taslak için TGA gönderimi halen devam ediyor.");
+      const [latest] = await tx.select({ attemptNumber: tgaMonthlySubmissions.attemptNumber }).from(tgaMonthlySubmissions).where(and(eq(tgaMonthlySubmissions.snapshotId, snapshotId), eq(tgaMonthlySubmissions.environment, "test"))).orderBy(desc(tgaMonthlySubmissions.attemptNumber)).limit(1);
+      const payloadHash = createHash("sha256").update(JSON.stringify(row.reportPayload)).digest("hex");
+      const [created] = await tx.insert(tgaMonthlySubmissions).values({ tenantId: request.auth.tenantId, propertyId: row.propertyId, snapshotId: row.id, reportMonth: row.reportMonth, environment: "test", attemptNumber: (latest?.attemptNumber ?? 0) + 1, credentialVersion: credential.credentialVersion, payload: row.reportPayload, payloadHash, createdBy: request.auth.userId }).returning();
+      if (!created) throw new AppError(500, "INTERNAL_ERROR", "TGA gönderim denemesi oluşturulamadı.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: row.propertyId, actorUserId: request.auth.userId, action: "tga_monthly_submission.started", entityType: "tga_monthly_submission", entityId: created.id, metadata: { reportMonth: row.reportMonth, attemptNumber: created.attemptNumber, idempotencyKeyHash: createHash("sha256").update(idempotencyKey).digest("hex") } });
+      await tx.insert(idempotencyKeys).values({ tenantId: request.auth.tenantId, key: idempotencyKey, requestHash, expiresAt: new Date(Date.now() + 86_400_000) });
+      return { created, credentialCiphertext: credential.ciphertext, credentialVersion: credential.credentialVersion } as const;
+    });
+    if ("replay" in snapshot) return sendData(request, snapshot.replay);
+    const credentialAad = `tga:${request.auth.tenantId}:${snapshot.created.propertyId}:test`;
+    let apiKey: string;
+    try { apiKey = decryptSensitiveValue(snapshot.credentialCiphertext, request.server.config.INTEGRATION_CREDENTIAL_ENCRYPTION_KEY, credentialAad); }
+    catch { throw new AppError(500, "INTERNAL_ERROR", "TGA test kimlik bilgisi çözülemedi."); }
+    const outcome = await sendTgaTestReport(snapshot.created.payload, { apiKey, apiUrl: request.server.config.TGA_TEST_API_URL, timeoutMs: request.server.config.TGA_REQUEST_TIMEOUT_MS });
+    const updated = await withTenant(app.db, request.auth, async (tx) => {
+      const [row] = await tx.update(tgaMonthlySubmissions).set({ status: outcome.kind, httpStatus: outcome.httpStatus, requestId: outcome.requestId, apiVersion: outcome.apiVersion, message: outcome.message, errors: outcome.errors, completedAt: new Date() }).where(eq(tgaMonthlySubmissions.id, snapshot.created.id)).returning();
+      if (!row) throw new AppError(500, "INTERNAL_ERROR", "TGA gönderim sonucu kaydedilemedi.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: row.propertyId, actorUserId: request.auth.userId, action: `tga_monthly_submission.${outcome.kind}`, entityType: "tga_monthly_submission", entityId: row.id, metadata: { reportMonth: row.reportMonth, httpStatus: row.httpStatus, requestId: row.requestId } });
+      const [withUser] = await tx.select({ submission: tgaMonthlySubmissions, createdByName: users.name }).from(tgaMonthlySubmissions).innerJoin(users, eq(users.id, tgaMonthlySubmissions.createdBy)).where(eq(tgaMonthlySubmissions.id, row.id)).limit(1);
+      if (withUser) await tx.update(idempotencyKeys).set({ responseStatus: 200, responseBody: { id: withUser.submission.id, snapshotId: withUser.submission.snapshotId, reportMonth: withUser.submission.reportMonth, environment: "test", attemptNumber: withUser.submission.attemptNumber, credentialVersion: withUser.submission.credentialVersion, status: withUser.submission.status, httpStatus: withUser.submission.httpStatus, requestId: withUser.submission.requestId, apiVersion: withUser.submission.apiVersion, message: withUser.submission.message, errors: withUser.submission.errors, createdByName: withUser.createdByName, startedAt: withUser.submission.startedAt.toISOString(), completedAt: withUser.submission.completedAt?.toISOString() ?? null } }).where(and(eq(idempotencyKeys.tenantId, request.auth.tenantId), eq(idempotencyKeys.key, idempotencyKey)));
+      return withUser;
+    });
+    return sendData(request, tgaSubmissionSchema.parse({ id: updated!.submission.id, snapshotId: updated!.submission.snapshotId, reportMonth: updated!.submission.reportMonth, environment: "test", attemptNumber: updated!.submission.attemptNumber, credentialVersion: updated!.submission.credentialVersion, status: updated!.submission.status, httpStatus: updated!.submission.httpStatus, requestId: updated!.submission.requestId, apiVersion: updated!.submission.apiVersion, message: updated!.submission.message, errors: updated!.submission.errors, createdByName: updated!.createdByName, startedAt: updated!.submission.startedAt.toISOString(), completedAt: updated!.submission.completedAt?.toISOString() ?? null }));
   });
 
   app.get("/reports/occupancy-forecast", async (request) => {

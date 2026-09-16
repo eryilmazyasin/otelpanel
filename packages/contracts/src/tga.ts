@@ -55,6 +55,10 @@ export const tgaMonthlyReportInputSchema = z.object({
   openDays: nonNegativeIntegerSchema,
   averageNetEurPrice: z.number().nonnegative().optional(),
   stays: z.array(completedStaySchema),
+}).superRefine((value, context) => {
+  const [year, month] = value.reportMonth.split("-").map(Number);
+  const monthDays = new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+  if (value.openDays > monthDays) context.addIssue({ code: "custom", path: ["openDays"], message: "Açık gün sayısı rapor ayının gün sayısını aşamaz." });
 });
 
 const tgaCountryDataSchema = z.object({
@@ -88,7 +92,32 @@ export const tgaMonthlyPreviewInputSchema = z.object({
   reportMonth: tgaReportMonthSchema,
   openDays: nonNegativeIntegerSchema,
   averageNetEurPrice: z.number().nonnegative().optional(),
+}).superRefine((value, context) => {
+  const [year, month] = value.reportMonth.split("-").map(Number);
+  const monthDays = new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+  if (value.openDays > monthDays) context.addIssue({ code: "custom", path: ["openDays"], message: "Açık gün sayısı rapor ayının gün sayısını aşamaz." });
 });
+
+export const tgaSubmissionStatusSchema = z.enum(["sending", "accepted", "rejected", "outcome_unknown"]);
+export const tgaIntegrationStatusSchema = z.object({ testConfigured: z.boolean(), endpointLabel: z.literal("TGA test ortamı") });
+export const tgaSubmissionSchema = z.object({
+  id: uuidSchema,
+  snapshotId: uuidSchema,
+  reportMonth: tgaReportMonthSchema,
+  environment: z.literal("test"),
+  attemptNumber: z.number().int().positive(),
+  credentialVersion: z.number().int().positive().nullable().default(null),
+  status: tgaSubmissionStatusSchema,
+  httpStatus: z.number().int().nullable(),
+  requestId: z.string().nullable(),
+  apiVersion: z.string().nullable(),
+  message: z.string().nullable(),
+  errors: z.array(z.unknown()),
+  createdByName: z.string(),
+  startedAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+export const tgaSubmissionListSchema = z.array(tgaSubmissionSchema);
 
 export const tgaPreviewBlockerCodeSchema = z.enum([
   "TGA_CONFIG_MISSING",
@@ -152,4 +181,6 @@ export type TgaMonthlyPreviewInput = z.infer<typeof tgaMonthlyPreviewInputSchema
 export type TgaMonthlyPreviewResponse = z.infer<typeof tgaMonthlyPreviewResponseSchema>;
 export type TgaMonthlyPreviewBlocker = z.infer<typeof tgaMonthlyPreviewBlockerSchema>;
 export type TgaMonthlyDraftSnapshot = z.infer<typeof tgaMonthlyDraftSnapshotSchema>;
+export type TgaSubmission = z.infer<typeof tgaSubmissionSchema>;
+export type TgaIntegrationStatus = z.infer<typeof tgaIntegrationStatusSchema>;
 export type TgaMonthlyDraftSnapshotListQuery = z.infer<typeof tgaMonthlyDraftSnapshotListQuerySchema>;

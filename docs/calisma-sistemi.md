@@ -1131,6 +1131,15 @@ Manuel test:
 
 Beklenen sonuç: TGA’ya gönderim yapılmadan, tenant ve tesis sınırları içinde denetlenebilir aylık taslak geçmişi tutulur; audit kaydı yalnız ay, revision ve kişisel veri içermeyen hesaplama özeti taşır.
 
+### CS-TGA-006 — TGA test ortamı gönderim denemesi
+
+- TGA ayarlarında TGA’nın verdiği tesis UUID’si ayrı olarak tutulur; payload `id` alanında yerel property UUID’si kullanılmaz.
+- Owner ve manager kaydedilmiş bir snapshot için yalnız test ortamına gönderim başlatabilir. Test API anahtarı tesis ayarlarından tanımlanmamışsa dış çağrı yapılmaz ve açık bir yapılandırma hatası döner. Anahtar veritabanında tesis/tenant bağlamına bağlı şifreli saklanır; API veya panel üzerinden tekrar okunmaz.
+- Gönderim denemesi `sending`, `accepted`, `rejected` veya `outcome_unknown` olarak immutable geçmişte tutulur; anahtar, ham yanıt veya kişisel veri panelde gösterilmez.
+- Aynı snapshot için kabul edilmiş veya devam eden deneme tekrar başlatılamaz; belirsiz sonuçlar otomatik tekrar denenmez.
+
+Manuel test: Tesis ayarlarında test API anahtarı tanımlı değilken gönderim isteğinin dış çağrı yapmadan reddedildiğini, owner tarafından anahtar kaydedildiğinde test endpointine `X-API-Key` ile istek atılıp request ID ve hata özetinin kaydedildiğini doğrulayın. Anahtarın panel/API yanıtında görünmediğini, yalnız sürüm ve tanımlı durumu gösterildiğini doğrulayın. Canlı ortam seçeneği veya canlı anahtar davranışı bulunmamalıdır.
+
 ## Uygulama kabuğu ve görsel durum dili
 
 ### CS-ARA-001 — Gruplandırılmış navigasyon ve sade durum renkleri

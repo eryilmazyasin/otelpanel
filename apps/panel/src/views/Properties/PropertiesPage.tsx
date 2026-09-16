@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, CheckCircle2, Clock3, LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { PropertyOperationsSettings, PropertyTgaSettings } from "@otelpanel/contracts";
+import type { PropertyOperationsSettings, PropertyTgaCredentialStatus, PropertyTgaSettings } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
@@ -18,13 +18,18 @@ export function PropertiesPage() {
   const confirm = useConfirmDialog();
   const [businessDayCutoff, setBusinessDayCutoff] = useState(session?.property.businessDayCutoff.slice(0, 5) ?? "04:00");
   const [tgaEnabled, setTgaEnabled] = useState(false);
+  const [tgaFacilityId, setTgaFacilityId] = useState("");
   const [tgaProvinceCode, setTgaProvinceCode] = useState("");
   const [tgaDistrictCode, setTgaDistrictCode] = useState("");
   const [tgaRoomCount, setTgaRoomCount] = useState("");
   const [tgaBedCount, setTgaBedCount] = useState("");
+  const [tgaApiKey, setTgaApiKey] = useState("");
   const tgaQuery = useQuery({ queryKey: ["property-tga-settings", session?.property.id], queryFn: () => apiRequest<PropertyTgaSettings>(`/properties/${session?.property.id}/tga-settings`), enabled: Boolean(session?.property.id) });
-  useEffect(() => { const settings = tgaQuery.data; if (!settings) return; setTgaEnabled(settings.isEnabled); setTgaProvinceCode(settings.provinceCode ?? ""); setTgaDistrictCode(settings.districtCode ?? ""); setTgaRoomCount(settings.officialRoomCount?.toString() ?? ""); setTgaBedCount(settings.officialBedCount?.toString() ?? ""); }, [tgaQuery.data]);
-  const tgaMutation = useMutation({ mutationFn: () => apiRequest<PropertyTgaSettings>(`/properties/${session?.property.id}/tga-settings`, { method: "PATCH", body: JSON.stringify({ isEnabled: tgaEnabled, provinceCode: tgaProvinceCode || null, districtCode: tgaDistrictCode || null, officialRoomCount: tgaRoomCount ? Number(tgaRoomCount) : null, officialBedCount: tgaBedCount ? Number(tgaBedCount) : null }) }), onSuccess: (settings) => { void queryClient.invalidateQueries({ queryKey: ["property-tga-settings", session?.property.id] }); setTgaEnabled(settings.isEnabled); } });
+  useEffect(() => { const settings = tgaQuery.data; if (!settings) return; setTgaEnabled(settings.isEnabled); setTgaFacilityId(settings.facilityId ?? ""); setTgaProvinceCode(settings.provinceCode ?? ""); setTgaDistrictCode(settings.districtCode ?? ""); setTgaRoomCount(settings.officialRoomCount?.toString() ?? ""); setTgaBedCount(settings.officialBedCount?.toString() ?? ""); }, [tgaQuery.data]);
+  const tgaMutation = useMutation({ mutationFn: () => apiRequest<PropertyTgaSettings>(`/properties/${session?.property.id}/tga-settings`, { method: "PATCH", body: JSON.stringify({ isEnabled: tgaEnabled, facilityId: tgaFacilityId || null, provinceCode: tgaProvinceCode || null, districtCode: tgaDistrictCode || null, officialRoomCount: tgaRoomCount ? Number(tgaRoomCount) : null, officialBedCount: tgaBedCount ? Number(tgaBedCount) : null }) }), onSuccess: (settings) => { void queryClient.invalidateQueries({ queryKey: ["property-tga-settings", session?.property.id] }); setTgaEnabled(settings.isEnabled); } });
+  const credentialQuery = useQuery({ queryKey: ["property-tga-credential", session?.property.id], queryFn: () => apiRequest<PropertyTgaCredentialStatus>(`/properties/${session?.property.id}/tga-test-credential`), enabled: Boolean(session?.property.id) });
+  const credentialMutation = useMutation({ mutationFn: () => apiRequest<PropertyTgaCredentialStatus>(`/properties/${session?.property.id}/tga-test-credential`, { method: "PUT", body: JSON.stringify({ apiKey: tgaApiKey }) }), onSuccess: () => { setTgaApiKey(""); void queryClient.invalidateQueries({ queryKey: ["property-tga-credential", session?.property.id] }); } });
+  const clearCredentialMutation = useMutation({ mutationFn: () => apiRequest<PropertyTgaCredentialStatus>(`/properties/${session?.property.id}/tga-test-credential`, { method: "DELETE" }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["property-tga-credential", session?.property.id] }); } });
   const mutation = useMutation({
     mutationFn: (value: string) => apiRequest<PropertyOperationsSettings>(`/properties/${session?.property.id}/operations`, {
       method: "PATCH",
@@ -80,6 +85,17 @@ export function PropertiesPage() {
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-5 py-4"><h2 className="m-0 text-base font-semibold text-slate-900">TGA test API anahtarı</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bu tesisin anahtarı veritabanında şifreli saklanır; tekrar görüntülenmez.</p></div>
+        <form className="flex max-w-3xl flex-wrap items-end gap-3 p-5" onSubmit={(event) => { event.preventDefault(); credentialMutation.mutate(); }}>
+          <label className="min-w-64 flex-1 text-xs font-medium text-slate-600">Yeni test API anahtarı<input type="password" autoComplete="new-password" value={tgaApiKey} onChange={(event) => { setTgaApiKey(event.target.value); credentialMutation.reset(); }} placeholder={credentialQuery.data?.configured ? "Rotasyon için yeni anahtarı girin" : "TGA test API anahtarı"} disabled={credentialMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" /></label>
+          <Button loading={credentialMutation.isPending} disabled={tgaApiKey.trim().length < 8}>Kaydet / değiştir</Button>
+          {credentialQuery.data?.configured && <Button type="button" variant="secondary" loading={clearCredentialMutation.isPending} onClick={async () => { if (await confirm({ title: "TGA test anahtarını kaldır", description: "Bu tesisin test gönderimleri duracaktır. Anahtar kalıcı olarak silinecek.", confirmLabel: "Anahtarı kaldır" })) clearCredentialMutation.mutate(); }}>Kaldır</Button>}
+          <p className="basis-full mb-0 text-xs text-slate-500">Durum: {credentialQuery.data?.configured ? `Tanımlı (sürüm ${credentialQuery.data.credentialVersion})` : "Tanımlı değil"}</p>
+          {(credentialMutation.error || clearCredentialMutation.error) && <p className="basis-full mb-0 text-sm text-red-600">{(credentialMutation.error ?? clearCredentialMutation.error)?.message}</p>}
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="m-0 text-base font-semibold text-slate-900">Operasyon ayarları</h2>
           <p className="mb-0 mt-1 text-xs text-slate-500">Tesise özel iş günü kurallarını yönetin.</p>
@@ -125,6 +141,7 @@ export function PropertiesPage() {
         <div className="border-b border-slate-200 px-5 py-4"><h2 className="m-0 text-base font-semibold text-slate-900">TGA rapor ayarları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Test ve aylık rapor hazırlığı için resmî kapasite bilgilerini girin. Bu değerler oda envanterinden hesaplanmaz.</p></div>
         <form className="grid max-w-3xl gap-4 p-5 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); tgaMutation.mutate(); }}>
           <label className="flex items-center gap-2 text-sm font-medium text-slate-800 sm:col-span-2"><input type="checkbox" checked={tgaEnabled} onChange={(event) => { setTgaEnabled(event.target.checked); tgaMutation.reset(); }} />TGA raporlamasını etkinleştir</label>
+          <label className="text-xs font-medium text-slate-600 sm:col-span-2">TGA tesis UUID<input value={tgaFacilityId} onChange={(event) => setTgaFacilityId(event.target.value)} placeholder="TGA’nın verdiği tesis UUID’si" disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaFacilityId && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
           <label className="text-xs font-medium text-slate-600">İl kodu<input value={tgaProvinceCode} onChange={(event) => setTgaProvinceCode(event.target.value)} placeholder="07" disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaProvinceCode && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
           <label className="text-xs font-medium text-slate-600">İlçe kodu<input value={tgaDistrictCode} onChange={(event) => setTgaDistrictCode(event.target.value)} placeholder="0123" disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaDistrictCode && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
           <label className="text-xs font-medium text-slate-600">Resmî oda sayısı<input type="number" min="0" value={tgaRoomCount} onChange={(event) => setTgaRoomCount(event.target.value)} disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaRoomCount && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>

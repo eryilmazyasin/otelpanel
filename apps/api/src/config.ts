@@ -11,9 +11,28 @@ const environmentSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   PII_ENCRYPTION_KEY: z.string().min(32),
+  INTEGRATION_CREDENTIAL_ENCRYPTION_KEY: z.string().min(32),
   ACCESS_TOKEN_TTL: z.string().default("15m"),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   PANEL_ORIGIN: z.url().default("http://localhost:5173"),
+  TGA_TEST_API_URL: z.url().default("https://test-tesis-entegrasyon.tga.gov.tr/tesis-aylik-rapor/"),
+  TGA_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 });
 
-export const loadConfig = (): AppConfig => environmentSchema.parse(process.env);
+const environmentWithDevelopmentFallback = z.preprocess((value) => {
+  if (!value || typeof value !== "object") return value;
+
+  const environment = value as Record<string, unknown>;
+  const nodeEnv = environment.NODE_ENV ?? "development";
+  const integrationKey = environment.INTEGRATION_CREDENTIAL_ENCRYPTION_KEY;
+
+  // Local development and tests can reuse the existing encryption key so an
+  // older .env file remains bootable. Production must configure a separate key.
+  if (nodeEnv !== "production" && (!integrationKey || integrationKey === "")) {
+    return { ...environment, INTEGRATION_CREDENTIAL_ENCRYPTION_KEY: environment.PII_ENCRYPTION_KEY };
+  }
+
+  return value;
+}, environmentSchema);
+
+export const loadConfig = (): AppConfig => environmentWithDevelopmentFallback.parse(process.env);
