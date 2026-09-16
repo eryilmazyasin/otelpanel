@@ -86,6 +86,26 @@ export const propertyTgaSettings = pgTable("property_tga_settings", {
   foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
 ]);
 
+export const tgaMonthlyDraftSnapshots = pgTable("tga_monthly_draft_snapshots", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  reportMonth: varchar("report_month", { length: 7 }).notNull(),
+  revision: integer("revision").notNull(),
+  contentHash: varchar("content_hash", { length: 64 }).notNull(),
+  reportPayload: jsonb("report_payload").$type<Record<string, unknown>>().notNull(),
+  sourceSummary: jsonb("source_summary").$type<{ completedStayCount: number; roomSegmentCount: number; guestSegmentCount: number }>().notNull(),
+  openDays: integer("open_days").notNull(),
+  averageNetEurPrice: text("average_net_eur_price"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  unique("tga_monthly_draft_snapshots_tenant_property_month_revision_unique").on(table.tenantId, table.propertyId, table.reportMonth, table.revision),
+  unique("tga_monthly_draft_snapshots_tenant_property_month_hash_unique").on(table.tenantId, table.propertyId, table.reportMonth, table.contentHash),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id], name: "tga_monthly_draft_snapshots_property_fk" }),
+  index("tga_monthly_draft_snapshots_lookup_idx").on(table.propertyId, table.reportMonth, table.createdAt),
+]);
+
 export const propertyBusinessDayCutoffHistory = pgTable("property_business_day_cutoff_history", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id),

@@ -1114,6 +1114,23 @@ Manuel doğrulama:
 
 Beklenen sonuç: Önizleme dış kuruma istek atmadan ve veritabanına kayıt yazmadan, yalnız toplulaştırılmış TGA payload’ı veya düzeltilebilir blocker’ları sunar.
 
+### CS-TGA-005 — TGA aylık taslak snapshot geçmişi
+
+- İşletme sahibi ve yönetici, hazır durumdaki TGA aylık önizlemeyi `Taslağı kaydet` ile kalıcı, gönderilmemiş bir snapshot olarak saklayabilir. Kaydetme sırasında API önizlemeyi mevcut sunucu verileriyle yeniden hesaplar; istemcinin gönderdiği payload kabul edilmez.
+- Aynı tesis ve ay için birden fazla sürüm tutulur. Aynı hesaplama girdisi ve sonucu tekrar kaydedilirse mevcut snapshot döndürülür; veri veya kaynak özeti değiştiğinde yeni revision oluşturulur. Snapshot listesi yeniler önce sıralanır.
+- Snapshot listesinde yalnız seçili tesis ve ayın kayıtları görünür. Her kayıt ayı, revision, oluşturma zamanı, oluşturan kullanıcı ve toplulaştırılmış kaynak özetini gösterir; açılır ayrıntı kişisel veri içermeyen kapasite, fiyat ve ülke kırılımı payload’ını gösterir.
+- Preview formu değiştirildikten sonra eski preview kaydedilemez; önce yeni preview oluşturulmalıdır. Hazır olmayan preview için kayıt isteği anlamlı bir 409 blocker yanıtıyla reddedilir.
+
+Manuel test:
+
+1. Owner veya manager olarak `Raporlar > TGA aylık taslak` ekranında ay, açık gün ve gerekiyorsa fiyat girip `Taslağı oluştur` düğmesine basın.
+2. Hazır sonuçta `Taslağı kaydet` düğmesine basın; `Taslak kaydedildi, TGA’ya gönderilmedi.` bildirimini ve kaydedilmiş taslaklar alanında ilk revision’ı doğrulayın.
+3. Ay, açık gün veya fiyatı değiştirin; yeni preview oluşturmadan kaydetme düğmesinin pasif olduğunu kontrol edin.
+4. Yeni preview oluşturup tekrar kaydedin; aynı içerikte yeni kayıt yerine mevcut snapshot’ın dönmesini, farklı kaynak/fiyat sonucunda ise revision’ın artmasını kontrol edin.
+5. Resepsiyon veya kat hizmetleri rolüyle TGA sekmesinin görünmediğini doğrulayın; farklı tesis kimliğiyle liste/ayrıntı sorgusunun reddedildiğini kontrol edin.
+
+Beklenen sonuç: TGA’ya gönderim yapılmadan, tenant ve tesis sınırları içinde denetlenebilir aylık taslak geçmişi tutulur; audit kaydı yalnız ay, revision ve kişisel veri içermeyen hesaplama özeti taşır.
+
 ## Uygulama kabuğu ve görsel durum dili
 
 ### CS-ARA-001 — Gruplandırılmış navigasyon ve sade durum renkleri

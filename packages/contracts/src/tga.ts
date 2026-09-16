@@ -121,6 +121,35 @@ export const tgaMonthlyPreviewResponseSchema = z.object({
   }),
 });
 
+export const tgaMonthlyDraftSnapshotSummarySchema = z.object({
+  completedStayCount: nonNegativeIntegerSchema,
+  roomSegmentCount: nonNegativeIntegerSchema,
+  guestSegmentCount: nonNegativeIntegerSchema,
+});
+
+export const tgaMonthlyDraftSnapshotSchema = z.object({
+  id: uuidSchema,
+  propertyId: uuidSchema,
+  reportMonth: tgaReportMonthSchema,
+  revision: z.number().int().positive(),
+  contentHash: z.string().length(64),
+  payload: tgaMonthlyReportPayloadSchema,
+  sourceSummary: tgaMonthlyDraftSnapshotSummarySchema,
+  openDays: nonNegativeIntegerSchema,
+  averageNetEurPrice: z.number().nonnegative().nullable(),
+  createdByName: z.string(),
+  createdAt: z.string(),
+});
+
+export const tgaMonthlyDraftSnapshotListQuerySchema = z.object({
+  propertyId: uuidSchema,
+  reportMonth: tgaReportMonthSchema.optional(),
+});
+
+export const tgaMonthlyDraftSnapshotListResponseSchema = z.array(tgaMonthlyDraftSnapshotSchema);
+
 export type TgaMonthlyPreviewInput = z.infer<typeof tgaMonthlyPreviewInputSchema>;
 export type TgaMonthlyPreviewResponse = z.infer<typeof tgaMonthlyPreviewResponseSchema>;
 export type TgaMonthlyPreviewBlocker = z.infer<typeof tgaMonthlyPreviewBlockerSchema>;
+export type TgaMonthlyDraftSnapshot = z.infer<typeof tgaMonthlyDraftSnapshotSchema>;
+export type TgaMonthlyDraftSnapshotListQuery = z.infer<typeof tgaMonthlyDraftSnapshotListQuerySchema>;

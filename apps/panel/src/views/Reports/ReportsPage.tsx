@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, ChartColumn, ChevronRight, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
-import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaMonthlyPreviewResponse } from "@otelpanel/contracts";
+import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
@@ -39,6 +39,7 @@ const reportTabs = [
 export function ReportsPage() {
   const property = useAuthStore((state) => state.session?.property);
   const role = useAuthStore((state) => state.session?.role);
+  const queryClient = useQueryClient();
   const visibleReportTabs = reportTabs.filter((tab) => tab.value !== "tga-monthly" || role === "owner" || role === "manager");
   const reportSelectOptions = visibleReportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
@@ -51,6 +52,7 @@ export function ReportsPage() {
   const [tgaMonth, setTgaMonth] = useState(businessDate.slice(0, 7));
   const [tgaOpenDays, setTgaOpenDays] = useState("");
   const [tgaPrice, setTgaPrice] = useState("");
+  const [tgaPreviewInputKey, setTgaPreviewInputKey] = useState<string | null>(null);
   const parsedTgaOpenDays = tgaOpenDays === "" || !/^\d+$/.test(tgaOpenDays) ? null : Number(tgaOpenDays);
   const tgaOpenDaysIsValid = parsedTgaOpenDays !== null && Number.isSafeInteger(parsedTgaOpenDays) && parsedTgaOpenDays >= 0;
   const deferredBalanceSearch = useDeferredValue(balanceSearch);
@@ -87,6 +89,20 @@ export function ReportsPage() {
       if (!tgaOpenDaysIsValid || parsedTgaOpenDays === null) throw new Error("Açık gün sayısını geçerli bir tam sayı olarak girin.");
       return apiRequest<TgaMonthlyPreviewResponse>("/reports/tga-monthly-preview", { method: "POST", body: JSON.stringify({ propertyId: property?.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, ...(parsedTgaOpenDays > 0 && tgaPrice !== "" ? { averageNetEurPrice: Number(tgaPrice) } : {}) }) });
     },
+    onSuccess: () => setTgaPreviewInputKey(JSON.stringify({ propertyId: property?.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, averageNetEurPrice: parsedTgaOpenDays === 0 ? undefined : (tgaPrice === "" ? undefined : Number(tgaPrice)) })),
+  });
+  const tgaSnapshotsQuery = useQuery({
+    queryKey: ["tga-monthly-snapshots", property?.id, tgaMonth],
+    queryFn: () => apiRequest<TgaMonthlyDraftSnapshot[]>(`/reports/tga-monthly-snapshots?propertyId=${property?.id}&reportMonth=${tgaMonth}`),
+    enabled: Boolean(property && activeReport === "tga-monthly" && /^\d{4}-\d{2}$/.test(tgaMonth)),
+  });
+  const tgaSnapshotMutation = useMutation({
+    mutationFn: () => {
+      if (!tgaPreviewMutation.data || tgaPreviewMutation.data.status !== "ready") throw new Error("Önce hazır bir TGA taslağı oluşturun.");
+      if (tgaPreviewInputKey !== JSON.stringify({ propertyId: property?.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, averageNetEurPrice: parsedTgaOpenDays === 0 ? undefined : (tgaPrice === "" ? undefined : Number(tgaPrice)) })) throw new Error("Form değişti; kaydetmeden önce taslağı yeniden oluşturun.");
+      return apiRequest<TgaMonthlyDraftSnapshot>("/reports/tga-monthly-snapshots", { method: "POST", body: JSON.stringify({ propertyId: property?.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, ...(parsedTgaOpenDays! > 0 && tgaPrice !== "" ? { averageNetEurPrice: Number(tgaPrice) } : {}) }) });
+    },
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["tga-monthly-snapshots", property?.id, tgaMonth] }); },
   });
 
   if (!property) return null;
@@ -231,14 +247,22 @@ export function ReportsPage() {
             <label className="text-xs font-medium text-slate-600">Aylık açık gün sayısı<input type="number" min="0" step="1" value={tgaOpenDays} onChange={(event) => setTgaOpenDays(event.target.value)} required className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>
             <label className="text-xs font-medium text-slate-600">Ortalama net EUR fiyatı{parsedTgaOpenDays !== null && parsedTgaOpenDays > 0 && <span className="text-red-600"> *</span>}<input type="number" min="0" step="0.01" value={tgaPrice} onChange={(event) => setTgaPrice(event.target.value)} required={parsedTgaOpenDays !== null && parsedTgaOpenDays > 0} className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>
           </div>
-          <Button type="submit" className="mt-4" disabled={!tgaOpenDaysIsValid} loading={tgaPreviewMutation.isPending}>Taslağı oluştur</Button>
+          <div className="mt-4 flex flex-wrap gap-2"><Button type="submit" disabled={!tgaOpenDaysIsValid} loading={tgaPreviewMutation.isPending}>Taslağı oluştur</Button>{tgaPreviewMutation.data?.status === "ready" && <Button type="button" variant="secondary" disabled={tgaPreviewInputKey !== JSON.stringify({ propertyId: property.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, averageNetEurPrice: parsedTgaOpenDays === 0 ? undefined : (tgaPrice === "" ? undefined : Number(tgaPrice)) })} loading={tgaSnapshotMutation.isPending} onClick={() => void tgaSnapshotMutation.mutateAsync()}>Taslağı kaydet</Button>}</div>
         </form>
         {tgaPreviewMutation.error && <ErrorState message={<>TGA taslağı oluşturulamadı: {tgaPreviewMutation.error.message}</>} onAction={() => void tgaPreviewMutation.mutateAsync()} />}
+        {tgaSnapshotMutation.error && <ErrorState message={<>TGA taslağı kaydedilemedi: {tgaSnapshotMutation.error.message}</>} onAction={() => void tgaSnapshotMutation.mutateAsync()} />}
+        {tgaSnapshotMutation.data && <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">Taslak kaydedildi, TGA’ya gönderilmedi.</div>}
         {tgaPreviewMutation.data && <div className="space-y-3">
           {tgaPreviewMutation.data.status === "blocked" ? <div className="rounded-xl border border-orange-200 bg-orange-50 p-4"><h3 className="m-0 text-sm font-semibold text-orange-950">Taslak hazır değil</h3><ul className="mb-0 mt-2 space-y-1 text-sm text-orange-900">{tgaPreviewMutation.data.blockers.map((item, index) => <li key={`${item.code}-${index}`}>{item.message}</li>)}</ul>{tgaPreviewMutation.data.blockers.some((item) => item.code.startsWith("TGA_CONFIG")) && <p className="mb-0 mt-3 text-xs text-orange-800">{role === "owner" ? <Link className="font-semibold underline" to="/settings/properties">TGA tesis ayarlarını açın.</Link> : "TGA tesis ayarlarının tamamlanması için işletme sahibinden yardım isteyin."}</p>}</div> : <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><strong>TGA taslağı hazır.</strong> Dış kuruma gönderim yapılmadı.</div>}
           <div className="grid gap-3 sm:grid-cols-3"><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Tamamlanan konaklama</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.completedStayCount}</strong></article><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Fiilî oda segmenti</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.roomSegmentCount}</strong></article><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Fiilî misafir segmenti</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.guestSegmentCount}</strong></article></div>
           {tgaPreviewMutation.data.payload && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">Kapasite ve ülke kırılımı</div><div className="grid gap-2 p-4 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-4"><span>Oda: <strong>{tgaPreviewMutation.data.payload.oda_sayisi}</strong></span><span>Yatak: <strong>{tgaPreviewMutation.data.payload.yatak_sayisi}</strong></span><span>Açık gün: <strong>{tgaPreviewMutation.data.payload.tesisin_aylik_acik_oldugu_gun_sayisi}</strong></span><span>Ort. net EUR: <strong>{tgaPreviewMutation.data.payload.aylik_ortalama_fiyat ?? "—"}</strong></span></div><div className="divide-y divide-slate-100">{tgaPreviewMutation.data.payload.data.map((country) => <div key={country.iso_kodu} className="grid grid-cols-2 gap-2 px-4 py-3 text-xs text-slate-600 sm:grid-cols-4"><strong className="text-slate-900">{country.iso_kodu}</strong><span>Giriş: {country.haftaici_toplam_giris_yapan_misafir + country.haftasonu_toplam_giris_yapan_misafir}</span><span>Geceleme: {country.haftaici_toplam_geceleme + country.haftasonu_toplam_geceleme}</span><span>Oda-gece: {country.haftaici_toplam_satilan_oda_gece + country.haftasonu_toplam_satilan_oda_gece}</span></div>)}</div></div>}
         </div>}
+        <section className="mt-4 rounded-xl bg-white p-4 shadow-sm" aria-labelledby="tga-saved-snapshots-title">
+          <div className="mb-3 flex items-center justify-between gap-3"><div><h3 id="tga-saved-snapshots-title" className="m-0 text-sm font-semibold text-slate-900">Kaydedilmiş taslaklar</h3><p className="mb-0 mt-1 text-xs text-slate-500">Seçili tesis ve rapor ayına ait sürümler.</p></div>{tgaSnapshotsQuery.isFetching && <span className="text-xs text-slate-500">Yükleniyor…</span>}</div>
+          {tgaSnapshotsQuery.error && <ErrorState message={<>Kaydedilmiş taslaklar yüklenemedi: {tgaSnapshotsQuery.error.message}</>} onAction={() => tgaSnapshotsQuery.refetch()} />}
+          {!tgaSnapshotsQuery.isLoading && !tgaSnapshotsQuery.error && (tgaSnapshotsQuery.data?.length ?? 0) === 0 && <EmptyState className="p-5" title="Bu ay için kaydedilmiş taslak yok" description="Hazır bir önizlemeyi kaydederek aylık geçmiş oluşturmaya başlayın." icon={<BedDouble size={24} />} />}
+          <div className="space-y-2">{tgaSnapshotsQuery.data?.map((snapshot) => <details key={snapshot.id} className="rounded-lg border border-slate-200"><summary className="cursor-pointer list-none px-3 py-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-slate-900">Sürüm {snapshot.revision}</span><span className="text-xs text-slate-500">{format(new Date(snapshot.createdAt), "d MMM yyyy HH:mm", { locale: tr })} · {snapshot.createdByName}</span></div><p className="mb-0 mt-1 text-xs text-slate-500">{snapshot.sourceSummary.completedStayCount} konaklama · {snapshot.sourceSummary.roomSegmentCount} oda segmenti · {snapshot.sourceSummary.guestSegmentCount} misafir segmenti</p></summary><div className="grid gap-2 border-t border-slate-100 px-3 py-3 text-xs text-slate-700 sm:grid-cols-4"><span>Açık gün: <strong>{snapshot.openDays}</strong></span><span>Ort. net EUR: <strong>{snapshot.averageNetEurPrice ?? "—"}</strong></span><span>Oda: <strong>{snapshot.payload.oda_sayisi}</strong></span><span>Yatak: <strong>{snapshot.payload.yatak_sayisi}</strong></span></div>{snapshot.payload.data.length > 0 && <div className="divide-y border-t border-slate-100 text-xs text-slate-600">{snapshot.payload.data.map((country) => <div key={country.iso_kodu} className="grid grid-cols-2 gap-2 px-3 py-2 sm:grid-cols-4"><strong className="text-slate-900">{country.iso_kodu}</strong><span>Giriş: {country.haftaici_toplam_giris_yapan_misafir + country.haftasonu_toplam_giris_yapan_misafir}</span><span>Geceleme: {country.haftaici_toplam_geceleme + country.haftasonu_toplam_geceleme}</span><span>Oda-gece: {country.haftaici_toplam_satilan_oda_gece + country.haftasonu_toplam_satilan_oda_gece}</span></div>)}</div>}</details>)}</div>
+        </section>
       </section>}
       {bookingQuery.error && <ErrorState className="mt-3" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
       <ReservationDrawer booking={bookingQuery.data ?? null} selection={null} rooms={roomsQuery.data ?? []} open={Boolean(selectedBookingId && bookingQuery.data)} onOpenChange={(open) => { if (!open) setSelectedBookingId(null); }} />
