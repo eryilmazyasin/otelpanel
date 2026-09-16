@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completedStaySchema, tgaMonthlyReportPayloadSchema } from "./tga.js";
+import { completedStaySchema, tgaMonthlyPreviewResponseSchema, tgaMonthlyReportPayloadSchema } from "./tga.js";
 const id = "550e8400-e29b-41d4-a716-446655440000";
 describe("TGA contracts", () => {
   it("models arrivals separately from guest-night and physical room segments", () => {
@@ -13,5 +13,9 @@ describe("TGA contracts", () => {
     const room = { roomStaySegmentId: "650e8400-e29b-41d4-a716-446655440000", startedOn: "2026-09-10", endedOn: "2026-09-12", roomNightAllocations: [{ isoCode: "TUR", roomNightsByDate: { "2026-09-10": 1, "2026-09-11": 1 } }] };
     expect(completedStaySchema.safeParse({ stayId: id, completedOn: "2026-09-12", guestArrivals: [guest, guest], guestNightSegments: [], roomStaySegments: [room] }).success).toBe(false);
     expect(completedStaySchema.safeParse({ stayId: id, completedOn: "2026-09-12", guestArrivals: [guest], guestNightSegments: [{ guestStayId: id, roomStaySegmentId: "850e8400-e29b-41d4-a716-446655440000", isoCode: "TUR", startedOn: "2026-09-10", endedOn: "2026-09-11" }], roomStaySegments: [room] }).success).toBe(false);
+  });
+  it("parses a structured monthly preview response without personal data", () => {
+    const result = tgaMonthlyPreviewResponseSchema.parse({ propertyId: id, reportMonth: "2026-09", status: "blocked", blockers: [{ code: "OPEN_ROOM_SEGMENT", message: "Fiilî oda segmenti henüz kapanmamış.", bookingId: id }], payload: null, sourceSummary: { completedStayCount: 0, roomSegmentCount: 1, guestSegmentCount: 0 } });
+    expect(result.blockers[0]?.code).toBe("OPEN_ROOM_SEGMENT");
   });
 });

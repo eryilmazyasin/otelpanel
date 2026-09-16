@@ -82,3 +82,45 @@ export const tgaMonthlyReportPayloadSchema = z.object({
 export type CompletedStay = z.infer<typeof completedStaySchema>;
 export type TgaMonthlyReportInput = z.infer<typeof tgaMonthlyReportInputSchema>;
 export type TgaMonthlyReportPayload = z.infer<typeof tgaMonthlyReportPayloadSchema>;
+
+export const tgaMonthlyPreviewInputSchema = z.object({
+  propertyId: uuidSchema,
+  reportMonth: tgaReportMonthSchema,
+  openDays: nonNegativeIntegerSchema,
+  averageNetEurPrice: z.number().nonnegative().optional(),
+});
+
+export const tgaPreviewBlockerCodeSchema = z.enum([
+  "TGA_CONFIG_MISSING",
+  "TGA_CONFIG_DISABLED",
+  "INVALID_NATIONALITY",
+  "OPEN_ROOM_SEGMENT",
+  "OPEN_GUEST_SEGMENT",
+  "MISSING_ROOM_NIGHT_COUNTRY",
+  "AMBIGUOUS_ROOM_NIGHT_COUNTRY",
+  "NO_COMPLETED_STAY",
+  "PRICE_REQUIRED",
+]);
+
+export const tgaMonthlyPreviewBlockerSchema = z.object({
+  code: tgaPreviewBlockerCodeSchema,
+  message: z.string(),
+  bookingId: uuidSchema.optional(),
+});
+
+export const tgaMonthlyPreviewResponseSchema = z.object({
+  propertyId: uuidSchema,
+  reportMonth: tgaReportMonthSchema,
+  status: z.enum(["ready", "blocked"]),
+  blockers: z.array(tgaMonthlyPreviewBlockerSchema),
+  payload: tgaMonthlyReportPayloadSchema.nullable(),
+  sourceSummary: z.object({
+    completedStayCount: nonNegativeIntegerSchema,
+    roomSegmentCount: nonNegativeIntegerSchema,
+    guestSegmentCount: nonNegativeIntegerSchema,
+  }),
+});
+
+export type TgaMonthlyPreviewInput = z.infer<typeof tgaMonthlyPreviewInputSchema>;
+export type TgaMonthlyPreviewResponse = z.infer<typeof tgaMonthlyPreviewResponseSchema>;
+export type TgaMonthlyPreviewBlocker = z.infer<typeof tgaMonthlyPreviewBlockerSchema>;

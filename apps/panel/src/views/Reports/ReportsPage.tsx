@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, ChartColumn, ChevronRight, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
-import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport } from "@otelpanel/contracts";
+import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaMonthlyPreviewResponse } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
@@ -15,6 +15,7 @@ import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
 import { Select } from "../../components/ui/Select.js";
+import { Link } from "react-router-dom";
 import { apiRequest } from "../../lib/api.js";
 import { getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { cn } from "../../lib/cn.js";
@@ -32,11 +33,14 @@ const reportTabs = [
   { value: "occupancy" as const, label: "Beklenen doluluk", icon: ChartColumn },
   { value: "source-performance" as const, label: "Rezervasyon kaynakları", icon: Route },
   { value: "open-balances" as const, label: "Açık bakiyeler", icon: WalletCards },
+  { value: "tga-monthly" as const, label: "TGA aylık taslak", icon: BedDouble },
 ];
-const reportSelectOptions = reportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
 
 export function ReportsPage() {
   const property = useAuthStore((state) => state.session?.property);
+  const role = useAuthStore((state) => state.session?.role);
+  const visibleReportTabs = reportTabs.filter((tab) => tab.value !== "tga-monthly" || role === "owner" || role === "manager");
+  const reportSelectOptions = visibleReportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const defaultSourceRange = getSourcePerformanceMonthRange(businessDate || format(new Date(), "yyyy-MM-dd"));
   const [balanceFilter, setBalanceFilter] = useState<OpenBalanceFilter>("all");
@@ -44,6 +48,11 @@ export function ReportsPage() {
   const [activeReport, setActiveReport] = useState<ReportTab>(() => getReportTabFromHash(window.location.hash));
   const [selectedSourceRange, setSelectedSourceRange] = useState<SourcePerformanceDateRange | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [tgaMonth, setTgaMonth] = useState(businessDate.slice(0, 7));
+  const [tgaOpenDays, setTgaOpenDays] = useState("");
+  const [tgaPrice, setTgaPrice] = useState("");
+  const parsedTgaOpenDays = tgaOpenDays === "" || !/^\d+$/.test(tgaOpenDays) ? null : Number(tgaOpenDays);
+  const tgaOpenDaysIsValid = parsedTgaOpenDays !== null && Number.isSafeInteger(parsedTgaOpenDays) && parsedTgaOpenDays >= 0;
   const deferredBalanceSearch = useDeferredValue(balanceSearch);
   const sourceRange = selectedSourceRange ?? defaultSourceRange;
   const sourceRangeIsValid = sourceRange.from <= sourceRange.to;
@@ -73,6 +82,12 @@ export function ReportsPage() {
     enabled: Boolean(selectedBookingId),
     staleTime: 0,
   });
+  const tgaPreviewMutation = useMutation({
+    mutationFn: () => {
+      if (!tgaOpenDaysIsValid || parsedTgaOpenDays === null) throw new Error("Açık gün sayısını geçerli bir tam sayı olarak girin.");
+      return apiRequest<TgaMonthlyPreviewResponse>("/reports/tga-monthly-preview", { method: "POST", body: JSON.stringify({ propertyId: property?.id, reportMonth: tgaMonth, openDays: parsedTgaOpenDays, ...(parsedTgaOpenDays > 0 && tgaPrice !== "" ? { averageNetEurPrice: Number(tgaPrice) } : {}) }) });
+    },
+  });
 
   if (!property) return null;
   const forecast = forecastQuery.data;
@@ -80,11 +95,12 @@ export function ReportsPage() {
   const sourcePerformance = sourcePerformanceQuery.data;
   const balanceView = getOpenBalancesView(openBalances?.items ?? [], balanceFilter, deferredBalanceSearch);
   const hasBalanceFilters = balanceFilter !== "all" || balanceSearch.trim().length > 0;
-  const isRefreshing = activeReport === "occupancy" ? forecastQuery.isFetching : activeReport === "source-performance" ? sourcePerformanceQuery.isFetching : openBalancesQuery.isFetching;
+  const isRefreshing = activeReport === "occupancy" ? forecastQuery.isFetching : activeReport === "source-performance" ? sourcePerformanceQuery.isFetching : activeReport === "open-balances" ? openBalancesQuery.isFetching : tgaPreviewMutation.isPending;
   const refreshActiveReport = () => {
     if (activeReport === "occupancy") return forecastQuery.refetch();
     if (activeReport === "source-performance") return sourcePerformanceQuery.refetch();
-    return openBalancesQuery.refetch();
+    if (activeReport === "open-balances") return openBalancesQuery.refetch();
+    return tgaPreviewMutation.reset();
   };
   const changeActiveReport = (report: ReportTab) => {
     setActiveReport(report);
@@ -97,8 +113,8 @@ export function ReportsPage() {
 
       <div className="mb-5 rounded-xl bg-slate-200/60 p-1">
         <div className="sm:hidden"><Select value={activeReport} options={reportSelectOptions} onValueChange={(report) => changeActiveReport(report as ReportTab)} ariaLabel="Rapor türü" className="border-0 bg-white shadow-sm" /></div>
-        <div className="hidden grid-cols-3 gap-1 sm:grid" role="tablist" aria-label="Rapor türü">
-          {reportTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} aria-controls={tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} className="shrink-0" /><span className="truncate">{tab.label}</span></button>)}
+        <div className="hidden grid-cols-4 gap-1 sm:grid" role="tablist" aria-label="Rapor türü">
+          {visibleReportTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} aria-controls={tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} className="shrink-0" /><span className="truncate">{tab.label}</span></button>)}
         </div>
       </div>
 
@@ -205,6 +221,24 @@ export function ReportsPage() {
             })}
           </div> : <EmptyState className="mt-3 p-8" title={hasBalanceFilters ? "Filtrelerle eşleşen açık bakiye yok" : "Açık bakiye bulunmuyor"} description={hasBalanceFilters ? "Aramayı veya bakiye filtresini temizleyerek tüm folyoları görün." : "Tahsilat ya da iade bekleyen folyolar burada görünecek."} icon={<WalletCards size={27} />} actions={hasBalanceFilters ? <Button size="sm" variant="secondary" onClick={() => { setBalanceFilter("all"); setBalanceSearch(""); }}>Filtreleri temizle</Button> : undefined} />}
         </>}
+      </section>}
+      {activeReport === "tga-monthly" && <section id="tga-monthly" className="scroll-mt-5" aria-labelledby="tga-monthly-title">
+        <div className="mb-3"><h2 id="tga-monthly-title" className="m-0 text-base font-semibold text-slate-900">TGA aylık rapor taslağı</h2><p className="mb-0 mt-1 text-xs text-slate-500">Gerçekleşen konaklamalardan toplulaştırılmış aylık önizleme.</p></div>
+        <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"><strong>Bu yalnız taslaktır; TGA’ya veri gönderilmedi.</strong></div>
+        <form className="mb-4 rounded-xl bg-white p-4 shadow-sm" onSubmit={(event) => { event.preventDefault(); void tgaPreviewMutation.mutateAsync(); }}>
+          <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+            <label className="text-xs font-medium text-slate-600">Rapor ayı<input type="month" value={tgaMonth} onChange={(event) => setTgaMonth(event.target.value)} required className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>
+            <label className="text-xs font-medium text-slate-600">Aylık açık gün sayısı<input type="number" min="0" step="1" value={tgaOpenDays} onChange={(event) => setTgaOpenDays(event.target.value)} required className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>
+            <label className="text-xs font-medium text-slate-600">Ortalama net EUR fiyatı{parsedTgaOpenDays !== null && parsedTgaOpenDays > 0 && <span className="text-red-600"> *</span>}<input type="number" min="0" step="0.01" value={tgaPrice} onChange={(event) => setTgaPrice(event.target.value)} required={parsedTgaOpenDays !== null && parsedTgaOpenDays > 0} className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>
+          </div>
+          <Button type="submit" className="mt-4" disabled={!tgaOpenDaysIsValid} loading={tgaPreviewMutation.isPending}>Taslağı oluştur</Button>
+        </form>
+        {tgaPreviewMutation.error && <ErrorState message={<>TGA taslağı oluşturulamadı: {tgaPreviewMutation.error.message}</>} onAction={() => void tgaPreviewMutation.mutateAsync()} />}
+        {tgaPreviewMutation.data && <div className="space-y-3">
+          {tgaPreviewMutation.data.status === "blocked" ? <div className="rounded-xl border border-orange-200 bg-orange-50 p-4"><h3 className="m-0 text-sm font-semibold text-orange-950">Taslak hazır değil</h3><ul className="mb-0 mt-2 space-y-1 text-sm text-orange-900">{tgaPreviewMutation.data.blockers.map((item, index) => <li key={`${item.code}-${index}`}>{item.message}</li>)}</ul>{tgaPreviewMutation.data.blockers.some((item) => item.code.startsWith("TGA_CONFIG")) && <p className="mb-0 mt-3 text-xs text-orange-800">{role === "owner" ? <Link className="font-semibold underline" to="/settings/properties">TGA tesis ayarlarını açın.</Link> : "TGA tesis ayarlarının tamamlanması için işletme sahibinden yardım isteyin."}</p>}</div> : <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><strong>TGA taslağı hazır.</strong> Dış kuruma gönderim yapılmadı.</div>}
+          <div className="grid gap-3 sm:grid-cols-3"><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Tamamlanan konaklama</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.completedStayCount}</strong></article><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Fiilî oda segmenti</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.roomSegmentCount}</strong></article><article className="rounded-xl bg-white p-4 shadow-sm"><span className="text-xs text-slate-500">Fiilî misafir segmenti</span><strong className="mt-1 block text-xl">{tgaPreviewMutation.data.sourceSummary.guestSegmentCount}</strong></article></div>
+          {tgaPreviewMutation.data.payload && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">Kapasite ve ülke kırılımı</div><div className="grid gap-2 p-4 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-4"><span>Oda: <strong>{tgaPreviewMutation.data.payload.oda_sayisi}</strong></span><span>Yatak: <strong>{tgaPreviewMutation.data.payload.yatak_sayisi}</strong></span><span>Açık gün: <strong>{tgaPreviewMutation.data.payload.tesisin_aylik_acik_oldugu_gun_sayisi}</strong></span><span>Ort. net EUR: <strong>{tgaPreviewMutation.data.payload.aylik_ortalama_fiyat ?? "—"}</strong></span></div><div className="divide-y divide-slate-100">{tgaPreviewMutation.data.payload.data.map((country) => <div key={country.iso_kodu} className="grid grid-cols-2 gap-2 px-4 py-3 text-xs text-slate-600 sm:grid-cols-4"><strong className="text-slate-900">{country.iso_kodu}</strong><span>Giriş: {country.haftaici_toplam_giris_yapan_misafir + country.haftasonu_toplam_giris_yapan_misafir}</span><span>Geceleme: {country.haftaici_toplam_geceleme + country.haftasonu_toplam_geceleme}</span><span>Oda-gece: {country.haftaici_toplam_satilan_oda_gece + country.haftasonu_toplam_satilan_oda_gece}</span></div>)}</div></div>}
+        </div>}
       </section>}
       {bookingQuery.error && <ErrorState className="mt-3" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
       <ReservationDrawer booking={bookingQuery.data ?? null} selection={null} rooms={roomsQuery.data ?? []} open={Boolean(selectedBookingId && bookingQuery.data)} onOpenChange={(open) => { if (!open) setSelectedBookingId(null); }} />

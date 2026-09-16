@@ -1094,6 +1094,26 @@ Manuel test:
 
 Beklenen sonuç: TGA tesis ayarları tenant ve tesis sınırları içinde, sahip yetkisiyle ve resmî kapasite değerlerini koruyarak yönetilir.
 
+### CS-TGA-004 — TGA aylık rapor taslak önizlemesi
+
+- İşletme sahibi ve yönetici, `POST /v1/reports/tga-monthly-preview` ile tesis ve `YYYY-AA` rapor ayı için aylık taslak isteyebilir; resepsiyon ve kat hizmetleri rolleri reddedilir.
+- Önizleme yalnız `checked_out` rezervasyonların fiilî oda ve misafir segmentlerinden derlenir. Oda taşıması tek misafir girişini çoğaltmaz; fiziksel oda segmentleri ayrı sayılır.
+- TGA ayarları eksik veya devre dışıysa, segment açıksa, ülke kodu geçersizse ya da aynı oda-gece birden fazla ülkeye bağlanıyorsa yanıt `blocked` ve yapılandırılmış blocker listesi döner; kişisel veri dönmez.
+- Ay kapalı (`openDays: 0`) ise ayarları hazır olan tesis için konaklama veya fiyat verisi aranmadan boş TGA payload’ı `ready` döner.
+
+Manuel doğrulama:
+
+1. Yönetici veya işletme sahibi olarak ayarları hazır bir tesis için `2026-09` ve sentetik test verisiyle önizleme isteyin.
+2. Oda taşımalı kapalı bir rezervasyon kullanın; `sourceSummary` oda segmentlerini ayrı, tamamlanmış konaklamayı ve misafir girişini tekil göstermelidir.
+3. Açık oda segmenti, eksik ülke kodu veya aynı odada farklı ülke misafirleri oluşturun; yanıtın `blocked` olduğunu ve ilgili blocker kodunu kontrol edin.
+4. `openDays: 0` gönderin; konaklama/fiyat olmadan `ready` ve boş `data` payload’ı döndüğünü doğrulayın.
+
+5. Panelde owner veya manager olarak `Raporlar > TGA aylık taslak` sekmesini açın; ay, açık gün ve açık ay için net EUR fiyatını girip `Taslağı oluştur` düğmesine basın. Hazır sonucu kapasite, kaynak özeti ve ülke kırılımı ile inceleyin.
+   Açık gün alanı başlangıçta boştur ve geçerli bir tam sayı girilene kadar düğme pasiftir; `0` yalnızca kapalı ay için bilinçli olarak seçilmelidir.
+6. TGA ayarı eksik bir tesisle aynı işlemi tekrarlayın; owner için tesis ayarlarına bağlantı, manager için işletme sahibine yönlendirme gösterildiğini doğrulayın.
+
+Beklenen sonuç: Önizleme dış kuruma istek atmadan ve veritabanına kayıt yazmadan, yalnız toplulaştırılmış TGA payload’ı veya düzeltilebilir blocker’ları sunar.
+
 ## Uygulama kabuğu ve görsel durum dili
 
 ### CS-ARA-001 — Gruplandırılmış navigasyon ve sade durum renkleri

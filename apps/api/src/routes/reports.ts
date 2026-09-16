@@ -1,12 +1,14 @@
-import { and, eq, exists, gt, gte, inArray, isNull, lt, notExists } from "drizzle-orm";
+import { and, eq, exists, gt, gte, inArray, isNull, lt, notExists, or } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, sourcePerformanceQuerySchema, uuidSchema } from "@otelpanel/contracts";
-import { bookingGuests, bookingRooms, bookings, folioEntries, folios, properties, roomOutOfService, rooms, withTenant } from "@otelpanel/db";
+import { getBusinessDate, occupancyForecastQuerySchema, openBalancesReportSchema, sourcePerformanceQuerySchema, tgaMonthlyPreviewInputSchema, tgaMonthlyPreviewResponseSchema, type TgaMonthlyReportPayload, uuidSchema } from "@otelpanel/contracts";
+import { actualStayGuestSegments, actualStaySegments, bookingGuests, bookingRooms, bookings, folioEntries, folios, properties, propertyTgaSettings, roomOutOfService, rooms, withTenant } from "@otelpanel/db";
 
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance } from "../domain/folio-balance.js";
 import { getSourcePerformanceReport } from "../domain/source-performance.js";
+import { assembleTgaMonthlyStays, getTgaConfigBlockers } from "../domain/tga-monthly-preview.js";
+import { buildTgaMonthlyReport, TgaReadinessError } from "../domain/tga-monthly-report.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -18,6 +20,47 @@ const addDays = (date: string, days: number) => {
 
 const reportRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", app.authenticate);
+
+  app.post("/reports/tga-monthly-preview", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = tgaMonthlyPreviewInputSchema.parse(request.body);
+    requireProperty(request, input.propertyId);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [settings] = await tx.select({ provinceCode: propertyTgaSettings.provinceCode, districtCode: propertyTgaSettings.districtCode, officialRoomCount: propertyTgaSettings.officialRoomCount, officialBedCount: propertyTgaSettings.officialBedCount, isEnabled: propertyTgaSettings.isEnabled })
+        .from(propertyTgaSettings).where(eq(propertyTgaSettings.propertyId, input.propertyId)).limit(1);
+      const configBlockers = getTgaConfigBlockers(settings);
+      const summary = { completedStayCount: 0, roomSegmentCount: 0, guestSegmentCount: 0 };
+      if (configBlockers.length > 0) return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "blocked", blockers: configBlockers, payload: null, sourceSummary: summary });
+      if (input.openDays === 0) {
+        const payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: 0, stays: [] });
+        return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: "ready", blockers: [], payload, sourceSummary: summary });
+      }
+      const monthStart = `${input.reportMonth}-01`;
+      const monthEndDate = new Date(`${monthStart}T00:00:00Z`); monthEndDate.setUTCMonth(monthEndDate.getUTCMonth() + 1);
+      const monthEnd = monthEndDate.toISOString().slice(0, 10);
+      const bookingRows = await tx.select({ id: bookings.id }).from(bookings).where(and(
+        eq(bookings.propertyId, input.propertyId), eq(bookings.status, "checked_out"),
+        exists(tx.select({ id: actualStaySegments.id }).from(actualStaySegments).where(and(
+          eq(actualStaySegments.bookingId, bookings.id),
+          lt(actualStaySegments.startedOn, monthEnd),
+          or(isNull(actualStaySegments.endedOn), gt(actualStaySegments.endedOn, monthStart)),
+        ))),
+      ));
+      const bookingIds = bookingRows.map((row) => row.id);
+      const roomRows = bookingIds.length === 0 ? [] : await tx.select({ id: actualStaySegments.id, bookingId: actualStaySegments.bookingId, startedOn: actualStaySegments.startedOn, endedOn: actualStaySegments.endedOn }).from(actualStaySegments).where(inArray(actualStaySegments.bookingId, bookingIds));
+      const guestRows = bookingIds.length === 0 ? [] : await tx.select({ id: actualStayGuestSegments.id, bookingId: actualStayGuestSegments.bookingId, bookingGuestId: actualStayGuestSegments.bookingGuestId, actualStaySegmentId: actualStayGuestSegments.actualStaySegmentId, nationalityCode: actualStayGuestSegments.nationalityCode, startedOn: actualStayGuestSegments.startedOn, endedOn: actualStayGuestSegments.endedOn }).from(actualStayGuestSegments).where(inArray(actualStayGuestSegments.bookingId, bookingIds));
+      const assembled = assembleTgaMonthlyStays(input.reportMonth, roomRows, guestRows);
+      const blockers = [...assembled.blockers];
+      if (assembled.stays.length === 0 && blockers.length === 0) blockers.push({ code: "NO_COMPLETED_STAY", message: "Rapor ayı için tamamlanmış fiilî konaklama bulunamadı." });
+      let payload: TgaMonthlyReportPayload | null = null;
+      if (blockers.length === 0) {
+        try { payload = buildTgaMonthlyReport({ id: input.propertyId, reportMonth: input.reportMonth, provinceCode: settings!.provinceCode!, districtCode: settings!.districtCode!, roomCount: settings!.officialRoomCount!, bedCount: settings!.officialBedCount!, openDays: input.openDays, averageNetEurPrice: input.averageNetEurPrice, stays: assembled.stays }); }
+        catch (error) { if (error instanceof TgaReadinessError) blockers.push({ code: error.message.includes("fiyat") ? "PRICE_REQUIRED" : "NO_COMPLETED_STAY", message: error.message }); else throw error; }
+      }
+      return tgaMonthlyPreviewResponseSchema.parse({ propertyId: input.propertyId, reportMonth: input.reportMonth, status: blockers.length === 0 ? "ready" : "blocked", blockers, payload, sourceSummary: assembled.sourceSummary });
+    });
+    return sendData(request, result);
+  });
 
   app.get("/reports/occupancy-forecast", async (request) => {
     requireRoles(request, ["owner", "manager"]);
