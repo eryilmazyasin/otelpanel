@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { createPropertyMemberSchema, propertyMemberSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema } from "./properties.js";
+import { createPropertyMemberSchema, propertyMemberSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, updatePropertyTgaSettingsSchema } from "./properties.js";
+
+describe("updatePropertyTgaSettingsSchema", () => {
+  it("preserves leading-zero codes and requires official values when enabled", () => {
+    expect(updatePropertyTgaSettingsSchema.parse({ provinceCode: "07", districtCode: "0123", officialRoomCount: 10, officialBedCount: 20, isEnabled: true })).toMatchObject({ provinceCode: "07", districtCode: "0123" });
+    expect(updatePropertyTgaSettingsSchema.safeParse({ isEnabled: true, provinceCode: "07" }).success).toBe(false);
+  });
+
+  it("allows an empty disabled state", () => {
+    expect(updatePropertyTgaSettingsSchema.parse({ isEnabled: false })).toEqual({ isEnabled: false });
+    expect(updatePropertyTgaSettingsSchema.parse({ provinceCode: null, districtCode: null, officialRoomCount: null, officialBedCount: null, isEnabled: false })).toEqual({ provinceCode: null, districtCode: null, officialRoomCount: null, officialBedCount: null, isEnabled: false });
+  });
+});
 
 describe("updatePropertyOperationsSchema", () => {
   it("accepts a valid hour and minute", () => {

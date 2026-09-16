@@ -17,6 +17,30 @@ export const propertyOperationsSettingsSchema = z.object({
   businessDayCutoff: z.string(),
 });
 
+const tgaCodeSchema = z.string().regex(/^\d+$/, "Kod yalnızca rakamlardan oluşmalıdır.");
+export const updatePropertyTgaSettingsSchema = z.object({
+  provinceCode: tgaCodeSchema.nullable().optional(),
+  districtCode: tgaCodeSchema.nullable().optional(),
+  officialRoomCount: z.number().int().nonnegative().nullable().optional(),
+  officialBedCount: z.number().int().nonnegative().nullable().optional(),
+  isEnabled: z.boolean(),
+}).superRefine((value, context) => {
+  if (!value.isEnabled) return;
+  for (const field of ["provinceCode", "districtCode", "officialRoomCount", "officialBedCount"] as const) {
+    if (value[field] === undefined || value[field] === null || (typeof value[field] === "string" && value[field].length === 0)) {
+      context.addIssue({ code: "custom", path: [field], message: "TGA etkinleştirildiğinde bu alan zorunludur." });
+    }
+  }
+});
+export const propertyTgaSettingsSchema = z.object({
+  propertyId: uuidSchema,
+  provinceCode: tgaCodeSchema.nullable(),
+  districtCode: tgaCodeSchema.nullable(),
+  officialRoomCount: z.number().int().nonnegative().nullable(),
+  officialBedCount: z.number().int().nonnegative().nullable(),
+  isEnabled: z.boolean(),
+});
+
 export const propertyMemberSchema = z.object({
   userId: uuidSchema,
   name: z.string(),
@@ -49,6 +73,8 @@ export const resetPropertyMemberPasswordSchema = z.object({
 
 export type UpdatePropertyOperationsInput = z.infer<typeof updatePropertyOperationsSchema>;
 export type PropertyOperationsSettings = z.infer<typeof propertyOperationsSettingsSchema>;
+export type UpdatePropertyTgaSettingsInput = z.infer<typeof updatePropertyTgaSettingsSchema>;
+export type PropertyTgaSettings = z.infer<typeof propertyTgaSettingsSchema>;
 export type PropertyMember = z.infer<typeof propertyMemberSchema>;
 export type CreatePropertyMemberInput = z.infer<typeof createPropertyMemberSchema>;
 export type UpdatePropertyMemberInput = z.infer<typeof updatePropertyMemberSchema>;

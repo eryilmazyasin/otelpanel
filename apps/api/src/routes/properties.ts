@@ -2,8 +2,8 @@ import { hash } from "@node-rs/argon2";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
-import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, uuidSchema } from "@otelpanel/contracts";
-import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
+import { createPropertyMemberSchema, getCalendarDateInTimeZone, propertyMemberSchema, propertyOperationsSettingsSchema, propertyTgaSettingsSchema, resetPropertyMemberPasswordSchema, updatePropertyMemberSchema, updatePropertyOperationsSchema, updatePropertyTgaSettingsSchema, uuidSchema } from "@otelpanel/contracts";
+import { auditLogs, properties, propertyBusinessDayCutoffHistory, propertyMemberships, propertyTgaSettings, refreshSessions, tenantMemberships, users, withTenant } from "@otelpanel/db";
 
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
@@ -239,6 +239,44 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
         },
       });
       return propertyOperationsSettingsSchema.parse(updated);
+    });
+    return sendData(request, result);
+  });
+
+  app.get("/properties/:propertyId/tga-settings", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const [settings] = await withTenant(app.db, request.auth, (tx) => tx.select().from(propertyTgaSettings).where(and(
+      eq(propertyTgaSettings.tenantId, request.auth.tenantId), eq(propertyTgaSettings.propertyId, propertyId),
+    )).limit(1));
+    return sendData(request, propertyTgaSettingsSchema.parse(settings ?? { propertyId, provinceCode: null, districtCode: null, officialRoomCount: null, officialBedCount: null, isEnabled: false }));
+  });
+
+  app.patch("/properties/:propertyId/tga-settings", async (request) => {
+    requireRoles(request, ["owner"]);
+    const propertyId = uuidSchema.parse((request.params as { propertyId: string }).propertyId);
+    requireProperty(request, propertyId);
+    const input = updatePropertyTgaSettingsSchema.parse(request.body);
+    const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select().from(propertyTgaSettings).where(and(
+        eq(propertyTgaSettings.tenantId, request.auth.tenantId), eq(propertyTgaSettings.propertyId, propertyId),
+      )).limit(1);
+      const values = {
+        tenantId: request.auth.tenantId, propertyId,
+        provinceCode: input.provinceCode !== undefined ? input.provinceCode : current?.provinceCode ?? null,
+        districtCode: input.districtCode !== undefined ? input.districtCode : current?.districtCode ?? null,
+        officialRoomCount: input.officialRoomCount !== undefined ? input.officialRoomCount : current?.officialRoomCount ?? null,
+        officialBedCount: input.officialBedCount !== undefined ? input.officialBedCount : current?.officialBedCount ?? null,
+        isEnabled: input.isEnabled,
+        updatedAt: new Date(),
+      };
+      const [saved] = current
+        ? await tx.update(propertyTgaSettings).set(values).where(and(eq(propertyTgaSettings.tenantId, request.auth.tenantId), eq(propertyTgaSettings.propertyId, propertyId))).returning()
+        : await tx.insert(propertyTgaSettings).values(values).returning();
+      if (!saved) throw new AppError(500, "INTERNAL_ERROR", "TGA ayarları kaydedilemedi.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId, actorUserId: request.auth.userId, action: "property.tga_settings_updated", entityType: "property", entityId: propertyId, metadata: { isEnabled: saved.isEnabled } });
+      return propertyTgaSettingsSchema.parse(saved);
     });
     return sendData(request, result);
   });

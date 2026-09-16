@@ -1038,6 +1038,62 @@ Manuel test:
 
 Beklenen sonuç: Yetkili kullanıcı seçilen planlanan giriş aralığında her rezervasyon kaynağının hacmini, planlanan oda gecesini ve iptal/gelmedi kaybını gelir verisiyle karıştırmadan karşılaştırır; yetkisiz roller rapora erişemez.
 
+### CS-TGA-001 — Fiilî konaklama segmentleri
+
+Mevcut davranış:
+
+- TGA raporlamasının fiilî oda konaklama kaynağı, planlanan `booking_rooms` tarihleri değil, check-in/check-out ve oda değişikliği işlemleriyle oluşturulan `actual_stay_segments` kayıtlarıdır.
+- Check-in, her aktif oda için gerçek işletme gününde açık bir segment başlatır; planlanan giriş tarihi daha erken olsa bile geçmiş plan günleri fiilî konaklama sayılmaz.
+- Check-out, açık segmentleri gerçek işletme gününde kapatır. Bu nedenle planlanan çıkıştan erken çıkış sonrasındaki günler üretilmez.
+- Konaklama sırasında oda değişiminde eski segment değişim işletme gününde kapanır, yeni oda segmenti aynı gün başlar. Segment aralığı yarı-açık olduğundan değişim gecesi iki kez sayılmaz.
+- Check-in’de her oda segmentindeki booking guest için nationality snapshot içeren fiilî misafir segmenti açılır; oda değişimi ve check-out bu segmentleri de aynı yarı-açık tarih kuralıyla kapatır.
+
+Manuel test:
+
+1. Planlanan giriş tarihi geçmişte ve çıkış tarihi gelecekte olan onaylı bir rezervasyonu işletme gününde check-in yapın; `actual_stay_segments` kaydının başlangıcının planlanan giriş değil gerçek işletme günü olduğunu kontrol edin.
+2. Aynı rezervasyona erken check-out uygulayın; açık segmentin gerçek check-out işletme gününde kapandığını ve planlanan çıkıştan sonraki günlerin fiilî konaklama olarak görünmediğini doğrulayın.
+3. Check-in yapılmış rezervasyonda oda değiştirin; eski segmentin değişim gününde kapandığını, yeni segmentin aynı gün başladığını ve o günün tek fiilî konaklama günü olarak sayıldığını kontrol edin.
+4. Farklı ülkelerden misafirleri farklı odalara atayın; `actual_stay_guest_segments` kayıtlarında oda segmentiyle eşleşen nationality snapshot’larını ve oda değişiminde misafir geçmişinin mükerrer gün üretmediğini kontrol edin.
+
+Beklenen sonuç: Fiilî konaklama günleri yalnız gerçekleşen işlemlerden türetilir; planlanan tarih sapmaları ve oda değişiklikleri TGA için mükerrer oda gecesi oluşturmaz.
+
+### CS-TGA-002 — TGA v6 aylık rapor hesaplama
+
+Mevcut davranış:
+
+- TGA v6 payload’ı yalnız `completedStay` kayıtlarından hesaplanır; fiilî segment günleri rapor ayı sınırlarında kırpılır.
+- Giriş sayısı tekil `guestArrivals` kayıtlarından, geceleme kişi-gece `guestNightSegments` kayıtlarından, oda-gece ise fiziksel oda segmentleri ve açık ülke tahsislerinden üretilir. Oda değişimi yeni giriş oluşturmaz.
+- Hafta içi Pazar–Perşembe, hafta sonu Cuma–Cumartesi olarak ayrılır. Oda-gecenin ülkeye dağılımı fact içinde açıkça verilmemişse hesaplama readiness hatasıyla durur; ana misafir varsayımı yapılmaz.
+- Açık ayda net EUR aylık ortalama fiyatı zorunludur. Kapalı ayda tesis `id` alanı korunur, `data` boş ve fiyat alanı yoktur.
+
+Manuel test:
+
+1. Sentetik tamamlanmış fact’lerle ay sınırını aşan bir segment hesaplayın; yalnız rapor ayındaki fiilî günlerin gecelemeye girdiğini doğrulayın.
+2. Pazar–Perşembe ve Cuma–Cumartesi check-in/geceleme örneklerini ayrı ülke tahsisleriyle hesaplayın; v6 hafta içi/hafta sonu alanlarını karşılaştırın.
+3. Bir fact’te oda-gece ülke tahsisini eksik bırakın; hesaplamanın readiness hatası verdiğini ve herhangi bir varsayılan ülkeye dönmediğini kontrol edin.
+4. Açık ayda fiyat vermeden, kapalı ayda fiyat ve fact vermeden hesaplama yapın; ilk işlemin reddedildiğini, ikincinin boş veri ve fiyatsız payload ürettiğini doğrulayın.
+
+Beklenen sonuç: Ağ çağrısı yapmadan üretilen TGA v6 aylık payload’ı yalnız tamamlanmış fiilî veriyi, doğru hafta ayrımını ve açık ülke oda-gece tahsisini içerir.
+
+### CS-TGA-003 — Tesis TGA ayarları
+
+Mevcut davranış:
+
+- TGA ayarları tesis başına ayrı ve tekil bir kayıtta tutulur; il/ilçe kodları başındaki sıfırlar korunarak string saklanır.
+- Resmî oda ve yatak sayıları envanterden türetilmez; tesis sahibinin sağladığı kapasite değerleridir.
+- Ayarlar yalnızca işletme sahibi tarafından okunup güncellenebilir. TGA etkinleştirilirken il, ilçe, resmî oda ve yatak sayıları zorunludur; devre dışı durumda boş ayar kaydı mümkündür.
+- `Tesisler` ekranındaki `TGA rapor ayarları` bölümü etkinlik anahtarını, resmî kapasite alanlarını ve kaydetme/başarı/hata durumlarını gösterir; il ve ilçe kodu alanları baştaki sıfırları korur.
+
+Manuel test:
+
+1. İşletme sahibi olarak TGA ayarlarını açın; `07` ve `0123` gibi başında sıfır bulunan kodları kaydedip aynı biçimde geri okunduğunu doğrulayın.
+2. TGA’yı etkinleştirip zorunlu alanlardan birini eksik bırakın; doğrulama hatası alınmasını kontrol edin.
+3. Mevcut ayarı TGA’yı devre dışı ve dört alanı açıkça boş (`null`) göndererek kaydedin; alanların temizlendiğini ve boş ayarın kabul edildiğini doğrulayın.
+4. Yönetici rolüyle aynı GET/PATCH işlemlerini deneyin; erişimin reddedildiğini kontrol edin.
+5. İşletme sahibi olarak formu açın; etkinlik anahtarını, kodları ve kapasite alanlarını doldurup kaydedin. Başarı mesajını, eksik etkin alanlarda satır içi doğrulamayı ve kaydetme sırasında yüklenme durumunu kontrol edin.
+
+Beklenen sonuç: TGA tesis ayarları tenant ve tesis sınırları içinde, sahip yetkisiyle ve resmî kapasite değerlerini koruyarak yönetilir.
+
 ## Uygulama kabuğu ve görsel durum dili
 
 ### CS-ARA-001 — Gruplandırılmış navigasyon ve sade durum renkleri

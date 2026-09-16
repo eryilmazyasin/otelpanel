@@ -27,6 +27,8 @@ import {
 } from "@otelpanel/contracts";
 import {
   auditLogs,
+  actualStaySegments,
+  actualStayGuestSegments,
   bookingGuests,
   bookingRooms,
   bookings,
@@ -1726,6 +1728,37 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         activeBookingRoomId = newSegment.id;
       }
 
+      // Segments are half-open: the old room stops on the move's business day and the target starts on it.
+      await tx.update(actualStaySegments).set({ endedOn: businessDate, updatedAt: new Date() }).where(and(
+        eq(actualStaySegments.bookingRoomId, sourceRoom.id),
+        isNull(actualStaySegments.endedOn),
+      ));
+      await tx.insert(actualStaySegments).values({
+        tenantId: request.auth.tenantId,
+        propertyId: current.propertyId,
+        bookingId,
+        bookingRoomId: activeBookingRoomId,
+        roomId: targetRoom.id,
+        startedOn: businessDate,
+      });
+      const [targetActualStaySegment] = await tx.select({ id: actualStaySegments.id }).from(actualStaySegments).where(and(
+        eq(actualStaySegments.bookingRoomId, activeBookingRoomId),
+        eq(actualStaySegments.roomId, targetRoom.id),
+        isNull(actualStaySegments.endedOn),
+      )).orderBy(desc(actualStaySegments.startedOn)).limit(1);
+      if (!targetActualStaySegment) throw new AppError(500, "INTERNAL_ERROR", "Yeni fiilî oda segmenti bulunamadı.");
+      const movingGuests = await tx.select({ id: bookingGuests.id, customerId: bookingGuests.customerId, nationalityCode: bookingGuests.nationalityCode }).from(bookingGuests).where(and(
+        eq(bookingGuests.bookingId, bookingId), eq(bookingGuests.roomId, sourceRoom.roomId),
+      ));
+      await tx.update(actualStayGuestSegments).set({ endedOn: businessDate, updatedAt: new Date() }).where(and(
+        eq(actualStayGuestSegments.bookingId, bookingId), inArray(actualStayGuestSegments.bookingGuestId, movingGuests.map((guest) => guest.id)),
+        isNull(actualStayGuestSegments.endedOn),
+      ));
+      await tx.insert(actualStayGuestSegments).values(movingGuests.map((guest) => ({
+        tenantId: request.auth.tenantId, propertyId: current.propertyId, bookingId, bookingGuestId: guest.id,
+        actualStaySegmentId: targetActualStaySegment.id, customerId: guest.customerId, nationalityCode: guest.nationalityCode, startedOn: businessDate,
+      })));
+
       await tx.update(bookingGuests).set({ roomId: targetRoom.id, updatedAt: new Date() }).where(and(
         eq(bookingGuests.bookingId, bookingId),
         eq(bookingGuests.roomId, sourceRoom.roomId),
@@ -1836,7 +1869,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           assertGuestIdentitiesComplete(stayingGuests);
         }
 
-        const bookingRoomDates = await tx.select({ checkIn: bookingRooms.checkIn }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
+        const bookingRoomRows = await tx.select({ id: bookingRooms.id, roomId: bookingRooms.roomId, checkIn: bookingRooms.checkIn }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
+        const bookingRoomDates = bookingRoomRows.map(({ checkIn }) => ({ checkIn }));
         const [property] = await tx.select({ timezone: properties.timezone, businessDayCutoff: properties.businessDayCutoff })
           .from(properties).where(eq(properties.id, current.propertyId)).limit(1);
         if (!property) throw new AppError(404, "NOT_FOUND", "Tesis bulunamadı.");
@@ -1857,7 +1891,35 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!row) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         await tx.update(bookingRooms).set({ occupancyStatus: targetStatus, updatedAt: new Date() }).where(eq(bookingRooms.bookingId, bookingId));
 
+        if (targetStatus === "checked_in") {
+          const checkInDate = getBusinessDate(new Date(), property.timezone, property.businessDayCutoff);
+          await tx.insert(actualStaySegments).values(bookingRoomRows.map((room) => ({
+            tenantId: request.auth.tenantId,
+            propertyId: current.propertyId,
+            bookingId,
+            bookingRoomId: room.id,
+            roomId: room.roomId,
+            // Actual stay starts on the operating day of the check-in, not the planned arrival.
+            startedOn: checkInDate,
+          })));
+          const guestRows = await tx.select({ id: bookingGuests.id, roomId: bookingGuests.roomId, customerId: bookingGuests.customerId, nationalityCode: bookingGuests.nationalityCode }).from(bookingGuests).where(eq(bookingGuests.bookingId, bookingId));
+          const staySegments = await tx.select({ id: actualStaySegments.id, bookingRoomId: actualStaySegments.bookingRoomId }).from(actualStaySegments).where(and(eq(actualStaySegments.bookingId, bookingId), eq(actualStaySegments.startedOn, checkInDate)));
+          await tx.insert(actualStayGuestSegments).values(guestRows.map((guest) => ({
+            tenantId: request.auth.tenantId, propertyId: current.propertyId, bookingId, bookingGuestId: guest.id,
+            actualStaySegmentId: staySegments.find((segment) => segment.bookingRoomId === bookingRoomRows.find((room) => room.roomId === guest.roomId)?.id)?.id ?? (() => { throw new AppError(500, "INTERNAL_ERROR", "Fiilî misafir segmenti odası bulunamadı."); })(),
+            customerId: guest.customerId, nationalityCode: guest.nationalityCode, startedOn: checkInDate,
+          })));
+        }
+
         if (targetStatus === "checked_out") {
+          await tx.update(actualStaySegments).set({
+            endedOn: getBusinessDate(new Date(), property.timezone, property.businessDayCutoff),
+            updatedAt: new Date(),
+          }).where(and(
+            eq(actualStaySegments.bookingId, bookingId),
+            isNull(actualStaySegments.endedOn),
+          ));
+          await tx.update(actualStayGuestSegments).set({ endedOn: getBusinessDate(new Date(), property.timezone, property.businessDayCutoff), updatedAt: new Date() }).where(and(eq(actualStayGuestSegments.bookingId, bookingId), isNull(actualStayGuestSegments.endedOn)));
           const occupiedRooms = await tx.select({ roomId: bookingRooms.roomId }).from(bookingRooms).where(eq(bookingRooms.bookingId, bookingId));
           for (const occupiedRoom of occupiedRooms) {
             const [housekeeping] = await tx.select({ status: roomHousekeeping.status }).from(roomHousekeeping)

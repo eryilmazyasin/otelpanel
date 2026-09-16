@@ -71,6 +71,21 @@ export const properties = pgTable("properties", {
   ...timestamps,
 }, (table) => [unique("properties_tenant_id_id_unique").on(table.tenantId, table.id)]);
 
+// These are official capacity values supplied by the property, not inventory-derived counts.
+export const propertyTgaSettings = pgTable("property_tga_settings", {
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  provinceCode: varchar("province_code", { length: 10 }),
+  districtCode: varchar("district_code", { length: 10 }),
+  officialRoomCount: integer("official_room_count"),
+  officialBedCount: integer("official_bed_count"),
+  isEnabled: boolean("is_enabled").default(false).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("property_tga_settings_pk").on(table.tenantId, table.propertyId),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
+]);
+
 export const propertyBusinessDayCutoffHistory = pgTable("property_business_day_cutoff_history", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
@@ -224,6 +239,49 @@ export const bookingRooms = pgTable("booking_rooms", {
   index("booking_rooms_calendar_idx").on(table.propertyId, table.checkIn, table.checkOut),
 ]);
 
+// Actual occupancy is separate from planned booking dates so reporting can use real stay days.
+export const actualStaySegments = pgTable("actual_stay_segments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  bookingId: uuid("booking_id").notNull(),
+  bookingRoomId: uuid("booking_room_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  startedOn: date("started_on").notNull(),
+  endedOn: date("ended_on"),
+  ...timestamps,
+}, (table) => [
+  unique("actual_stay_segments_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "actual_stay_segments_booking_fk" }).onDelete("cascade"),
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingRoomId], foreignColumns: [bookingRooms.tenantId, bookingRooms.propertyId, bookingRooms.id], name: "actual_stay_segments_booking_room_fk" }).onDelete("cascade"),
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "actual_stay_segments_room_fk" }),
+  check("actual_stay_segments_date_range_check", sql`${table.endedOn} is null or ${table.endedOn} >= ${table.startedOn}`),
+  index("actual_stay_segments_property_date_idx").on(table.propertyId, table.startedOn, table.endedOn),
+  index("actual_stay_segments_booking_idx").on(table.bookingId, table.startedOn),
+]);
+
+export const actualStayGuestSegments = pgTable("actual_stay_guest_segments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  bookingId: uuid("booking_id").notNull(),
+  bookingGuestId: uuid("booking_guest_id").notNull(),
+  actualStaySegmentId: uuid("actual_stay_segment_id").notNull(),
+  customerId: uuid("customer_id").notNull(),
+  nationalityCode: varchar("nationality_code", { length: 3 }),
+  startedOn: date("started_on").notNull(),
+  endedOn: date("ended_on"),
+  ...timestamps,
+}, (table) => [
+  foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "actual_stay_guest_segments_booking_fk" }).onDelete("cascade"),
+  // Parent primary keys are used here because Drizzle emits newly-added composite uniques after table FKs.
+  foreignKey({ columns: [table.bookingGuestId], foreignColumns: [bookingGuests.id], name: "actual_stay_guest_segments_guest_fk" }).onDelete("cascade"),
+  foreignKey({ columns: [table.actualStaySegmentId], foreignColumns: [actualStaySegments.id], name: "actual_stay_guest_segments_stay_fk" }).onDelete("cascade"),
+  foreignKey({ columns: [table.tenantId, table.customerId], foreignColumns: [customers.tenantId, customers.id], name: "actual_stay_guest_segments_customer_fk" }),
+  check("actual_stay_guest_segments_date_range_check", sql`${table.endedOn} is null or ${table.endedOn} >= ${table.startedOn}`),
+  index("actual_stay_guest_segments_booking_date_idx").on(table.bookingId, table.startedOn, table.endedOn),
+]);
+
 export const bookingGuests = pgTable("booking_guests", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
@@ -244,6 +302,7 @@ export const bookingGuests = pgTable("booking_guests", {
   ...timestamps,
 }, (table) => [
   unique("booking_guests_pk").on(table.bookingId, table.customerId),
+  unique("booking_guests_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
   uniqueIndex("booking_guests_primary_uidx").on(table.bookingId).where(sql`${table.isPrimary} = true`),
   foreignKey({ columns: [table.tenantId, table.customerId], foreignColumns: [customers.tenantId, customers.id] }),
 ]);

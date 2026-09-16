@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, CheckCircle2, Clock3, LockKeyhole } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import type { PropertyOperationsSettings } from "@otelpanel/contracts";
+import type { PropertyOperationsSettings, PropertyTgaSettings } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
@@ -17,6 +17,14 @@ export function PropertiesPage() {
   const queryClient = useQueryClient();
   const confirm = useConfirmDialog();
   const [businessDayCutoff, setBusinessDayCutoff] = useState(session?.property.businessDayCutoff.slice(0, 5) ?? "04:00");
+  const [tgaEnabled, setTgaEnabled] = useState(false);
+  const [tgaProvinceCode, setTgaProvinceCode] = useState("");
+  const [tgaDistrictCode, setTgaDistrictCode] = useState("");
+  const [tgaRoomCount, setTgaRoomCount] = useState("");
+  const [tgaBedCount, setTgaBedCount] = useState("");
+  const tgaQuery = useQuery({ queryKey: ["property-tga-settings", session?.property.id], queryFn: () => apiRequest<PropertyTgaSettings>(`/properties/${session?.property.id}/tga-settings`), enabled: Boolean(session?.property.id) });
+  useEffect(() => { const settings = tgaQuery.data; if (!settings) return; setTgaEnabled(settings.isEnabled); setTgaProvinceCode(settings.provinceCode ?? ""); setTgaDistrictCode(settings.districtCode ?? ""); setTgaRoomCount(settings.officialRoomCount?.toString() ?? ""); setTgaBedCount(settings.officialBedCount?.toString() ?? ""); }, [tgaQuery.data]);
+  const tgaMutation = useMutation({ mutationFn: () => apiRequest<PropertyTgaSettings>(`/properties/${session?.property.id}/tga-settings`, { method: "PATCH", body: JSON.stringify({ isEnabled: tgaEnabled, provinceCode: tgaProvinceCode || null, districtCode: tgaDistrictCode || null, officialRoomCount: tgaRoomCount ? Number(tgaRoomCount) : null, officialBedCount: tgaBedCount ? Number(tgaBedCount) : null }) }), onSuccess: (settings) => { void queryClient.invalidateQueries({ queryKey: ["property-tga-settings", session?.property.id] }); setTgaEnabled(settings.isEnabled); } });
   const mutation = useMutation({
     mutationFn: (value: string) => apiRequest<PropertyOperationsSettings>(`/properties/${session?.property.id}/operations`, {
       method: "PATCH",
@@ -110,6 +118,18 @@ export function PropertiesPage() {
               {mutation.isSuccess && businessDayCutoff === savedBusinessDayCutoff && <p className="mb-0 mt-3 inline-flex items-center gap-1.5 text-sm text-teal-700"><CheckCircle2 size={15} />Kapanış saati güncellendi.</p>}
             </div>
           </div>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-5 py-4"><h2 className="m-0 text-base font-semibold text-slate-900">TGA rapor ayarları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Test ve aylık rapor hazırlığı için resmî kapasite bilgilerini girin. Bu değerler oda envanterinden hesaplanmaz.</p></div>
+        <form className="grid max-w-3xl gap-4 p-5 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); tgaMutation.mutate(); }}>
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-800 sm:col-span-2"><input type="checkbox" checked={tgaEnabled} onChange={(event) => { setTgaEnabled(event.target.checked); tgaMutation.reset(); }} />TGA raporlamasını etkinleştir</label>
+          <label className="text-xs font-medium text-slate-600">İl kodu<input value={tgaProvinceCode} onChange={(event) => setTgaProvinceCode(event.target.value)} placeholder="07" disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaProvinceCode && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
+          <label className="text-xs font-medium text-slate-600">İlçe kodu<input value={tgaDistrictCode} onChange={(event) => setTgaDistrictCode(event.target.value)} placeholder="0123" disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaDistrictCode && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
+          <label className="text-xs font-medium text-slate-600">Resmî oda sayısı<input type="number" min="0" value={tgaRoomCount} onChange={(event) => setTgaRoomCount(event.target.value)} disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaRoomCount && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
+          <label className="text-xs font-medium text-slate-600">Resmî yatak sayısı<input type="number" min="0" value={tgaBedCount} onChange={(event) => setTgaBedCount(event.target.value)} disabled={tgaMutation.isPending} className="focus-ring mt-1.5 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />{tgaEnabled && !tgaBedCount && <span className="mt-1 block text-red-600">Etkinleştirmek için zorunludur.</span>}</label>
+          <div className="sm:col-span-2"><Button loading={tgaMutation.isPending} disabled={tgaEnabled && (!tgaProvinceCode || !tgaDistrictCode || !tgaRoomCount || !tgaBedCount)}>TGA ayarlarını kaydet</Button>{tgaMutation.error && <p className="mb-0 mt-3 text-sm text-red-600">{tgaMutation.error.message}</p>}{tgaMutation.isSuccess && <p className="mb-0 mt-3 text-sm text-teal-700">TGA ayarları güncellendi.</p>}</div>
         </form>
       </section>
 
