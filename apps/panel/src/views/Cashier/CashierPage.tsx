@@ -61,7 +61,7 @@ export function CashierPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <PageHeader className="mb-5" eyebrow="Finans" title="Kasa" description="Seçilen işletme günündeki tahsilat ve ödeme iadelerini takip edin." icon={<WalletCards size={21} />} />
+      <PageHeader className="mb-5" title="Kasa" description="Seçilen işletme günündeki tahsilat ve ödeme iadelerini takip edin." icon={<WalletCards size={21} />} />
 
       <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>

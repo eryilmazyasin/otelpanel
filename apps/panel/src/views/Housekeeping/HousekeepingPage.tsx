@@ -126,7 +126,7 @@ export function HousekeepingPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <PageHeader className="mb-4" eyebrow="Günlük operasyon" title="Kat hizmetleri" description="Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin." icon={<BedDouble size={21} />} />
+      <PageHeader className="mb-4" title="Kat hizmetleri" description="Çıkış yapan odaları takip edin ve temizlik durumunu tek dokunuşla güncelleyin." icon={<BedDouble size={21} />} />
       <div className="mb-4">
         <FilterToolbar
           options={filterItems.map((item) => ({ value: item, label: item === "all" ? "Tümü" : item === "turnover" ? "Öncelikli dönüş" : item === "sales_out" ? "Satış dışı" : statusInfo[item].label, count: counts[item] }))}

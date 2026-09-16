@@ -75,7 +75,7 @@ export function TeamPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader eyebrow="Ayarlar" title="Ekip ve yetkiler" description="Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin." icon={<UsersRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>} />
+      <PageHeader title="Ekip ve yetkiler" description="Bu tesise erişimi bulunan kullanıcıları ve görevlerini yönetin." icon={<UsersRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={16} /> Kullanıcı ekle</Button>} />
 
       {membersQuery.error && <ErrorState message={<>Ekip bilgileri yüklenemedi: {membersQuery.error.message}</>} onAction={() => membersQuery.refetch()} />}
 

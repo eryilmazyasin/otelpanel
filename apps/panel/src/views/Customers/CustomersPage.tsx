@@ -57,7 +57,7 @@ export function CustomersPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <PageHeader className="mb-5" eyebrow="Misafir ilişkileri" title="Misafirler" description="İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın." icon={<UserRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni misafir</Button>} />
+      <PageHeader className="mb-5" title="Misafirler" description="İletişim bilgilerine ve tesisinizdeki konaklama geçmişine hızlıca ulaşın." icon={<UserRound size={21} />} actions={<Button onClick={() => setCreateDrawerOpen(true)}><Plus size={15} /> Yeni misafir</Button>} />
 
       <div className="mb-4">
         <FilterToolbar

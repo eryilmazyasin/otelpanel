@@ -205,7 +205,6 @@ export function ReservationsPage() {
     <PageContainer className="pb-24 lg:pb-0">
       <PageHeader
         className="mb-5"
-        eyebrow="Rezervasyon yönetimi"
         title="Rezervasyonlar"
         description="Geçmiş ve gelecek tüm rezervasyonları arayın, filtreleyin ve inceleyin."
         icon={<ClipboardList size={21} />}

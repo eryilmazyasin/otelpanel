@@ -123,7 +123,7 @@ export function RoomsPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader eyebrow="Ayarlar" title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
+      <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
 
       {(statusMutation.error || cancelOutOfServiceMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error) && <ErrorState
         message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error)?.message}

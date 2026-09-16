@@ -60,7 +60,7 @@ export function PropertiesPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6">
-      <PageHeader eyebrow="Ayarlar" title="Tesisler" description="Otellerinizi ve tesise özel operasyon ayarlarını bu alandan yönetin." icon={<Building2 size={21} />} />
+      <PageHeader title="Tesisler" description="Otellerinizi ve tesise özel operasyon ayarlarını bu alandan yönetin." icon={<Building2 size={21} />} />
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">

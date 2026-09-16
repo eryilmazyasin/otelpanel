@@ -49,7 +49,7 @@ export function AccountPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader eyebrow="Hesap" title="Hesabım" description="Kişisel giriş bilgilerinizi güvenli biçimde yönetin." icon={<ShieldCheck size={21} />} />
+      <PageHeader title="Hesabım" description="Kişisel giriş bilgilerinizi güvenli biçimde yönetin." icon={<ShieldCheck size={21} />} />
 
       <section className="max-w-2xl rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">

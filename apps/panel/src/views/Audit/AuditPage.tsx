@@ -22,7 +22,7 @@ export function AuditPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader eyebrow="Yönetim" title="İşlem geçmişi" description="Tesiste gerçekleştirilen son yönetim ve operasyon işlemlerini görüntüleyin." icon={<History size={21} />} />
+      <PageHeader title="İşlem geçmişi" description="Tesiste gerçekleştirilen son yönetim ve operasyon işlemlerini görüntüleyin." icon={<History size={21} />} />
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
