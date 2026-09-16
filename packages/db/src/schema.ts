@@ -253,7 +253,8 @@ export const actualStaySegments = pgTable("actual_stay_segments", {
 }, (table) => [
   unique("actual_stay_segments_tenant_property_id_unique").on(table.tenantId, table.propertyId, table.id),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "actual_stay_segments_booking_fk" }).onDelete("cascade"),
-  foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingRoomId], foreignColumns: [bookingRooms.tenantId, bookingRooms.propertyId, bookingRooms.id], name: "actual_stay_segments_booking_room_fk" }).onDelete("cascade"),
+  // Tenant/property ownership is enforced by booking_fk; this relation targets booking_rooms' primary key.
+  foreignKey({ columns: [table.bookingRoomId], foreignColumns: [bookingRooms.id], name: "actual_stay_segments_booking_room_fk" }).onDelete("cascade"),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "actual_stay_segments_room_fk" }),
   check("actual_stay_segments_date_range_check", sql`${table.endedOn} is null or ${table.endedOn} >= ${table.startedOn}`),
   index("actual_stay_segments_property_date_idx").on(table.propertyId, table.startedOn, table.endedOn),

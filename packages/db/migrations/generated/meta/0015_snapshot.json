@@ -1,9 +1,189 @@
 {
-  "id": "39403510-9b1e-463a-8433-1e5218b06fae",
+  "id": "ea9e31ab-3338-4a19-9970-83997fc5463b",
   "prevId": "9869f677-d5e7-4654-84e1-eeb7897ffba3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.actual_stay_guest_segments": {
+      "name": "actual_stay_guest_segments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "property_id": {
+          "name": "property_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_guest_id": {
+          "name": "booking_guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actual_stay_segment_id": {
+          "name": "actual_stay_segment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nationality_code": {
+          "name": "nationality_code",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_on": {
+          "name": "started_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_on": {
+          "name": "ended_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "actual_stay_guest_segments_booking_date_idx": {
+          "name": "actual_stay_guest_segments_booking_date_idx",
+          "columns": [
+            {
+              "expression": "booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ended_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "actual_stay_guest_segments_booking_fk": {
+          "name": "actual_stay_guest_segments_booking_fk",
+          "tableFrom": "actual_stay_guest_segments",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "tenant_id",
+            "property_id",
+            "booking_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "property_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "actual_stay_guest_segments_guest_fk": {
+          "name": "actual_stay_guest_segments_guest_fk",
+          "tableFrom": "actual_stay_guest_segments",
+          "tableTo": "booking_guests",
+          "columnsFrom": [
+            "booking_guest_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "actual_stay_guest_segments_stay_fk": {
+          "name": "actual_stay_guest_segments_stay_fk",
+          "tableFrom": "actual_stay_guest_segments",
+          "tableTo": "actual_stay_segments",
+          "columnsFrom": [
+            "actual_stay_segment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "actual_stay_guest_segments_customer_fk": {
+          "name": "actual_stay_guest_segments_customer_fk",
+          "tableFrom": "actual_stay_guest_segments",
+          "tableTo": "customers",
+          "columnsFrom": [
+            "tenant_id",
+            "customer_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "actual_stay_guest_segments_date_range_check": {
+          "name": "actual_stay_guest_segments_date_range_check",
+          "value": "\"actual_stay_guest_segments\".\"ended_on\" is null or \"actual_stay_guest_segments\".\"ended_on\" >= \"actual_stay_guest_segments\".\"started_on\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.actual_stay_segments": {
       "name": "actual_stay_segments",
       "schema": "",
@@ -145,13 +325,9 @@
           "tableFrom": "actual_stay_segments",
           "tableTo": "booking_rooms",
           "columnsFrom": [
-            "tenant_id",
-            "property_id",
             "booking_room_id"
           ],
           "columnsTo": [
-            "tenant_id",
-            "property_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -176,7 +352,17 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "actual_stay_segments_tenant_property_id_unique": {
+          "name": "actual_stay_segments_tenant_property_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "property_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "actual_stay_segments_date_range_check": {
@@ -455,6 +641,15 @@
           "columns": [
             "booking_id",
             "customer_id"
+          ]
+        },
+        "booking_guests_tenant_property_id_unique": {
+          "name": "booking_guests_tenant_property_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "property_id",
+            "id"
           ]
         }
       },
@@ -2004,6 +2199,101 @@
             "tenant_id",
             "property_id",
             "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.property_tga_settings": {
+      "name": "property_tga_settings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "property_id": {
+          "name": "property_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "province_code": {
+          "name": "province_code",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "district_code": {
+          "name": "district_code",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_room_count": {
+          "name": "official_room_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "official_bed_count": {
+          "name": "official_bed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_enabled": {
+          "name": "is_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "property_tga_settings_tenant_id_property_id_properties_tenant_id_id_fk": {
+          "name": "property_tga_settings_tenant_id_property_id_properties_tenant_id_id_fk",
+          "tableFrom": "property_tga_settings",
+          "tableTo": "properties",
+          "columnsFrom": [
+            "tenant_id",
+            "property_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "property_tga_settings_pk": {
+          "name": "property_tga_settings_pk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "property_id"
           ]
         }
       },
