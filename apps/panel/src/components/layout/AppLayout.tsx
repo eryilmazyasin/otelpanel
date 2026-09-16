@@ -82,8 +82,8 @@ export function AppLayout() {
   };
 
   return (
-    <div className={cn("min-h-screen bg-[#f7f7f5] lg:grid", isSidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[240px_1fr]")}>
-      <aside className="hidden bg-[#173f3b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start lg:flex-col lg:overflow-hidden">
+    <div className={cn("min-h-screen bg-[#f7f7f5] print:block print:bg-white lg:grid", isSidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[240px_1fr]")}>
+      <aside className="print-hidden hidden bg-[#173f3b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start lg:flex-col lg:overflow-hidden">
         <div className={cn("flex h-16 shrink-0 items-center gap-3 px-4", isSidebarCollapsed && "justify-center px-2")}>
           <div className="grid size-8 place-items-center rounded-lg bg-white text-teal-800"><BedDouble size={18} /></div>
           {!isSidebarCollapsed && <span className="font-semibold tracking-tight">OtelPanel</span>}
@@ -117,7 +117,7 @@ export function AppLayout() {
       </aside>
 
       <div className="min-w-0">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-7">
+        <header className="print-hidden flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-7">
           <div className="flex items-center gap-3 lg:hidden"><BedDouble className="text-teal-700" size={22} /><strong>OtelPanel</strong></div>
           <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 lg:flex">
             <Building2 size={16} className="text-teal-700" />
@@ -133,13 +133,13 @@ export function AppLayout() {
             </div>
           </NavLink>
         </header>
-        <main className="p-4 md:p-7"><Outlet /></main>
+        <main className="p-4 md:p-7 print:p-0"><Outlet /></main>
         {isMobileMenuOpen && <div className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />}
-        {isMobileMenuOpen && <section id="mobile-navigation-menu" aria-label="Diğer sayfalar" className="fixed inset-x-3 bottom-[76px] z-40 max-h-[70vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-xl lg:hidden">
+        {isMobileMenuOpen && <section id="mobile-navigation-menu" aria-label="Diğer sayfalar" className="print-hidden fixed inset-x-3 bottom-[76px] z-40 max-h-[70vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-xl lg:hidden">
           <div className="mb-3 flex items-center justify-between"><div><strong className="text-sm font-semibold text-slate-900">Menü</strong><p className="mb-0 mt-0.5 text-xs text-slate-500">Diğer çalışma alanları</p></div><button type="button" onClick={() => setMobileMenuOpen(false)} className="focus-ring grid size-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Menüyü kapat"><X size={18} /></button></div>
           <div className="space-y-4">{mobileSecondaryGroups.map((group) => <div key={group.id}><p className="mb-1.5 mt-0 px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{group.label}</p><div className="grid grid-cols-2 gap-2">{group.items.map((item) => <NavLink key={item.to} to={item.to} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => cn("focus-ring flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-medium", isActive ? "bg-teal-50 text-teal-800" : "bg-slate-50 text-slate-700 hover:bg-slate-100")}><item.icon size={17} />{item.label}</NavLink>)}</div></div>)}</div>
         </section>}
-        <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white p-2 lg:hidden" aria-label="Mobil ana menü">
+        <nav className="print-hidden fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white p-2 lg:hidden" aria-label="Mobil ana menü">
           {mobilePrimaryItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => cn(
               "focus-ring flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-2 text-[11px]",

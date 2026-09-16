@@ -5,7 +5,7 @@ import { dateSchema, uuidSchema } from "./common.js";
 
 export const occupancyForecastQuerySchema = z.object({
   propertyId: uuidSchema,
-  days: z.coerce.number().int().min(1).max(14).default(7),
+  days: z.coerce.number().int().min(1).max(30).default(7),
 });
 
 export const occupancyForecastDaySchema = z.object({

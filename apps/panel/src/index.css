@@ -56,7 +56,8 @@ button { cursor: pointer; }
 }
 
 @media print {
+  body { min-width: 0; background: #fff; }
   .print-hidden { display: none !important; }
+  button { display: none !important; }
   .print-document { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-
 }

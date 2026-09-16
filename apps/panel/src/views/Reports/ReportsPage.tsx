@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, CalendarDays, ChartColumn, ChevronRight, DoorOpen, Info, Route, RotateCcw, UserX, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, CalendarDays, ChartColumn, ChevronRight, DoorOpen, Info, Printer, Route, RotateCcw, UserX, WalletCards, X } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaIntegrationStatus, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse, type TgaSubmission } from "@otelpanel/contracts";
@@ -24,7 +24,7 @@ import { useAuthStore } from "../../store/auth.js";
 import type { Booking, Room } from "../../types.js";
 import { ReservationDrawer } from "../Calendar/ReservationDrawer.js";
 import { bookingStatusStyles, cancelledBookingStyles } from "../Calendar/bookingStatusStyles.js";
-import type { OpenBalanceFilter, ReportTab, SourcePerformanceDateRange } from "./Reports.types.js";
+import type { OccupancyRangeDays, OpenBalanceFilter, ReportTab, SourcePerformanceDateRange } from "./Reports.types.js";
 import { getOccupancyForecastSummary, getOccupancyTone } from "./occupancyPresentation.js";
 import { formatReportMoney, getOpenBalancesView, openBalanceStatusLabels } from "./openBalancesPresentation.js";
 import { getReportTabFromHash } from "./reportsNavigation.js";
@@ -49,6 +49,8 @@ export function ReportsPage() {
   const defaultSourceRange = getSourcePerformanceMonthRange(businessDate || format(new Date(), "yyyy-MM-dd"));
   const [balanceFilter, setBalanceFilter] = useState<OpenBalanceFilter>("all");
   const [balanceSearch, setBalanceSearch] = useState("");
+  const [occupancyRangeDays, setOccupancyRangeDays] = useState<OccupancyRangeDays>(7);
+  const [selectedForecastDate, setSelectedForecastDate] = useState<string | null>(null);
   const [activeReport, setActiveReport] = useState<ReportTab>(() => getReportTabFromHash(window.location.hash));
   const [selectedSourceRange, setSelectedSourceRange] = useState<SourcePerformanceDateRange | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
@@ -63,8 +65,8 @@ export function ReportsPage() {
   const sourceRange = selectedSourceRange ?? defaultSourceRange;
   const sourceRangeIsValid = sourceRange.from <= sourceRange.to;
   const forecastQuery = useQuery({
-    queryKey: ["occupancy-forecast", property?.id, 7],
-    queryFn: () => apiRequest<OccupancyForecast>(`/reports/occupancy-forecast?propertyId=${property?.id}&days=7`),
+    queryKey: ["occupancy-forecast", property?.id, occupancyRangeDays],
+    queryFn: () => apiRequest<OccupancyForecast>(`/reports/occupancy-forecast?propertyId=${property?.id}&days=${occupancyRangeDays}`),
     enabled: Boolean(property && activeReport === "occupancy"),
   });
   const openBalancesQuery = useQuery({
@@ -135,6 +137,7 @@ export function ReportsPage() {
   const forecast = forecastQuery.data;
   const occupancySummary = forecast ? getOccupancyForecastSummary(forecast.days) : null;
   const averageOccupancyTone = occupancySummary ? getOccupancyTone(occupancySummary.averageRate, occupancySummary.totalSellableRoomNights) : null;
+  const selectedForecastDay = forecast?.days.find((day) => day.date === selectedForecastDate) ?? null;
   const openBalances = openBalancesQuery.data;
   const sourcePerformance = sourcePerformanceQuery.data;
   const sourceCancellationRate = sourcePerformance ? getSourcePerformanceRate(sourcePerformance.totals.cancelledCount, sourcePerformance.totals.bookingCount) : 0;
@@ -154,10 +157,10 @@ export function ReportsPage() {
   };
 
   return (
-    <PageContainer className="pb-24 lg:pb-0">
-      <PageHeader className="mb-5" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button>} />
+    <PageContainer className="pb-24 print:pb-0 lg:pb-0">
+      <PageHeader className="mb-5" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<div className="flex flex-wrap gap-2 print-hidden"><Button variant="secondary" onClick={() => window.print()}><Printer size={15} />Yazdır</Button><Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button></div>} />
 
-      <div className="mb-5 rounded-xl bg-slate-200/60 p-1">
+      <div className="print-hidden mb-5 rounded-xl bg-slate-200/60 p-1">
         <div className="sm:hidden"><Select value={activeReport} options={reportSelectOptions} onValueChange={(report) => changeActiveReport(report as ReportTab)} ariaLabel="Rapor türü" className="border-0 bg-white shadow-sm" /></div>
         <div className="hidden grid-cols-4 gap-1 sm:grid" role="tablist" aria-label="Rapor türü">
           {visibleReportTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} aria-controls={tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} className="shrink-0" /><span className="truncate">{tab.label}</span></button>)}
@@ -171,7 +174,7 @@ export function ReportsPage() {
         <section id="occupancy" aria-labelledby="occupancy-forecast-title">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 id="occupancy-forecast-title" className="m-0 text-base font-semibold text-slate-900">7 günlük beklenen doluluk</h2>
+              <h2 id="occupancy-forecast-title" className="m-0 text-base font-semibold text-slate-900">{occupancyRangeDays} günlük beklenen doluluk</h2>
               <p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Onaylı ve devam eden rezervasyonlara göre kapasite, talep seviyesi ve kalan oda sayısı.</p>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-medium text-slate-500" aria-label="Doluluk seviyeleri">
@@ -182,9 +185,16 @@ export function ReportsPage() {
             </div>
           </div>
 
+          <div className="print-hidden mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100/80 p-1.5" aria-label="Doluluk dönemi">
+            <span className="px-2 text-xs font-medium text-slate-600">Görünüm aralığı</span>
+            <div className="flex rounded-lg bg-white p-0.5 shadow-sm" role="group" aria-label="Gün aralığı seçin">
+              {[7, 14, 30].map((days) => <button key={days} type="button" onClick={() => { setOccupancyRangeDays(days as OccupancyRangeDays); setSelectedForecastDate(null); }} className={cn("focus-ring rounded-md px-3 py-1.5 text-xs font-semibold transition", occupancyRangeDays === days ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")} aria-pressed={occupancyRangeDays === days}>{days} gün</button>)}
+            </div>
+          </div>
+
           <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <article className={cn("rounded-xl p-4 shadow-sm", averageOccupancyTone.card)}>
-              <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs font-medium text-slate-600"><ChartColumn size={15} />7 günlük ortalama</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", averageOccupancyTone.badge)}>{averageOccupancyTone.label}</span></div>
+              <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs font-medium text-slate-600"><ChartColumn size={15} />{occupancyRangeDays} günlük ortalama</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", averageOccupancyTone.badge)}>{averageOccupancyTone.label}</span></div>
               <strong className={cn("mt-3 block text-2xl font-semibold tabular-nums", averageOccupancyTone.value)}>%{rateFormatter.format(occupancySummary.averageRate)}</strong>
               <p className="mb-0 mt-1 text-[11px] text-slate-500">Toplam satılabilir oda-gece üzerinden</p>
             </article>
@@ -196,7 +206,7 @@ export function ReportsPage() {
             <article className="rounded-xl bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm">
               <span className="flex items-center gap-2 text-xs font-medium text-emerald-700"><DoorOpen size={15} />Kalan kapasite</span>
               <strong className="mt-3 block text-2xl font-semibold tabular-nums text-emerald-950">{occupancySummary.totalAvailableRoomNights}</strong>
-              <p className="mb-0 mt-1 text-[11px] text-emerald-700/80">Önümüzdeki 7 günde müsait oda-gece</p>
+              <p className="mb-0 mt-1 text-[11px] text-emerald-700/80">Önümüzdeki {occupancyRangeDays} günde müsait oda-gece</p>
             </article>
             <article className="rounded-xl bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm">
               <span className="flex items-center gap-2 text-xs font-medium text-amber-700"><CalendarDays size={15} />En yoğun gün</span>
@@ -205,10 +215,10 @@ export function ReportsPage() {
             </article>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          <div className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-4", occupancyRangeDays === 7 ? "xl:grid-cols-7" : occupancyRangeDays === 14 ? "xl:grid-cols-7" : "xl:grid-cols-10")}>
             {forecast.days.map((day, index) => {
               const tone = getOccupancyTone(day.occupancyRate, day.sellableRooms);
-              return <article key={day.date} className={cn("relative overflow-hidden rounded-xl p-4", tone.card, index === 0 && "ring-2 ring-teal-500/20")}>
+              return <article key={day.date} className={cn("relative cursor-pointer overflow-hidden rounded-xl p-4 transition hover:-translate-y-0.5 hover:shadow-sm", tone.card, index === 0 && "ring-2 ring-teal-500/20")} onClick={() => setSelectedForecastDate((current) => current === day.date ? null : day.date)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedForecastDate((current) => current === day.date ? null : day.date); } }} role="button" tabIndex={0} aria-expanded={selectedForecastDate === day.date}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="m-0 text-xs font-medium capitalize text-slate-600">{format(new Date(`${day.date}T12:00:00`), "EEE", { locale: tr })}</p>
@@ -234,14 +244,20 @@ export function ReportsPage() {
               </article>;
             })}
           </div>
+          <div className={cn("overflow-hidden transition-[max-height,opacity,margin] duration-300 ease-out", selectedForecastDay ? "mt-3 max-h-64 opacity-100" : "max-h-0 opacity-0")} aria-hidden={!selectedForecastDay}>
+            {selectedForecastDay && <aside className="rounded-xl bg-slate-900 p-4 text-white shadow-sm" aria-label="Günlük doluluk detay paneli">
+              <div className="flex items-start justify-between gap-3"><div><p className="m-0 text-[11px] font-medium text-slate-300">Günlük detay</p><h3 className="m-0 mt-1 text-base font-semibold capitalize">{format(new Date(`${selectedForecastDay.date}T12:00:00`), "d MMMM EEEE", { locale: tr })}</h3></div><button type="button" onClick={() => setSelectedForecastDate(null)} className="focus-ring rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Detay panelini kapat"><X size={16} /></button></div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-4"><div><span className="block text-[10px] uppercase tracking-wide text-slate-400">Beklenen doluluk</span><strong className="mt-1 block text-lg">%{rateFormatter.format(selectedForecastDay.occupancyRate)}</strong></div><div><span className="block text-[10px] uppercase tracking-wide text-slate-400">Rezerve</span><strong className="mt-1 block text-lg">{selectedForecastDay.reservedRooms} oda</strong></div><div><span className="block text-[10px] uppercase tracking-wide text-slate-400">Müsait</span><strong className="mt-1 block text-lg">{selectedForecastDay.availableRooms} oda</strong></div><div><span className="block text-[10px] uppercase tracking-wide text-slate-400">Satış dışı</span><strong className="mt-1 block text-lg">{selectedForecastDay.outOfServiceRooms} oda</strong></div></div>
+            </aside>}
+          </div>
         </section>
         <div className="mt-4 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-xs leading-5 text-sky-900"><Info className="mt-0.5 shrink-0 text-sky-600" size={14} /><p className="m-0"><strong>Nasıl okunur?</strong> Beklenen doluluk, henüz check-in yapılmamış onaylı rezervasyonları da içerir. Yüzde, o gün satışa açık odalar üzerinden hesaplanır; satış dışı odalar kapasiteye dahil edilmez. Takvimdeki günlük doluluk ise yalnızca gerçekleşen check-in’leri gösterir.</p></div>
       </>}
 
       {activeReport === "source-performance" && <section id="source-performance" aria-labelledby="source-performance-title">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div><h2 id="source-performance-title" className="m-0 text-base font-semibold text-slate-900">Rezervasyon kaynakları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Planlanan giriş tarihine göre kaynak hacmi ve kayıp oranları.</p></div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="print-hidden flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="sm:w-40 lg:w-48"><label htmlFor="source-performance-from" className="text-xs font-medium text-slate-600">Giriş başlangıcı</label><DatePicker id="source-performance-from" value={sourceRange.from} maxDate={sourceRange.to} onValueChange={(from) => setSelectedSourceRange({ ...sourceRange, from })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş başlangıcı" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
             <div className="sm:w-40 lg:w-48"><label htmlFor="source-performance-to" className="text-xs font-medium text-slate-600">Giriş bitişi</label><DatePicker id="source-performance-to" value={sourceRange.to} minDate={sourceRange.from} onValueChange={(to) => setSelectedSourceRange({ ...sourceRange, to })} showTodayShortcut={false} ariaLabel="Kaynak raporu giriş bitişi" className="mt-1 h-10 rounded-md px-2.5 text-xs lg:h-8 [&_svg]:size-3.5" /></div>
           </div>
@@ -307,7 +323,7 @@ export function ReportsPage() {
             <article className="rounded-xl bg-orange-50 p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-orange-700"><ArrowDownToLine size={14} />Tahsil edilecek</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-orange-950">{formatReportMoney(openBalances.totalReceivableMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-orange-700">{openBalances.receivableCount} açık folyo</p></article>
             <article className="rounded-xl bg-slate-100 p-4 shadow-sm"><p className="m-0 flex items-center gap-1.5 text-xs font-medium text-slate-600"><ArrowUpFromLine size={14} />İade edilecek / fazla ödeme</p><p className="mb-0 mt-2 text-xl font-semibold tabular-nums text-slate-950">{formatReportMoney(openBalances.totalCreditMinor, openBalances.currency)}</p><p className="mb-0 mt-1 text-xs text-slate-600">{openBalances.creditCount} açık folyo</p></article>
           </div>
-          <FilterToolbar
+          <div className="print-hidden"><FilterToolbar
             options={[
               { value: "all", label: "Tümü", count: balanceView.counts.all },
               { value: "receivable", label: "Tahsil edilecek", count: balanceView.counts.receivable },
@@ -322,14 +338,14 @@ export function ReportsPage() {
             onSearchChange={setBalanceSearch}
             searchLabel="Açık bakiye ara"
             searchPlaceholder="Misafir, oda veya rezervasyon kodu"
-          />
+          /></div>
           {balanceView.items.length > 0 ? <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {balanceView.items.map((item) => {
               const isReceivable = BigInt(item.balanceMinor) > 0n;
               return <article key={item.folioId} className="grid gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
                 <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="truncate text-sm font-semibold text-slate-900">{item.primaryGuestName ?? "Misafir atanmamış"}</strong><span className={cn("rounded-md px-2 py-0.5 text-[10px] font-medium", bookingStatusStyles[item.bookingStatus].roomBadge)}>{openBalanceStatusLabels[item.bookingStatus]}</span></div><p className="mb-0 mt-1 truncate text-xs text-slate-500">Oda {item.roomNames.join(", ")} · {item.confirmationCode} · Çıkış {format(new Date(`${item.checkOut}T12:00:00`), "d MMM yyyy", { locale: tr })}</p></div>
                 <div className="md:text-right"><span className={cn("block text-[11px] font-medium", isReceivable ? "text-orange-700" : "text-slate-500")}>{isReceivable ? "Tahsil edilecek" : "İade edilecek"}</span><strong className={cn("mt-0.5 block text-sm font-semibold tabular-nums", isReceivable ? "text-orange-950" : "text-slate-800")}>{formatReportMoney((isReceivable ? BigInt(item.balanceMinor) : -BigInt(item.balanceMinor)).toString(), openBalances.currency)}</strong></div>
-                <Button size="sm" variant="ghost" loading={selectedBookingId === item.bookingId && bookingQuery.isLoading} onClick={() => setSelectedBookingId(item.bookingId)}>Detay <ChevronRight size={14} /></Button>
+                <span className="print-hidden"><Button size="sm" variant="ghost" loading={selectedBookingId === item.bookingId && bookingQuery.isLoading} onClick={() => setSelectedBookingId(item.bookingId)}>Detay <ChevronRight size={14} /></Button></span>
               </article>;
             })}
           </div> : <EmptyState className="mt-3 p-8" title={hasBalanceFilters ? "Filtrelerle eşleşen açık bakiye yok" : "Açık bakiye bulunmuyor"} description={hasBalanceFilters ? "Aramayı veya bakiye filtresini temizleyerek tüm folyoları görün." : "Tahsilat ya da iade bekleyen folyolar burada görünecek."} icon={<WalletCards size={27} />} actions={hasBalanceFilters ? <Button size="sm" variant="secondary" onClick={() => { setBalanceFilter("all"); setBalanceSearch(""); }}>Filtreleri temizle</Button> : undefined} />}
@@ -338,7 +354,7 @@ export function ReportsPage() {
       {activeReport === "tga-monthly" && <section id="tga-monthly" className="scroll-mt-5" aria-labelledby="tga-monthly-title">
         <div className="mb-3"><h2 id="tga-monthly-title" className="m-0 text-base font-semibold text-slate-900">TGA aylık rapor taslağı</h2><p className="mb-0 mt-1 text-xs text-slate-500">Gerçekleşen konaklamalardan toplulaştırılmış aylık önizleme.</p></div>
         <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"><strong>Bu yalnız taslaktır; TGA’ya veri gönderilmedi.</strong></div>
-        <form className="mb-4 rounded-xl bg-white p-4 shadow-sm" onSubmit={(event) => { event.preventDefault(); void tgaPreviewMutation.mutateAsync(); }}>
+        <form className="print-hidden mb-4 rounded-xl bg-white p-4 shadow-sm" onSubmit={(event) => { event.preventDefault(); void tgaPreviewMutation.mutateAsync(); }}>
           <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
             <div className="text-xs font-medium text-slate-600"><label htmlFor="tga-report-month">Rapor ayı</label><DatePicker id="tga-report-month" value={`${tgaMonth}-01`} selectionMode="month" onValueChange={(date) => setTgaMonth(date.slice(0, 7))} showTodayShortcut={false} ariaLabel="TGA rapor ayı seç" className="mt-1" /></div>
             <label className="text-xs font-medium text-slate-600">Aylık açık gün sayısı<input type="number" min="0" step="1" value={tgaOpenDays} onChange={(event) => setTgaOpenDays(event.target.value)} required className="mt-1 block h-10 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-900" /></label>

@@ -6,7 +6,8 @@ describe("occupancy forecast contracts", () => {
   it("defaults to seven days and limits the forecast range", () => {
     const propertyId = "b231ead4-1a23-4f60-9d93-8e9f510d6200";
     expect(occupancyForecastQuerySchema.parse({ propertyId }).days).toBe(7);
-    expect(occupancyForecastQuerySchema.safeParse({ propertyId, days: 15 }).success).toBe(false);
+    expect(occupancyForecastQuerySchema.safeParse({ propertyId, days: 30 }).success).toBe(true);
+    expect(occupancyForecastQuerySchema.safeParse({ propertyId, days: 31 }).success).toBe(false);
   });
 
   it("accepts a valid expected occupancy response", () => {
