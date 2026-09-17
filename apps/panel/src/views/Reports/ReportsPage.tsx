@@ -215,7 +215,7 @@ export function ReportsPage() {
             </article>
           </div>
 
-          <div className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-4", occupancyRangeDays === 7 ? "xl:grid-cols-7" : occupancyRangeDays === 14 ? "xl:grid-cols-7" : "xl:grid-cols-10")}>
+          <div className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-4", occupancyRangeDays === 7 ? "xl:grid-cols-7" : occupancyRangeDays === 14 ? "xl:grid-cols-7" : "xl:grid-cols-5")}>
             {forecast.days.map((day, index) => {
               const tone = getOccupancyTone(day.occupancyRate, day.sellableRooms);
               return <article key={day.date} className={cn("relative cursor-pointer overflow-hidden rounded-xl p-4 transition hover:-translate-y-0.5 hover:shadow-sm", tone.card, index === 0 && "ring-2 ring-teal-500/20")} onClick={() => setSelectedForecastDate((current) => current === day.date ? null : day.date)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedForecastDate((current) => current === day.date ? null : day.date); } }} role="button" tabIndex={0} aria-expanded={selectedForecastDate === day.date}>
