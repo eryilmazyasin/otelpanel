@@ -70,7 +70,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.post("/refresh", async (request, reply) => {
+  app.post("/refresh", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (request, reply) => {
     const token = request.cookies[refreshCookieName];
     if (!token) throw new AppError(401, "AUTHENTICATION_REQUIRED", "Yenileme oturumu bulunamadı.");
 
@@ -105,7 +105,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  app.patch("/password", { preHandler: app.authenticate }, async (request, reply) => {
+  app.patch("/password", { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
     const input = changePasswordSchema.parse(request.body);
     await app.authDb.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`user-password:${request.auth.userId}`}, 0))`);

@@ -61,14 +61,16 @@ export const buildApp = async () => {
     methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
   });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
-  await app.register(swagger, {
-    openapi: {
-      info: { title: "OtelPanel API", version: "0.1.0" },
-      servers: [{ url: "/v1" }],
-    },
-    transform: jsonSchemaTransform,
-  });
-  await app.register(swaggerUi, { routePrefix: "/docs" });
+  if (config.NODE_ENV !== "production") {
+    await app.register(swagger, {
+      openapi: {
+        info: { title: "OtelPanel API", version: "0.1.0" },
+        servers: [{ url: "/v1" }],
+      },
+      transform: jsonSchemaTransform,
+    });
+    await app.register(swaggerUi, { routePrefix: "/docs" });
+  }
   await app.register(authPlugin);
 
   app.get("/health/live", async (request) => sendData(request, { status: "ok" }));
