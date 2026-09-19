@@ -99,7 +99,7 @@ Tam karar listesi için [`production-release-kontrol-listesi.md`](./production-r
 
 `.github/workflows/release-verification.yml`, pull request'lerde ve `main` branch'ine yapılan push işlemlerinde geçici PostgreSQL servisi üzerinde `pnpm verify:release` çalıştırır. Kontrol başarısız olduğunda ilgili commit yayın adayı olarak kabul edilmez.
 
-GitHub repository ayarlarında `main` için branch protection açıp `Test, build, and audit` kontrolünü zorunlu hale getirin. Böylece başarısız doğrulamayla merge yapılamaz.
+GitHub planı private repository korumasını destekliyorsa `main` için branch ruleset açıp `Test, build, and audit` kontrolünü zorunlu hale getirin. GitHub Free organization içindeki private repository'lerde workflow çalışır ve sonucu gösterir, ancak ruleset veya classic branch protection zorunlu olarak uygulanmaz; teknik merge engeli için GitHub Team/Enterprise gerekir. Plan yükseltilene kadar yalnız başarılı `Test, build, and audit` sonucu bulunan pull request'leri manuel olarak merge edin.
 
 Production deployment daha sonra ayrı ve korumalı bir workflow olarak eklenebilir. Bu iş:
 
