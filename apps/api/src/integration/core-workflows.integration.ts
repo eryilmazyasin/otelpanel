@@ -648,6 +648,25 @@ describe("authorization and session integration", () => {
     }
   });
 
+  it("does not disclose unknown resource identifiers", async () => {
+    const unknownId = randomUUID();
+    const requests = [
+      { method: "GET" as const, url: `/v1/bookings/${unknownId}` },
+      { method: "GET" as const, url: `/v1/bookings/${unknownId}/history` },
+      { method: "GET" as const, url: `/v1/folios/${unknownId}` },
+      { method: "GET" as const, url: `/v1/folios/${unknownId}/statement` },
+      { method: "GET" as const, url: `/v1/guests/${unknownId}?propertyId=${fixture.propertyId}` },
+      { method: "GET" as const, url: `/v1/rooms/${unknownId}/housekeeping-history` },
+      { method: "GET" as const, url: `/v1/reports/tga-monthly-snapshots/${unknownId}` },
+      { method: "GET" as const, url: `/v1/reports/tga-monthly-snapshots/${unknownId}/submissions` },
+    ];
+
+    for (const request of requests) {
+      const response = await app.inject({ ...request, headers: authHeaders() });
+      expect(response.statusCode, request.url).toBe(404);
+    }
+  });
+
   it("applies role and property boundaries immediately, then revokes and restores property access", async () => {
     const username = `${testDatabaseName}.reception`;
     const password = "Reception123!";
