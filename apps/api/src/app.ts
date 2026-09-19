@@ -91,6 +91,7 @@ export const buildApp = async () => {
 
   app.get("/health/live", async (request) => sendData(request, { status: "ok" }));
   app.get("/health/ready", async (request) => {
+    await appDatabase.db.execute(sql`select 1`);
     await authDatabase.db.execute(sql`select 1`);
     return sendData(request, { status: "ready" });
   });

@@ -15,9 +15,26 @@
 - Ayda en az bir kez ayrı, geçici bir PostgreSQL instance'ına geri yükleme testi yapın.
 - Yedek erişim anahtarlarını uygulama `.env` dosyasında tutmayın.
 
+Manuel yedek üretmek için admin bağlantısını ve repository dışındaki hedef dizini açıkça tanımlayın:
+
+```bash
+DATABASE_ADMIN_URL='postgres://...' BACKUP_DIR='/secure/otelpanel-backups' pnpm db:backup
+```
+
+Geri yükleme testi yalnız boş ve geçici, adı `otelpanel_restore_verify_*` ile başlayan bir veritabanına izin verir:
+
+```bash
+BACKUP_FILE='/secure/otelpanel-backups/otelpanel-....dump' \
+RESTORE_DATABASE_URL='postgres://.../otelpanel_restore_verify_20260919' \
+pnpm db:restore:verify
+```
+
+Script doğrulama veritabanını oluşturmaz veya silmez; bu yaşam döngüsü operatör tarafından ayrı yönetilir.
+
 ## Deploy
 
 - Migration öncesi doğrulanmış yedek alın.
+- Production migration çalıştırılırken doğrulanmış yedek sonrasında `MIGRATION_BACKUP_CONFIRMED=true` verilmesi zorunludur.
 - Şema değişikliklerini expand/contract sırasıyla geriye uyumlu yayınlayın.
 - Cloudflare origin erişimini yalnız Cloudflare IP aralıkları ve yönetim ağıyla sınırlandırın.
 - Disk, PostgreSQL bağlantı sayısı, API 5xx oranı ve container bellek kullanımını alarm üretir şekilde izleyin.
@@ -29,3 +46,5 @@
 - Swagger/API Docs production ortamında yayınlanmaz.
 - Login, refresh ve parola değiştirme endpoint'lerinde ayrı rate limit'ler bulunur. Varsayılan rate-limit deposu process belleğidir; birden fazla API instance çalıştırıldığında merkezi Redis uyumlu bir store yapılandırılmadan yatay ölçekleme yapılmamalıdır.
 - Her production sürümünden önce `pnpm audit --prod --audit-level high`, `pnpm test:integration` ve `pnpm test:db-integration` kontrolleri başarılı olmalıdır.
+
+Tam yayın sırası için [`docs/production-release-kontrol-listesi.md`](../docs/production-release-kontrol-listesi.md), güvenlik veya veri olayı için [`docs/olay-mudahale-plani.md`](../docs/olay-mudahale-plani.md) uygulanır.

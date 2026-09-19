@@ -1139,8 +1139,9 @@ Beklenen sonuç: TGA’ya gönderim yapılmadan, tenant ve tesis sınırları i�
 - Owner ve manager kaydedilmiş bir snapshot için yalnız test ortamına gönderim başlatabilir. Test API anahtarı tesis ayarlarından tanımlanmamışsa dış çağrı yapılmaz ve açık bir yapılandırma hatası döner. Anahtar veritabanında tesis/tenant bağlamına bağlı şifreli saklanır; API veya panel üzerinden tekrar okunmaz.
 - Gönderim denemesi `sending`, `accepted`, `rejected` veya `outcome_unknown` olarak immutable geçmişte tutulur; anahtar, ham yanıt veya kişisel veri panelde gösterilmez.
 - Aynı snapshot için kabul edilmiş veya devam eden deneme tekrar başlatılamaz; belirsiz sonuçlar otomatik tekrar denenmez.
+- Gönderim geçmişi yalnız aktif tenant ve tesise ait mevcut bir snapshot için okunabilir; bilinmeyen veya kapsam dışındaki snapshot kimliği boş liste yerine `404` döner.
 
-Manuel test: Tesis ayarlarında test API anahtarı tanımlı değilken gönderim isteğinin dış çağrı yapmadan reddedildiğini, owner tarafından anahtar kaydedildiğinde test endpointine `X-API-Key` ile istek atılıp request ID ve hata özetinin kaydedildiğini doğrulayın. Anahtarın panel/API yanıtında görünmediğini, yalnız sürüm ve tanımlı durumu gösterildiğini doğrulayın. Canlı ortam seçeneği veya canlı anahtar davranışı bulunmamalıdır.
+Manuel test: Tesis ayarlarında test API anahtarı tanımlı değilken gönderim isteğinin dış çağrı yapmadan reddedildiğini, owner tarafından anahtar kaydedildiğinde test endpointine `X-API-Key` ile istek atılıp request ID ve hata özetinin kaydedildiğini doğrulayın. Anahtarın panel/API yanıtında görünmediğini, yalnız sürüm ve tanımlı durumu gösterildiğini doğrulayın. Bilinmeyen bir snapshot kimliğiyle gönderim geçmişini isteyip `404` döndüğünü kontrol edin. Canlı ortam seçeneği veya canlı anahtar davranışı bulunmamalıdır.
 
 ## Uygulama kabuğu ve görsel durum dili
 

@@ -1,6 +1,9 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 
 import { createDatabase } from "./client.js";
+import { assertMigrationSafety } from "./migration-safety.js";
+
+assertMigrationSafety(process.env);
 
 const databaseUrl = process.env.DATABASE_ADMIN_URL;
 

@@ -9,6 +9,8 @@ Bu belge, yaşayan OtelPanel projesinde günlük geliştirme ve doğrulama için
 | Projeyi kurmak, çalıştırmak ve doğrulamak | Bu belge |
 | Mevcut PMS davranışını ve ayrıntılı manuel senaryoyu öğrenmek | [`calisma-sistemi.md`](./calisma-sistemi.md) |
 | Sürüm öncesi manuel regresyon yürütmek | [`manuel-kabul-kontrol-listesi.md`](./manuel-kabul-kontrol-listesi.md) |
+| Production release kapısını uygulamak | [`production-release-kontrol-listesi.md`](./production-release-kontrol-listesi.md) |
+| Güvenlik veya veri olayına müdahale etmek | [`olay-mudahale-plani.md`](./olay-mudahale-plani.md) |
 | Kod ajanlarının çalışma kurallarını görmek | [`AGENTS.md`](../AGENTS.md) |
 | Dağıtım notlarını görmek | [`deploy/README.md`](../deploy/README.md) |
 
@@ -52,6 +54,12 @@ pnpm verify
 ```
 
 Bu komut için `.env` dosyası ve çalışan yerel PostgreSQL gerekir.
+
+Production release öncesinde test, typecheck, build ve bağımlılık güvenlik taramasını tek kapıda çalıştırmak için:
+
+```bash
+pnpm verify:release
+```
 
 ### Tüm otomatik testler
 

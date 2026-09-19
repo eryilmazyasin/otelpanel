@@ -186,6 +186,11 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
     requireRoles(request, ["owner", "manager"]);
     const snapshotId = uuidSchema.parse((request.params as { snapshotId?: string }).snapshotId);
     const result = await withTenant(app.db, request.auth, async (tx) => {
+      const [snapshot] = await tx.select({ id: tgaMonthlyDraftSnapshots.id }).from(tgaMonthlyDraftSnapshots).where(and(
+        eq(tgaMonthlyDraftSnapshots.id, snapshotId),
+        eq(tgaMonthlyDraftSnapshots.propertyId, request.auth.propertyId),
+      )).limit(1);
+      if (!snapshot) throw new AppError(404, "NOT_FOUND", "TGA taslağı bulunamadı.");
       const rows = await tx.select({ submission: tgaMonthlySubmissions, createdByName: users.name }).from(tgaMonthlySubmissions).innerJoin(users, eq(users.id, tgaMonthlySubmissions.createdBy)).where(and(eq(tgaMonthlySubmissions.snapshotId, snapshotId), eq(tgaMonthlySubmissions.propertyId, request.auth.propertyId))).orderBy(desc(tgaMonthlySubmissions.startedAt));
       return tgaSubmissionListSchema.parse(rows.map(({ submission, createdByName }) => ({ id: submission.id, snapshotId: submission.snapshotId, reportMonth: submission.reportMonth, environment: "test", attemptNumber: submission.attemptNumber, credentialVersion: submission.credentialVersion, status: submission.status, httpStatus: submission.httpStatus, requestId: submission.requestId, apiVersion: submission.apiVersion, message: submission.message, errors: submission.errors, createdByName, startedAt: submission.startedAt.toISOString(), completedAt: submission.completedAt?.toISOString() ?? null })));
     });
