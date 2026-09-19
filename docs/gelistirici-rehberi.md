@@ -10,6 +10,7 @@ Bu belge, yaşayan OtelPanel projesinde günlük geliştirme ve doğrulama için
 | Mevcut PMS davranışını ve ayrıntılı manuel senaryoyu öğrenmek | [`calisma-sistemi.md`](./calisma-sistemi.md) |
 | Sürüm öncesi manuel regresyon yürütmek | [`manuel-kabul-kontrol-listesi.md`](./manuel-kabul-kontrol-listesi.md) |
 | Production release kapısını uygulamak | [`production-release-kontrol-listesi.md`](./production-release-kontrol-listesi.md) |
+| Yayın, yedekleme ve geri yükleme komutlarını uygulamak | [`yayin-yedekleme-ve-kurtarma.md`](./yayin-yedekleme-ve-kurtarma.md) |
 | Güvenlik veya veri olayına müdahale etmek | [`olay-mudahale-plani.md`](./olay-mudahale-plani.md) |
 | Kod ajanlarının çalışma kurallarını görmek | [`AGENTS.md`](../AGENTS.md) |
 | Dağıtım notlarını görmek | [`deploy/README.md`](../deploy/README.md) |

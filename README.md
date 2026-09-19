@@ -7,6 +7,7 @@ Butik oteller, pansiyonlar ve apartlar için çok kiracılı PMS MVP'si.
 - Kurulum, geliştirme, test, veritabanı ve doğrulama komutları: [Geliştirici rehberi](docs/gelistirici-rehberi.md)
 - Doğrulanmış PMS iş kuralları ve ayrıntılı manuel senaryolar: [Çalışma sistemi](docs/calisma-sistemi.md)
 - Sürüm öncesi uygulanabilir kontrol listesi: [Manuel kabul kontrol listesi](docs/manuel-kabul-kontrol-listesi.md)
+- Yayın doğrulama, yedekleme ve geri yükleme komutları: [Yayın, yedekleme ve kurtarma rehberi](docs/yayin-yedekleme-ve-kurtarma.md)
 - Kod ajanlarının uyması gereken kurallar: [AGENTS.md](AGENTS.md)
 
 ## Yerel geliştirme

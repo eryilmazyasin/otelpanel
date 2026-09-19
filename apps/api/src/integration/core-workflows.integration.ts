@@ -4,13 +4,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { FastifyInstance } from "fastify";
 
-import { getCalendarDateInTimeZone, type BookingSource } from "@otelpanel/contracts";
+import { getBusinessDate, type BookingSource } from "@otelpanel/contracts";
 import { createDatabase, properties, propertyMemberships, roomHousekeeping, rooms, roomTypes, tenantMemberships, tenants, users } from "@otelpanel/db";
 
 import { buildApp } from "../app.js";
 
 const testDatabaseName = `otelpanel_it_${process.pid}_${Date.now()}`;
 const ownerPassword = "Integration123!";
+const fixtureTimeZone = "Europe/Istanbul";
+const fixtureBusinessDayCutoff = "04:00:00";
 const fixture = {
   tenantId: randomUUID(),
   propertyId: randomUUID(),
@@ -117,8 +119,8 @@ beforeAll(async () => {
     await fixtureDatabase.db.insert(tenants).values({ id: fixture.tenantId, name: "Integration Test", slug: testDatabaseName });
     await fixtureDatabase.db.insert(users).values({ id: fixture.ownerId, name: "Test Sahibi", username: `${testDatabaseName}.owner`, passwordHash });
     await fixtureDatabase.db.insert(tenantMemberships).values({ tenantId: fixture.tenantId, userId: fixture.ownerId, role: "owner" });
-    await fixtureDatabase.db.insert(properties).values({ id: fixture.propertyId, tenantId: fixture.tenantId, name: "Test Oteli", timezone: "Europe/Istanbul", businessDayCutoff: "04:00:00", currency: "TRY" });
-    await fixtureDatabase.db.insert(properties).values({ id: fixture.secondaryPropertyId, tenantId: fixture.tenantId, name: "Diğer Test Oteli", timezone: "Europe/Istanbul", businessDayCutoff: "04:00:00", currency: "TRY" });
+    await fixtureDatabase.db.insert(properties).values({ id: fixture.propertyId, tenantId: fixture.tenantId, name: "Test Oteli", timezone: fixtureTimeZone, businessDayCutoff: fixtureBusinessDayCutoff, currency: "TRY" });
+    await fixtureDatabase.db.insert(properties).values({ id: fixture.secondaryPropertyId, tenantId: fixture.tenantId, name: "Diğer Test Oteli", timezone: fixtureTimeZone, businessDayCutoff: fixtureBusinessDayCutoff, currency: "TRY" });
     await fixtureDatabase.db.insert(propertyMemberships).values({ tenantId: fixture.tenantId, propertyId: fixture.propertyId, userId: fixture.ownerId, role: "owner" });
     await fixtureDatabase.db.insert(roomTypes).values({ id: fixture.roomTypeId, tenantId: fixture.tenantId, propertyId: fixture.propertyId, name: "Standart", capacityAdults: 2, capacityChildren: 1, defaultNightlyRateMinor: 0n });
     await fixtureDatabase.db.insert(roomTypes).values({ id: fixture.deluxeRoomTypeId, tenantId: fixture.tenantId, propertyId: fixture.propertyId, name: "Deluxe", capacityAdults: 2, capacityChildren: 1, defaultNightlyRateMinor: 10_000n });
@@ -155,7 +157,8 @@ afterAll(async () => {
 }, 120_000);
 
 describe("booking inventory integration", () => {
-  const today = getCalendarDateInTimeZone(new Date(), "Europe/Istanbul");
+  // Integration dates must follow the same hotel business day as the API, including the post-midnight cutoff window.
+  const today = getBusinessDate(new Date(), fixtureTimeZone, fixtureBusinessDayCutoff);
 
   it("blocks overlaps atomically, permits adjacent stays, and releases every room after cancellation", async () => {
     const checkIn = addDays(today, 10);
@@ -499,7 +502,7 @@ describe("booking inventory integration", () => {
 });
 
 describe("folio and cashier integration", () => {
-  const today = getCalendarDateInTimeZone(new Date(), "Europe/Istanbul");
+  const today = getBusinessDate(new Date(), fixtureTimeZone, fixtureBusinessDayCutoff);
 
   it("counts only payments and refunds in the cashier and keeps idempotent payments single", async () => {
     const booking = await createBooking([fixture.roomIds[0]], addDays(today, 40), addDays(today, 41), undefined, "10000");
@@ -628,7 +631,7 @@ describe("folio and cashier integration", () => {
 
 describe("authorization and session integration", () => {
   it("requires authentication on every protected API surface", async () => {
-    const today = getCalendarDateInTimeZone(new Date(), "Europe/Istanbul");
+    const today = getBusinessDate(new Date(), fixtureTimeZone, fixtureBusinessDayCutoff);
     const protectedRoutes = [
       `/v1/properties/${fixture.propertyId}/activity`,
       `/v1/rooms?propertyId=${fixture.propertyId}`,
@@ -689,7 +692,7 @@ describe("authorization and session integration", () => {
       payload: { role: "housekeeping" },
     });
     expect(roleChanged.statusCode).toBe(200);
-    expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getCalendarDateInTimeZone(new Date(), "Europe/Istanbul")}`, headers: receptionHeaders })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${getBusinessDate(new Date(), fixtureTimeZone, fixtureBusinessDayCutoff)}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/open-balances?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/reports/source-performance?propertyId=${fixture.propertyId}&from=2026-09-01&to=2026-09-30`, headers: receptionHeaders })).statusCode).toBe(403);

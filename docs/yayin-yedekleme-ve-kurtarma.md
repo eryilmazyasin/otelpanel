@@ -1,0 +1,112 @@
+# Yayın, yedekleme ve kurtarma rehberi
+
+Bu belge, sürüm doğrulama ve PostgreSQL yedekleme işlemlerini hatırlamak için kısa operasyon rehberidir. Komutlar repository kökünde çalıştırılır.
+
+## Ne zaman hangi komut kullanılır?
+
+| Zaman | İşlem |
+| --- | --- |
+| Her pull request ve `main` güncellemesi | CI otomatik olarak `pnpm verify:release` çalıştırır. |
+| Her manuel production yayını öncesi | `pnpm verify:release` çalıştırılır. |
+| Veritabanı migration'ı öncesi | `pnpm db:backup` ile yeni yedek alınır. |
+| Ayda en az bir kez | Son yedek geçici veritabanında `pnpm db:restore:verify` ile doğrulanır. |
+| Veri kaybı veya bozulma olayı | Yazma trafiği durdurulur ve [`olay-mudahale-plani.md`](./olay-mudahale-plani.md) uygulanır. |
+
+`verify:release` yedek almaz. Yedekleme ve geri yükleme doğrulaması ayrı güvenlik kapılarıdır.
+
+## İlk hazırlık
+
+macOS üzerinde PostgreSQL istemci araçları:
+
+```bash
+brew install libpq
+echo 'export PATH="/opt/homebrew/opt/libpq/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Araçları doğrulayın:
+
+```bash
+pg_dump --version
+pg_restore --version
+psql --version
+createdb --version
+```
+
+Yerel geliştirmede `.env` değerlerini mevcut terminal oturumuna yükleyin:
+
+```bash
+set -a
+source .env
+set +a
+```
+
+Production ortamında bağlantı adreslerini `.env` dosyasından shell'e aktarmak yerine secret manager veya deployment platformunun korumalı değişkenlerini kullanın.
+
+## Yedek alma
+
+Yedek dizini repository dışında olmalıdır:
+
+```bash
+export BACKUP_DIR="/Users/yasineryilmaz/otelpanel-backups"
+mkdir -p "$BACKUP_DIR"
+pnpm db:backup
+ls -lt "$BACKUP_DIR"
+```
+
+Başarılı işlem aynı ada sahip `.dump` ve `.dump.sha256` dosyaları üretir. Script arşivin okunabildiğini doğrular ve dosya izinlerini yalnız kullanıcı erişimine sınırlar.
+
+## Geri yükleme doğrulaması
+
+Doğrulama gerçek uygulama veritabanına yapılmaz. Hedef boş olmalı ve adı `otelpanel_restore_verify_` ile başlamalıdır.
+
+```bash
+psql "$DATABASE_ADMIN_URL" \
+  -c 'CREATE DATABASE otelpanel_restore_verify_20260920;'
+```
+
+`BACKUP_FILE` değerini `ls -lt "$BACKUP_DIR"` çıktısındaki gerçek dosya adıyla tanımlayın:
+
+```bash
+export BACKUP_FILE="/Users/yasineryilmaz/otelpanel-backups/otelpanel-YYYYMMDDTHHMMSSZ.dump"
+export RESTORE_DATABASE_URL="postgres://otelpanel_admin:otelpanel_admin_password@localhost:55432/otelpanel_restore_verify_20260920"
+
+test -f "$BACKUP_FILE" && echo "Yedek dosyası hazır"
+pnpm db:restore:verify
+```
+
+Başarılı doğrulamadan sonra yalnız geçici veritabanını kaldırın:
+
+```bash
+psql "$DATABASE_ADMIN_URL" \
+  -c 'DROP DATABASE otelpanel_restore_verify_20260920 WITH (FORCE);'
+```
+
+Production bağlantı adresi veya parolası bu belgeye, terminal çıktısına ya da Git geçmişine yazılmaz. Production yedekleri şifreli ve uygulama sunucusundan ayrı bir depoda tutulur.
+
+## Migration ve yayın sırası
+
+1. `pnpm verify:release` başarılı olmalıdır.
+2. `pnpm db:backup` ile güncel yedek alınmalıdır.
+3. Aylık kontrol zamanıysa `pnpm db:restore:verify` başarılı olmalıdır.
+4. Yedek doğrulandıktan sonra migration işi `MIGRATION_BACKUP_CONFIRMED=true` ile çalıştırılmalıdır.
+5. API ve panel yayınlanmalı; `/health/live` ve `/health/ready` kontrol edilmelidir.
+6. Kritik rezervasyon ve folyo akışları smoke test ile doğrulanmalıdır.
+
+Tam karar listesi için [`production-release-kontrol-listesi.md`](./production-release-kontrol-listesi.md) kullanılır.
+
+## CI/CD bağlantısı
+
+`.github/workflows/release-verification.yml`, pull request'lerde ve `main` branch'ine yapılan push işlemlerinde geçici PostgreSQL servisi üzerinde `pnpm verify:release` çalıştırır. Kontrol başarısız olduğunda ilgili commit yayın adayı olarak kabul edilmez.
+
+GitHub repository ayarlarında `main` için branch protection açıp `Test, build, and audit` kontrolünü zorunlu hale getirin. Böylece başarısız doğrulamayla merge yapılamaz.
+
+Production deployment daha sonra ayrı ve korumalı bir workflow olarak eklenebilir. Bu iş:
+
+- GitHub Environment onayı kullanmalı,
+- production bağlantılarını yalnız GitHub Secrets üzerinden almalı,
+- deployment öncesinde harici ve şifreli yedek almalı,
+- doğrulanmış yedek olmadan migration çalıştırmamalı,
+- uygulamayı yayınladıktan sonra sağlık ve smoke kontrollerini yürütmelidir.
+
+Pull request CI işi production veritabanına bağlanmaz, production yedeği almaz ve migration uygulamaz.

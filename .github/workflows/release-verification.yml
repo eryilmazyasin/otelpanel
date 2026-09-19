@@ -1,0 +1,73 @@
+name: Release verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test, build, and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://otelpanel_app:otelpanel_dev_password@127.0.0.1:55432/otelpanel
+      DATABASE_ADMIN_URL: postgres://otelpanel_admin:otelpanel_admin_password@127.0.0.1:55432/otelpanel
+      JWT_ACCESS_SECRET: ci-access-secret-that-is-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-that-is-at-least-32-characters
+      PII_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      INTEGRATION_CREDENTIAL_ENCRYPTION_KEY: CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=
+      PANEL_ORIGIN: http://localhost:5173
+      VITE_API_URL: http://localhost:3000/v1
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: otelpanel
+          POSTGRES_USER: otelpanel_admin
+          POSTGRES_PASSWORD: otelpanel_admin_password
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U otelpanel_admin -d otelpanel"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.13.1
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create restricted application role
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -U otelpanel_admin -d otelpanel < packages/db/docker/init-app-role.sql
+
+      - name: Prepare database
+        run: |
+          cp .env.example .env
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Run release verification
+        run: pnpm verify:release
