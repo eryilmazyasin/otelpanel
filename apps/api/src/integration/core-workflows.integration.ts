@@ -627,6 +627,27 @@ describe("folio and cashier integration", () => {
 });
 
 describe("authorization and session integration", () => {
+  it("requires authentication on every protected API surface", async () => {
+    const today = getCalendarDateInTimeZone(new Date(), "Europe/Istanbul");
+    const protectedRoutes = [
+      `/v1/properties/${fixture.propertyId}/activity`,
+      `/v1/rooms?propertyId=${fixture.propertyId}`,
+      `/v1/rooms/availability?propertyId=${fixture.propertyId}&from=${today}&to=${addDays(today, 1)}`,
+      `/v1/bookings?propertyId=${fixture.propertyId}`,
+      `/v1/bookings/operations?propertyId=${fixture.propertyId}`,
+      `/v1/guests?propertyId=${fixture.propertyId}`,
+      `/v1/cashier/daily-summary?propertyId=${fixture.propertyId}&date=${today}`,
+      `/v1/folios/${randomUUID()}`,
+      `/v1/reports/occupancy-forecast?propertyId=${fixture.propertyId}`,
+      `/v1/reports/open-balances?propertyId=${fixture.propertyId}`,
+      `/v1/reports/source-performance?propertyId=${fixture.propertyId}&from=${today}&to=${addDays(today, 1)}`,
+    ];
+
+    for (const url of protectedRoutes) {
+      expect((await app.inject({ method: "GET", url })).statusCode, url).toBe(401);
+    }
+  });
+
   it("applies role and property boundaries immediately, then revokes and restores property access", async () => {
     const username = `${testDatabaseName}.reception`;
     const password = "Reception123!";
