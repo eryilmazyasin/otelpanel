@@ -103,6 +103,16 @@ pnpm --filter @otelpanel/contracts test
 pnpm --filter @otelpanel/db typecheck
 ```
 
+### Güvenlik doğrulaması
+
+Production bağımlılıklarında bilinen yüksek önem dereceli açıkları sürüm öncesinde kontrol edin:
+
+```bash
+pnpm audit --prod --audit-level high
+```
+
+API güvenlik birim testleri production security header'larını, production ortamında API dokümantasyonunun kapalı olmasını ve büyük request body'lerinin reddedilmesini doğrular. Yetki ve IDOR matrisi gerçek PostgreSQL kullanan API entegrasyon testlerinin parçasıdır; bu nedenle güvenlik değişikliklerinden sonra `pnpm test:integration` da çalıştırılmalıdır.
+
 ### Manuel regresyon
 
 Otomatik testler tarayıcıdaki bütün kullanıcı deneyiminin yerine geçmez. Sürüm öncesinde [`manuel-kabul-kontrol-listesi.md`](./manuel-kabul-kontrol-listesi.md) üzerinden hızlı yüzey kontrolü veya tam regresyon yürütülür. Her maddenin ayrıntılı adımları ve beklenen sonucu [`calisma-sistemi.md`](./calisma-sistemi.md) içinde bulunur.

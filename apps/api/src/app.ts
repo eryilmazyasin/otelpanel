@@ -26,6 +26,10 @@ export const buildApp = async () => {
   const appDatabase = createDatabase(config.DATABASE_URL);
   const authDatabase = createDatabase(config.DATABASE_ADMIN_URL);
   const app = Fastify({
+    bodyLimit: 1_048_576,
+    connectionTimeout: 10_000,
+    requestTimeout: 30_000,
+    keepAliveTimeout: 5_000,
     logger:
       config.NODE_ENV === "test"
         ? false
@@ -54,6 +58,18 @@ export const buildApp = async () => {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler(errorHandler);
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("Referrer-Policy", "no-referrer");
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    reply.header("Cross-Origin-Resource-Policy", "same-site");
+    if (config.NODE_ENV === "production") {
+      reply.header("Strict-Transport-Security", "max-age=31536000");
+      reply.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    }
+    return payload;
+  });
 
   await app.register(cors, {
     origin: config.PANEL_ORIGIN,

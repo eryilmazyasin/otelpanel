@@ -70,6 +70,16 @@ export const errorHandler = (error: Error, request: FastifyRequest, reply: Fasti
     });
   }
 
+  if ("statusCode" in error && error.statusCode === 413) {
+    return reply.status(413).send({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Gönderilen veri izin verilen boyutu aşıyor.",
+        requestId: request.id,
+      },
+    });
+  }
+
   const databaseCode = findDatabaseErrorCode(error);
   if (databaseCode === "23P01") {
     return reply.status(409).send({
