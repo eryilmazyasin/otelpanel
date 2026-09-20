@@ -44,6 +44,7 @@ import {
   roomOutOfService,
   roomTypes,
   rooms,
+  seasonalRates,
   users,
   withTenant,
 } from "@otelpanel/db";
@@ -52,6 +53,7 @@ import { assertBookingActionDate, assertBookingTransition, assertGuestIdentities
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
+import { quoteSeasonalRate } from "../domain/seasonal-rates.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
 import { getUpcomingBookingSummary } from "../domain/upcoming-bookings.js";
 import { AppError, sendData } from "../lib/api-error.js";
@@ -705,6 +707,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       const ownedRooms = await tx.select({
         id: rooms.id,
         name: rooms.name,
+        roomTypeId: roomTypes.id,
         capacityAdults: roomTypes.capacityAdults,
         capacityChildren: roomTypes.capacityChildren,
         defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
@@ -847,10 +850,32 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const roomDefaults = new Map(ownedRooms.map((room) => [room.id, room.defaultNightlyRateMinor]));
+      const roomTypeIds = [...new Set(ownedRooms.map((room) => room.roomTypeId))];
+      const seasonalRateRows = roomTypeIds.length > 0 ? await tx.select({
+        id: seasonalRates.id,
+        roomTypeId: seasonalRates.roomTypeId,
+        startsOn: seasonalRates.startsOn,
+        endsOn: seasonalRates.endsOn,
+        weekdayNightlyRateMinor: seasonalRates.weekdayNightlyRateMinor,
+        weekendNightlyRateMinor: seasonalRates.weekendNightlyRateMinor,
+      }).from(seasonalRates).where(and(
+        inArray(seasonalRates.roomTypeId, roomTypeIds),
+        or(...input.rooms.map((room) => and(lt(seasonalRates.startsOn, room.checkOut), gt(seasonalRates.endsOn, room.checkIn)))),
+      )) : [];
+      const seasonalRatesByRoomType = new Map<string, typeof seasonalRateRows>();
+      seasonalRateRows.forEach((rate) => seasonalRatesByRoomType.set(rate.roomTypeId, [...(seasonalRatesByRoomType.get(rate.roomTypeId) ?? []), rate]));
       const insertedRooms = await tx.insert(bookingRooms).values(input.rooms.map((room) => {
+        const ownedRoom = ownedRooms.find((item) => item.id === room.roomId);
+        const suggestion = ownedRoom ? quoteSeasonalRate({
+          from: room.checkIn,
+          to: room.checkOut,
+          defaultNightlyRateMinor: ownedRoom.defaultNightlyRateMinor,
+          seasonalRates: seasonalRatesByRoomType.get(ownedRoom.roomTypeId) ?? [],
+        }) : undefined;
         const pricing = resolveBookingRoomPricing({
           nightlyRateMinor: room.nightlyRateMinor,
           currentDefaultRateMinor: roomDefaults.get(room.roomId) ?? 0n,
+          ...(suggestion ? { suggestedRateMinor: suggestion.nightlyRateMinor, suggestedRateSource: suggestion.rateSource } : {}),
         });
         return {
           tenantId: request.auth.tenantId,
@@ -1049,6 +1074,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         const requestedRoomIds = input.rooms.map((room) => room.roomId);
         const ownedRooms = await tx.select({
           id: rooms.id,
+          roomTypeId: roomTypes.id,
           defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
         }).from(rooms).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(and(
           eq(rooms.propertyId, current.propertyId),
@@ -1059,12 +1085,34 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           throw new AppError(400, "VALIDATION_ERROR", "Seçilen odalardan biri bu tesise ait veya aktif değil.");
         }
         const roomDefaults = new Map(ownedRooms.map((room) => [room.id, room.defaultNightlyRateMinor]));
+        const roomTypeIds = [...new Set(ownedRooms.map((room) => room.roomTypeId))];
+        const seasonalRateRows = roomTypeIds.length > 0 ? await tx.select({
+          id: seasonalRates.id,
+          roomTypeId: seasonalRates.roomTypeId,
+          startsOn: seasonalRates.startsOn,
+          endsOn: seasonalRates.endsOn,
+          weekdayNightlyRateMinor: seasonalRates.weekdayNightlyRateMinor,
+          weekendNightlyRateMinor: seasonalRates.weekendNightlyRateMinor,
+        }).from(seasonalRates).where(and(
+          inArray(seasonalRates.roomTypeId, roomTypeIds),
+          or(...input.rooms.map((room) => and(lt(seasonalRates.startsOn, room.checkOut), gt(seasonalRates.endsOn, room.checkIn)))),
+        )) : [];
+        const seasonalRatesByRoomType = new Map<string, typeof seasonalRateRows>();
+        seasonalRateRows.forEach((rate) => seasonalRatesByRoomType.set(rate.roomTypeId, [...(seasonalRatesByRoomType.get(rate.roomTypeId) ?? []), rate]));
         const updatedRoomPricing = new Map(input.rooms.map((room) => {
           const previous = previousRooms.find((item) => item.roomId === room.roomId);
+          const ownedRoom = ownedRooms.find((item) => item.id === room.roomId);
+          const suggestion = ownedRoom ? quoteSeasonalRate({
+            from: room.checkIn,
+            to: room.checkOut,
+            defaultNightlyRateMinor: ownedRoom.defaultNightlyRateMinor,
+            seasonalRates: seasonalRatesByRoomType.get(ownedRoom.roomTypeId) ?? [],
+          }) : undefined;
           return [room.roomId, resolveBookingRoomPricing({
             nightlyRateMinor: room.nightlyRateMinor,
             currentDefaultRateMinor: roomDefaults.get(room.roomId) ?? 0n,
             ...(previous ? { previous } : {}),
+            ...(suggestion ? { suggestedRateMinor: suggestion.nightlyRateMinor, suggestedRateSource: suggestion.rateSource } : {}),
           })] as const;
         }));
         roomChangeMetadata = {

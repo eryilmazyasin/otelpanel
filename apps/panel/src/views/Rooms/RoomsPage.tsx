@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, CalendarOff, DoorOpen, Pencil, Plus, Users } from "lucide-react";
+import { BedDouble, CalendarOff, DoorOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 
 import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
@@ -20,7 +20,8 @@ import type { Room } from "../../types.js";
 import { RoomFormDrawer } from "./RoomFormDrawer.js";
 import { RoomOutOfServiceDialog } from "./RoomOutOfServiceDialog.js";
 import { RoomTypeFormDrawer } from "./RoomTypeFormDrawer.js";
-import type { RoomType } from "./Rooms.types.js";
+import { SeasonalRateFormDrawer } from "./SeasonalRateFormDrawer.js";
+import type { RoomType, SeasonalRate } from "./Rooms.types.js";
 
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
@@ -31,8 +32,10 @@ export function RoomsPage() {
   const confirm = useConfirmDialog();
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [selectedRoomType, setSelectedRoomType] = useState<RoomType | null>(null);
+  const [selectedSeasonalRate, setSelectedSeasonalRate] = useState<SeasonalRate | null>(null);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
   const [roomTypeDrawerOpen, setRoomTypeDrawerOpen] = useState(false);
+  const [seasonalRateDrawerOpen, setSeasonalRateDrawerOpen] = useState(false);
   const [outOfServiceRoom, setOutOfServiceRoom] = useState<Room | null>(null);
 
   const roomTypesQuery = useQuery({
@@ -48,6 +51,11 @@ export function RoomsPage() {
   const outOfServiceQuery = useQuery({
     queryKey: ["room-out-of-service", propertyId],
     queryFn: () => apiRequest<RoomOutOfService[]>(`/rooms/out-of-service?propertyId=${propertyId}`),
+    enabled: Boolean(propertyId),
+  });
+  const seasonalRatesQuery = useQuery({
+    queryKey: ["seasonal-rates", propertyId],
+    queryFn: () => apiRequest<SeasonalRate[]>(`/seasonal-rates?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
   });
   const statusMutation = useMutation({
@@ -71,10 +79,15 @@ export function RoomsPage() {
       ]);
     },
   });
+  const deleteSeasonalRateMutation = useMutation({
+    mutationFn: (id: string) => apiRequest(`/seasonal-rates/${id}`, { method: "DELETE" }),
+    onSuccess: async () => { await seasonalRatesQuery.refetch(); },
+  });
 
   const roomTypes = roomTypesQuery.data ?? [];
   const rooms = roomsQuery.data ?? [];
   const outOfServiceEntries = outOfServiceQuery.data ?? [];
+  const seasonalRates = seasonalRatesQuery.data ?? [];
   const activeRoomCount = rooms.filter((room) => room.isActive).length;
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const activeOutOfServiceCount = outOfServiceEntries.filter((entry) => !entry.cancelledAt && entry.endsOn > businessDate).length;
@@ -120,17 +133,26 @@ export function RoomsPage() {
     })) return;
     cancelOutOfServiceMutation.mutate(entry.id);
   };
+  const deleteSeasonalRate = async (entry: SeasonalRate) => {
+    if (!await confirm({
+      title: "Sezon fiyatını sil",
+      description: `${entry.roomTypeName} için ${entry.startsOn}–${entry.endsOn} dönemindeki fiyat kaydı silinecek. Rezervasyonlardaki kayıtlı fiyatlar korunur.`,
+      confirmLabel: "Sil",
+      variant: "danger",
+    })) return;
+    deleteSeasonalRateMutation.mutate(entry.id);
+  };
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
       <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
 
-      {(statusMutation.error || cancelOutOfServiceMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error) && <ErrorState
-        message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error)?.message}
+      {(statusMutation.error || cancelOutOfServiceMutation.error || deleteSeasonalRateMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error || seasonalRatesQuery.error) && <ErrorState
+        message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? deleteSeasonalRateMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error ?? seasonalRatesQuery.error)?.message}
         onAction={() => {
           statusMutation.reset();
           cancelOutOfServiceMutation.reset();
-          void Promise.all([roomTypesQuery.refetch(), roomsQuery.refetch(), outOfServiceQuery.refetch()]);
+          void Promise.all([roomTypesQuery.refetch(), roomsQuery.refetch(), outOfServiceQuery.refetch(), seasonalRatesQuery.refetch()]);
         }}
       />}
 
@@ -213,6 +235,21 @@ export function RoomsPage() {
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div><h2 className="m-0 text-base font-semibold text-slate-900">Sezon fiyatları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Tarih aralığına göre oda tipi gecelik fiyatları</p></div>
+          <Button size="sm" variant="secondary" onClick={() => { setSelectedSeasonalRate(null); setSeasonalRateDrawerOpen(true); }} disabled={roomTypes.length === 0}><Plus size={14} /> Ekle</Button>
+        </div>
+        {seasonalRatesQuery.isLoading && <LoadingState embedded label="Sezon fiyatları yükleniyor…" />}
+        {seasonalRates.length > 0 && <div className="divide-y divide-slate-100">
+          {seasonalRates.map((entry) => <article key={entry.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><p className="m-0 text-sm font-semibold text-slate-900">{entry.name}</p><p className="mb-0 mt-1 text-xs text-slate-500">{entry.roomTypeName} · {entry.startsOn} – {entry.endsOn} (bitiş hariç)</p><p className="mb-0 mt-1 text-xs text-slate-600">Hafta içi {new Intl.NumberFormat("tr-TR", { style: "currency", currency: property?.currency ?? "TRY" }).format(Number(entry.weekdayNightlyRateMinor) / 100)} · Cuma/Cumartesi {new Intl.NumberFormat("tr-TR", { style: "currency", currency: property?.currency ?? "TRY" }).format(Number(entry.weekendNightlyRateMinor) / 100)}</p></div>
+            <div className="flex items-center justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => { setSelectedSeasonalRate(entry); setSeasonalRateDrawerOpen(true); }}><Pencil size={14} /> Düzenle</Button><Button size="sm" variant="ghost" className="text-red-600" onClick={() => deleteSeasonalRate(entry)} disabled={deleteSeasonalRateMutation.isPending}><Trash2 size={14} /> Sil</Button></div>
+          </article>)}
+        </div>}
+        {!seasonalRatesQuery.isLoading && seasonalRates.length === 0 && <EmptyState embedded className="p-8" title="Sezon fiyatı bulunmuyor" description="Oda tipi ve tarih aralığı belirleyerek ilk sezon fiyatınızı ekleyin." icon={<CalendarOff size={26} />} />}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
         </div>
@@ -249,6 +286,7 @@ export function RoomsPage() {
 
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />
       <RoomTypeFormDrawer roomType={selectedRoomType} open={roomTypeDrawerOpen} onOpenChange={setRoomTypeDrawerOpen} />
+      <SeasonalRateFormDrawer seasonalRate={selectedSeasonalRate} roomTypes={roomTypes} open={seasonalRateDrawerOpen} onOpenChange={setSeasonalRateDrawerOpen} />
       <RoomOutOfServiceDialog room={outOfServiceRoom} businessDate={businessDate} open={Boolean(outOfServiceRoom)} onOpenChange={(open) => { if (!open) setOutOfServiceRoom(null); }} />
     </PageContainer>
   );

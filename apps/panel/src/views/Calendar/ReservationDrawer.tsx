@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { getBusinessDate } from "@otelpanel/contracts";
 
@@ -92,6 +92,11 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     },
   });
   const fields = useFieldArray({ control: form.control, name: "rooms" });
+  const watchedRooms = useWatch({ control: form.control, name: "rooms" });
+  const [rateOverrides, setRateOverrides] = useState<Record<number, boolean>>({});
+  const [suggestedRates, setSuggestedRates] = useState<Record<number, string>>({});
+  const requestedQuoteKeys = useRef<Record<number, string>>({});
+  const quoteRequestVersion = useRef(0);
   const guestFields = useFieldArray({ control: form.control, name: "additionalGuests" });
   const isCreateDirty = form.formState.isDirty;
   const defaultRoomId = selection?.roomId ?? "";
@@ -127,7 +132,27 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     });
     setSelectedCustomer(null);
     setSelectedAdditionalCustomers({});
+    setRateOverrides({});
+    setSuggestedRates({});
+    requestedQuoteKeys.current = {};
   }, [booking, defaultNightlyRate, defaultRoomId, form, open, selection, today]);
+
+  useEffect(() => {
+    if (!open || booking || !session?.property.id) return;
+    const version = quoteRequestVersion.current + 1;
+    quoteRequestVersion.current = version;
+    void Promise.all(watchedRooms.map(async (room, index) => {
+      if (!room.roomId || !room.checkIn || !room.checkOut || room.checkOut <= room.checkIn || rateOverrides[index]) return;
+      const key = `${room.roomId}:${room.checkIn}:${room.checkOut}`;
+      if (requestedQuoteKeys.current[index] === key) return;
+      requestedQuoteKeys.current[index] = key;
+      const params = new URLSearchParams({ propertyId: session.property.id, roomId: room.roomId, from: room.checkIn, to: room.checkOut });
+      const quote = await apiRequest<{ nightlyRateMinor: string }>(`/seasonal-rates/quote?${params.toString()}`);
+      if (quoteRequestVersion.current !== version || rateOverrides[index]) return;
+      setSuggestedRates((current) => ({ ...current, [index]: quote.nightlyRateMinor }));
+      form.setValue(`rooms.${index}.nightlyRate`, Number(quote.nightlyRateMinor) / 100, { shouldDirty: true, shouldValidate: true });
+    })).catch(() => undefined);
+  }, [booking, form, open, rateOverrides, session?.property.id, watchedRooms]);
 
   const closeSafely = async (nextOpen: boolean) => {
     if (!nextOpen && isCreateDirty && !booking && !await confirm({
@@ -507,8 +532,8 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           <div className="space-y-3">
             {fields.fields.map((field, index) => (
               <div key={field.id} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-room-${index}`}>Oda</label><Controller control={form.control} name={`rooms.${index}.roomId`} render={({ field: roomField }) => <Select id={`booking-room-${index}`} name={roomField.name} value={roomField.value} onValueChange={(roomId) => { roomField.onChange(roomId); form.setValue(`rooms.${index}.nightlyRate`, Number(rooms.find((room) => room.id === roomId)?.defaultNightlyRateMinor ?? 0) / 100, { shouldDirty: true, shouldValidate: true }); }} options={rooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName}` }))} ariaLabel={`${index + 1}. oda`} invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}</div>
-                <label className="text-xs font-medium text-slate-600">Gecelik fiyat<Controller control={form.control} name={`rooms.${index}.nightlyRate`} render={({ field: rateField }) => <MoneyInput ref={rateField.ref} name={rateField.name} value={rateField.value} currency={session?.property.currency ?? "TRY"} aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.nightlyRate)} className="mt-1.5" onBlur={rateField.onBlur} onValueChange={rateField.onChange} />} />{form.formState.errors.rooms?.[index]?.nightlyRate && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.nightlyRate?.message}</span>}<span className="mt-1 block font-normal leading-4 text-slate-400">Oda tipinin varsayılan fiyatı otomatik gelir; değiştirdiğinizde bu rezervasyona özel kaydedilir.</span></label>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-room-${index}`}>Oda</label><Controller control={form.control} name={`rooms.${index}.roomId`} render={({ field: roomField }) => <Select id={`booking-room-${index}`} name={roomField.name} value={roomField.value} onValueChange={(roomId) => { roomField.onChange(roomId); setRateOverrides((current) => ({ ...current, [index]: false })); requestedQuoteKeys.current[index] = ""; form.setValue(`rooms.${index}.nightlyRate`, Number(rooms.find((room) => room.id === roomId)?.defaultNightlyRateMinor ?? 0) / 100, { shouldDirty: true, shouldValidate: true }); }} options={rooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName}` }))} ariaLabel={`${index + 1}. oda`} invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}</div>
+                <label className="text-xs font-medium text-slate-600">Gecelik fiyat<Controller control={form.control} name={`rooms.${index}.nightlyRate`} render={({ field: rateField }) => <MoneyInput ref={rateField.ref} name={rateField.name} value={rateField.value} currency={session?.property.currency ?? "TRY"} aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.nightlyRate)} className="mt-1.5" onBlur={rateField.onBlur} onValueChange={(value) => { setRateOverrides((current) => ({ ...current, [index]: true })); rateField.onChange(value); }} />} />{form.formState.errors.rooms?.[index]?.nightlyRate && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.nightlyRate?.message}</span>}<span className="mt-1 block font-normal leading-4 text-slate-400">Oda ve tarihe göre önerilir; değiştirirseniz bu rezervasyona özel fiyat korunur.</span>{rateOverrides[index] && suggestedRates[index] && <button type="button" className="mt-1 text-teal-700 underline" onClick={() => { setRateOverrides((current) => ({ ...current, [index]: false })); form.setValue(`rooms.${index}.nightlyRate`, Number(suggestedRates[index]) / 100, { shouldDirty: true, shouldValidate: true }); }}>Önerilene dön</button>}</label>
                 <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-in-${index}`}>Giriş</label><Controller control={form.control} name={`rooms.${index}.checkIn`} render={({ field: dateField }) => <DatePicker id={`booking-check-in-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda giriş tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkIn)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkIn && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkIn?.message}</span>}</div>
                 <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-out-${index}`}>Çıkış</label><Controller control={form.control} name={`rooms.${index}.checkOut`} render={({ field: dateField }) => <DatePicker id={`booking-check-out-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda çıkış tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkOut)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkOut && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkOut?.message}</span>}</div>
                 {fields.fields.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start text-red-600" onClick={() => fields.remove(index)}><Trash2 size={14} /> Odayı çıkar</Button>}

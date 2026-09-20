@@ -6,6 +6,56 @@ export const housekeepingStatusSchema = z.enum(["clean", "dirty", "in_progress",
 export const housekeepingCleaningStatusSchema = z.enum(["clean", "dirty", "in_progress", "inspected"]);
 
 export const roomListQuerySchema = z.object({ propertyId: uuidSchema });
+export const seasonalRateListQuerySchema = roomListQuerySchema.extend({ roomTypeId: uuidSchema.optional() });
+export const seasonalRateIdSchema = z.object({ id: uuidSchema });
+const seasonalRateFields = {
+  propertyId: uuidSchema,
+  roomTypeId: uuidSchema,
+  name: z.string().trim().min(1, "Sezon adı zorunludur.").max(120),
+  startsOn: dateSchema,
+  endsOn: dateSchema,
+  weekdayNightlyRateMinor: minorAmountSchema,
+  weekendNightlyRateMinor: minorAmountSchema,
+};
+export const seasonalRateInputSchema = z.object(seasonalRateFields).refine((value) => value.endsOn > value.startsOn, {
+  message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
+  path: ["endsOn"],
+});
+export const seasonalRateUpdateSchema = z.object(seasonalRateFields).omit({ propertyId: true, roomTypeId: true }).partial().refine(
+  (value) => Object.keys(value).length > 0,
+  { message: "En az bir alan değiştirilmelidir." },
+).superRefine((value, context) => {
+  if (value.startsOn && value.endsOn && value.endsOn <= value.startsOn) {
+    context.addIssue({ code: "custom", message: "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.", path: ["endsOn"] });
+  }
+});
+export const seasonalRateSchema = z.object({
+  id: uuidSchema,
+  roomTypeId: uuidSchema,
+  roomTypeName: z.string(),
+  name: z.string(),
+  startsOn: dateSchema,
+  endsOn: dateSchema,
+  weekdayNightlyRateMinor: z.string().regex(/^\d+$/),
+  weekendNightlyRateMinor: z.string().regex(/^\d+$/),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const seasonalRateQuoteQuerySchema = z.object({
+  propertyId: uuidSchema,
+  roomId: uuidSchema,
+  from: dateSchema,
+  to: dateSchema,
+}).refine((value) => value.to > value.from, { message: "to must be after from", path: ["to"] });
+export const seasonalRateQuoteSchema = z.object({
+  roomId: uuidSchema,
+  roomTypeId: uuidSchema,
+  from: dateSchema,
+  to: dateSchema,
+  nightlyRateMinor: z.string().regex(/^\d+$/),
+  rateSource: z.enum(["seasonal_rate", "room_type_default"]),
+  seasonalRateIds: z.array(uuidSchema),
+});
 export const sameDayTurnoverQuerySchema = roomListQuerySchema;
 export const inventoryRoomListQuerySchema = roomListQuerySchema.extend({
   includeInactive: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
@@ -103,3 +153,6 @@ export type RoomOutOfService = z.infer<typeof roomOutOfServiceSchema>;
 export type RoomHousekeepingHistoryEntry = z.infer<typeof roomHousekeepingHistoryEntrySchema>;
 export type SameDayTurnoverRoom = z.infer<typeof sameDayTurnoverRoomSchema>;
 export type SameDayTurnoverSummary = z.infer<typeof sameDayTurnoverSummarySchema>;
+export type SeasonalRate = z.infer<typeof seasonalRateSchema>;
+export type SeasonalRateInput = z.infer<typeof seasonalRateInputSchema>;
+export type SeasonalRateQuote = z.infer<typeof seasonalRateQuoteSchema>;

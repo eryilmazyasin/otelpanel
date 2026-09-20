@@ -194,6 +194,27 @@ export const roomTypes = pgTable("room_types", {
   foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id] }),
 ]);
 
+export const seasonalRates = pgTable("seasonal_rates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  propertyId: uuid("property_id").notNull(),
+  roomTypeId: uuid("room_type_id").notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  weekdayNightlyRateMinor: bigint("weekday_nightly_rate_minor", { mode: "bigint" }).notNull(),
+  weekendNightlyRateMinor: bigint("weekend_nightly_rate_minor", { mode: "bigint" }).notNull(),
+  ...timestamps,
+}, (table) => [
+  unique("seasonal_rates_tenant_id_id_unique").on(table.tenantId, table.id),
+  foreignKey({ columns: [table.tenantId, table.propertyId], foreignColumns: [properties.tenantId, properties.id], name: "seasonal_rates_property_fk" }),
+  foreignKey({ columns: [table.tenantId, table.roomTypeId], foreignColumns: [roomTypes.tenantId, roomTypes.id], name: "seasonal_rates_room_type_fk" }),
+  check("seasonal_rates_date_range_check", sql`${table.endsOn} > ${table.startsOn}`),
+  check("seasonal_rates_weekday_rate_nonnegative_check", sql`${table.weekdayNightlyRateMinor} >= 0`),
+  check("seasonal_rates_weekend_rate_nonnegative_check", sql`${table.weekendNightlyRateMinor} >= 0`),
+  index("seasonal_rates_room_type_dates_idx").on(table.roomTypeId, table.startsOn, table.endsOn),
+]);
+
 export const rooms = pgTable("rooms", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
@@ -301,7 +322,7 @@ export const bookingRooms = pgTable("booking_rooms", {
   occupancyStatus: bookingStatusEnum("occupancy_status").notNull(),
   ...timestamps,
 }, (table) => [
-  check("booking_rooms_rate_source_check", sql`${table.rateSource} in ('room_type_default', 'manual_override', 'legacy')`),
+  check("booking_rooms_rate_source_check", sql`${table.rateSource} in ('room_type_default', 'seasonal_rate', 'manual_override', 'legacy')`),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.bookingId], foreignColumns: [bookings.tenantId, bookings.propertyId, bookings.id], name: "booking_rooms_booking_fk" }).onDelete("cascade"),
   foreignKey({ columns: [table.tenantId, table.propertyId, table.roomId], foreignColumns: [rooms.tenantId, rooms.propertyId, rooms.id], name: "booking_rooms_room_fk" }),
   index("booking_rooms_calendar_idx").on(table.propertyId, table.checkIn, table.checkOut),

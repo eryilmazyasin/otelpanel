@@ -11,8 +11,37 @@ export type RoomType = {
   defaultNightlyRateMinor: string;
 };
 
+export type SeasonalRate = {
+  id: string;
+  roomTypeId: string;
+  roomTypeName: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  weekdayNightlyRateMinor: string;
+  weekendNightlyRateMinor: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type RoomTypeFormValues = z.infer<typeof roomTypeFormSchema>;
 export type RoomFormValues = z.infer<typeof roomFormSchema>;
+
+export type SeasonalRateFormValues = {
+  roomTypeId: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  weekdayNightlyRate: number;
+  weekendNightlyRate: number;
+};
+
+export type SeasonalRateFormDrawerProps = {
+  seasonalRate: SeasonalRate | null;
+  roomTypes: RoomType[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
 
 export type RoomTypeFormDrawerProps = {
   roomType: RoomType | null;

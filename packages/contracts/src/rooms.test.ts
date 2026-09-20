@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { createRoomOutOfServiceSchema, roomHousekeepingHistoryEntrySchema, updateHousekeepingSchema } from "./rooms.js";
+import { createRoomOutOfServiceSchema, roomHousekeepingHistoryEntrySchema, seasonalRateInputSchema, seasonalRateUpdateSchema, updateHousekeepingSchema } from "./rooms.js";
+
+const seasonalRate = {
+  propertyId: "9db79229-da02-4816-a241-915417e61d70",
+  roomTypeId: "a1b2c3d4-e5f6-4789-9012-345678901234",
+  name: "Yaz",
+  startsOn: "2026-06-01",
+  endsOn: "2026-09-01",
+  weekdayNightlyRateMinor: 250000n,
+  weekendNightlyRateMinor: 300000n,
+};
+
+describe("seasonal rate schemas", () => {
+  it("accepts a half-open date range and nonnegative minor rates", () => {
+    expect(seasonalRateInputSchema.safeParse(seasonalRate).success).toBe(true);
+    expect(seasonalRateUpdateSchema.safeParse({ endsOn: "2026-09-15" }).success).toBe(true);
+  });
+
+  it("rejects an empty or reversed date range", () => {
+    expect(seasonalRateInputSchema.safeParse({ ...seasonalRate, endsOn: "2026-06-01" }).success).toBe(false);
+    expect(seasonalRateInputSchema.safeParse({ ...seasonalRate, weekdayNightlyRateMinor: -1n }).success).toBe(false);
+  });
+});
 
 describe("createRoomOutOfServiceSchema", () => {
   it("accepts a valid half-open date range and trims its reason", () => {
