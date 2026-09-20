@@ -17,16 +17,6 @@ jobs:
     name: Test, build, and audit
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      NODE_ENV: test
-      DATABASE_URL: postgres://otelpanel_app:otelpanel_dev_password@127.0.0.1:55432/otelpanel
-      DATABASE_ADMIN_URL: postgres://otelpanel_admin:otelpanel_admin_password@127.0.0.1:55432/otelpanel
-      JWT_ACCESS_SECRET: ci-access-secret-that-is-at-least-32-characters
-      JWT_REFRESH_SECRET: ci-refresh-secret-that-is-at-least-32-characters
-      PII_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
-      INTEGRATION_CREDENTIAL_ENCRYPTION_KEY: CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=
-      PANEL_ORIGIN: http://localhost:5173
-      VITE_API_URL: http://localhost:3000/v1
     services:
       postgres:
         image: postgres:17-alpine

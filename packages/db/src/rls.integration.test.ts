@@ -33,16 +33,30 @@ integrationSuite("tenant row-level security", () => {
     if (!database) throw new Error("DATABASE_URL is required");
     const tenantId = "00000000-0000-4000-8000-000000000002";
     const propertyId = "00000000-0000-4000-8000-000000000003";
-    const [visibleProfiles] = await withTenant(database.db, { tenantId, propertyId }, (tx) => tx.select({ total: count() }).from(customers));
-    const [visibleLinks] = await withTenant(database.db, { tenantId, propertyId }, (tx) => tx.select({ total: count() }).from(customerProperties));
-    const [otherPropertyLinks] = await withTenant(database.db, {
-      tenantId,
-      propertyId: "00000000-0000-4000-8000-999999999999",
-    }, (tx) => tx.select({ total: count() }).from(customerProperties));
+    const customerId = randomUUID();
 
-    expect(Number(visibleProfiles?.total)).toBeGreaterThan(0);
-    expect(Number(visibleLinks?.total)).toBeGreaterThan(0);
-    expect(otherPropertyLinks?.total).toBe(0);
+    await withTenant(database.db, { tenantId, propertyId }, async (tx) => {
+      await tx.insert(customers).values({ id: customerId, tenantId, firstName: "RLS", lastName: "Test", searchName: "rls test" });
+      await tx.insert(customerProperties).values({ tenantId, propertyId, customerId });
+    });
+
+    try {
+      const [visibleProfiles] = await withTenant(database.db, { tenantId, propertyId }, (tx) => tx.select({ total: count() }).from(customers).where(eq(customers.id, customerId)));
+      const [visibleLinks] = await withTenant(database.db, { tenantId, propertyId }, (tx) => tx.select({ total: count() }).from(customerProperties).where(eq(customerProperties.customerId, customerId)));
+      const [otherPropertyLinks] = await withTenant(database.db, {
+        tenantId,
+        propertyId: "00000000-0000-4000-8000-999999999999",
+      }, (tx) => tx.select({ total: count() }).from(customerProperties).where(eq(customerProperties.customerId, customerId)));
+
+      expect(visibleProfiles?.total).toBe(1);
+      expect(visibleLinks?.total).toBe(1);
+      expect(otherPropertyLinks?.total).toBe(0);
+    } finally {
+      await withTenant(database.db, { tenantId, propertyId }, async (tx) => {
+        await tx.delete(customerProperties).where(eq(customerProperties.customerId, customerId));
+        await tx.delete(customers).where(eq(customers.id, customerId));
+      });
+    }
   });
 
   it("rejects concurrent-safe guest assignments above the room type capacity", async () => {
