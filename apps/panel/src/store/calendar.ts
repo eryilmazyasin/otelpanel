@@ -2,11 +2,14 @@ import { format, startOfDay } from "date-fns";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { getFocusedCalendarPeriodStart } from "../lib/calendarPeriod.js";
 import type { CalendarUiState } from "../types.js";
+
+const getDefaultFromIso = () => format(getFocusedCalendarPeriodStart(startOfDay(new Date())), "yyyy-MM-dd");
 
 export const useCalendarStore = create<CalendarUiState>()(persist(
   (set) => ({
-    fromIso: format(startOfDay(new Date()), "yyyy-MM-dd"),
+    fromIso: getDefaultFromIso(),
     view: "tape",
     roomStatusFilter: "all",
     roomSearch: "",
@@ -17,7 +20,13 @@ export const useCalendarStore = create<CalendarUiState>()(persist(
   }),
   {
     name: "otelpanel-calendar-ui",
+    version: 2,
     storage: createJSONStorage(() => sessionStorage),
-    partialize: ({ fromIso, view, roomStatusFilter, roomSearch }) => ({ fromIso, view, roomStatusFilter, roomSearch }),
+    partialize: ({ view, roomStatusFilter, roomSearch }) => ({ view, roomStatusFilter, roomSearch }),
+    // Calendar navigation is temporary; a new browser session must always reopen around the current date.
+    migrate: (persistedState) => ({
+      ...(persistedState as Partial<CalendarUiState>),
+      fromIso: getDefaultFromIso(),
+    }),
   },
 ));

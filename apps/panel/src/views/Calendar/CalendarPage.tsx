@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -8,6 +8,7 @@ import { PageContainer } from '../../components/layout/PageContainer.js';
 import { ErrorState } from '../../components/ui/ErrorState.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { apiRequest } from '../../lib/api.js';
+import { calendarPeriodDayCount, getFocusedCalendarPeriodStart } from '../../lib/calendarPeriod.js';
 import { cn } from '../../lib/cn.js';
 import { useAuthStore } from '../../store/auth.js';
 import { useCalendarStore } from '../../store/calendar.js';
@@ -43,23 +44,38 @@ export function CalendarPage() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [selection, setSelection] = useState<CalendarSelection>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const [now, setNow] = useState(() => new Date());
+  const currentDateIso = format(now, "yyyy-MM-dd");
+  const today = useMemo(() => startOfDay(new Date(`${currentDateIso}T12:00:00`)), [currentDateIso]);
   const businessDate = session
     ? getBusinessDate(
-        new Date(),
+        now,
         session.property.timezone,
         session.property.businessDayCutoff,
       )
     : format(today, "yyyy-MM-dd");
+  const previousBusinessDateRef = useRef(businessDate);
   const from = useMemo(() => new Date(`${fromIso}T12:00:00`), [fromIso]);
   const dates = useMemo(
-    () => Array.from({ length: 14 }, (_, index) => addDays(from, index)),
+    () => Array.from({ length: calendarPeriodDayCount }, (_, index) => addDays(from, index)),
     [from],
   );
   const queryFrom = view === "rooms" ? today : from;
-  const queryTo = view === "rooms" ? addDays(today, 1) : addDays(from, 14);
+  const queryTo = view === "rooms" ? addDays(today, 1) : addDays(from, calendarPeriodDayCount);
   const queryFromIso = format(queryFrom, "yyyy-MM-dd");
   const toIso = format(queryTo, "yyyy-MM-dd");
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    if (previousBusinessDateRef.current === businessDate) return;
+
+    previousBusinessDateRef.current = businessDate;
+    setFromIso(format(getFocusedCalendarPeriodStart(new Date(`${businessDate}T12:00:00`)), "yyyy-MM-dd"));
+  }, [businessDate, setFromIso]);
 
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId],
@@ -123,10 +139,10 @@ export function CalendarPage() {
           from={from}
           view={view}
           onViewChange={setView}
-          onPrevious={() => setFromIso(format(subDays(from, 14), "yyyy-MM-dd"))}
-          onNext={() => setFromIso(format(addDays(from, 14), "yyyy-MM-dd"))}
+          onPrevious={() => setFromIso(format(subDays(from, calendarPeriodDayCount), "yyyy-MM-dd"))}
+          onNext={() => setFromIso(format(addDays(from, calendarPeriodDayCount), "yyyy-MM-dd"))}
           onToday={() =>
-            setFromIso(format(startOfDay(new Date()), "yyyy-MM-dd"))
+            setFromIso(format(getFocusedCalendarPeriodStart(startOfDay(new Date())), "yyyy-MM-dd"))
           }
         />
         {view === "tape" && (

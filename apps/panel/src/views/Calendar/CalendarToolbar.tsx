@@ -2,15 +2,16 @@ import { addDays, format, isSameDay, isSameMonth, startOfDay } from "date-fns";
 import { tr } from "date-fns/locale";
 import { BedDouble, CalendarDays, ChevronLeft, ChevronRight, Rows3 } from "lucide-react";
 
+import { calendarFocusDayOffset, calendarPeriodDayCount } from "../../lib/calendarPeriod.js";
 import { cn } from "../../lib/cn.js";
 import type { CalendarToolbarProps } from "./Calendar.types.js";
 
 export function CalendarToolbar({ from, view, onViewChange, onPrevious, onNext, onToday }: CalendarToolbarProps) {
-  const periodEnd = addDays(from, 13);
+  const periodEnd = addDays(from, calendarPeriodDayCount - 1);
   const periodLabel = isSameMonth(from, periodEnd)
     ? `${format(from, "d", { locale: tr })}–${format(periodEnd, "d MMM", { locale: tr })}`
     : `${format(from, "d MMM", { locale: tr })}–${format(periodEnd, "d MMM", { locale: tr })}`;
-  const isToday = isSameDay(from, startOfDay(new Date()));
+  const isToday = isSameDay(addDays(from, calendarFocusDayOffset), startOfDay(new Date()));
 
   return (
     <div className="flex flex-col gap-3 border-b border-slate-200 px-3 py-3 sm:px-4 lg:flex-row lg:items-center">

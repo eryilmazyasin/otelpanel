@@ -30,6 +30,10 @@ describe("getTapeChartFocusedScrollLeft", () => {
     expect(getTapeChartFocusedScrollLeft(8, 14, 1_200, 160, 168)).toBe(844);
   });
 
+  it("keeps today centered when it was near the end of the old fourteen-day period", () => {
+    expect(getTapeChartFocusedScrollLeft(12, 21, 1_560, 160, 168)).toBe(1_304);
+  });
+
   it("keeps the first day at the start and clamps the last day to the chart end", () => {
     expect(getTapeChartFocusedScrollLeft(0, 14, 1_200, 160, 168)).toBe(0);
     expect(getTapeChartFocusedScrollLeft(13, 14, 1_200, 160, 168)).toBe(1_208);

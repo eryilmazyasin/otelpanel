@@ -156,6 +156,26 @@ Manuel test:
 
 Beklenen sonuç: Aktif işlemler takvimde doğru sayaçlarla özetlenir; tüm kayıtlar Operasyon sayfasında bulunabilir; geliş hazırlığı doğru gösterilir ve tamamlanan işlem listeden çıkar. Aynı işletme gününün doluluğu yalnızca check-in yapılmış odalardan ve gerçekten satılabilir oda kapasitesinden hesaplanır.
 
+### CS-CAL-001 — Çizelgede bugün odağı
+
+Mevcut davranış:
+
+- Takvim çizelgesi 21 günlük bir dönem gösterir.
+- Güncel döneme ilk girişte ve `Bugün` seçildiğinde, bugünden önceki yedi gün korunur ve bugün görünür çizelge alanının ortasına odaklanır.
+- Sayfa uzun süre açık kalsa bile işletme tarihi değiştiğinde dönem otomatik ilerler ve bugün aynı odak konumunda kalır.
+- Böylece geçmiş rezervasyonlar erişilebilir kalırken bugünden sonraki günler de aynı anda görülebilir.
+- Önceki ve sonraki dönem kontrolleri 21 günlük dönemler arasında ilerler.
+
+Manuel test:
+
+1. Tarayıcı oturumunda daha önce seçilmiş eski bir takvim dönemi varken sayfayı yenileyin.
+2. Bugün sütununun çizelgenin ortasında ve bugünden sonraki günlerle birlikte göründüğünü kontrol edin.
+3. Önceki döneme ilerleyip `Bugün` düğmesine basın.
+4. Bugünün yeniden aynı odak konumuna geldiğini ve yatay kaydırmayla geçmiş yedi güne erişilebildiğini kontrol edin.
+5. İşletme tarihi değişimini bekleyin veya test ortamında ilerletin; çizelgenin yeni günü aynı konuma taşıdığını kontrol edin.
+
+Beklenen sonuç: Eski oturum tarihi veya geçmiş rezervasyonlar bugünü çizelgenin sağına sıkıştırmaz; güncel dönemde bugün tutarlı biçimde ortalanır ve gelecek günler görünür kalır.
+
 ### CS-RES-006 — Rezervasyon listesi ve arama
 
 Mevcut davranış:
