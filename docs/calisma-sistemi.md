@@ -437,6 +437,31 @@ Manuel test:
 
 Beklenen sonuç: Yalnızca yetkili ve çakışmasız kayıt oluşturulur; satış dışı oda kapsanan günlerde rezervasyona kapanır, bitiş gününde açılır ve kayıt iptal edilince geçmiş izi korunarak yeniden müsait olur.
 
+### CS-ODA-006 — Sade sezon fiyatları ve rezervasyon fiyat önerisi
+
+Mevcut davranış:
+
+- Sezon fiyatı yalnız oda tipine bağlıdır; ad, başlangıç günü (dahil), bitiş günü (hariç), hafta içi ve Cuma/Cumartesi gecelik fiyatlarını içerir.
+- Aynı tesis ve oda tipi için kesişen sezon dönemleri hem API kontrolü hem de veritabanı exclusion constraint'i ile reddedilir.
+- Owner ve manager sezon fiyatı ekleyebilir, düzenleyebilir veya silebilir; reception yalnızca görüntüleyebilir.
+- Sezon dışındaki geceler oda tipinin varsayılan gecelik fiyatına düşer. Birden fazla fiyat dönemini kapsayan rezervasyonda gecelik tutarlar toplanır ve en yakın minor birime yuvarlanan ortalama fiyat önerilir.
+- Yeni rezervasyon formunda oda ve tarih seçildiğinde fiyat backend'den otomatik önerilir. Kullanıcı fiyatı değiştirirse manuel değer korunur; `Önerilene dön` ile son öneri geri alınabilir.
+- Rezervasyon kaydedilirken API öneriyi tekrar hesaplar. Öneriyle aynı fiyat `seasonal_rate`, sezon dışındaki varsayılanla aynı fiyat `room_type_default`, diğer fiyatlar `manual_override` kaynağıyla snapshot olarak saklanır.
+- Sezon fiyatı değiştirildiğinde veya silindiğinde mevcut rezervasyonların kayıtlı gecelik fiyatı ve folyo hareketleri değişmez.
+
+Manuel test:
+
+1. Owner veya manager olarak `Oda ve envanter > Sezon fiyatları` alanından bir oda tipi için başlangıç ve bitişi farklı bir sezon ekleyin.
+2. Aynı oda tipi ve kesişen tarih aralığıyla ikinci kayıt oluşturmayı deneyin; kaydın reddedildiğini kontrol edin.
+3. Reception rolüyle sezon listesini görüntüleyin; ekleme, düzenleme ve silme işlemlerinin API tarafından reddedildiğini kontrol edin.
+4. Sezon içinde hafta içi, Cuma ve Cumartesi geceleri içeren bir dönem için rezervasyon drawer'ını açın; önerilen fiyatın backend quote ile geldiğini kontrol edin.
+5. Fiyatı elle değiştirip tarih veya oda değiştirmeden kaydedin; manuel fiyatın korunmasını ve rezervasyon oda kaynağının `manual_override` olmasını kontrol edin.
+6. `Önerilene dön` seçeneğini kullanıp rezervasyonu kaydedin; sezon önerisiyle aynı fiyatın `seasonal_rate` olarak snapshotlandığını kontrol edin.
+7. Sezon dışı bir tarih aralığında rezervasyon oluşturun; oda tipi varsayılan fiyatının önerildiğini ve `room_type_default` olarak saklandığını kontrol edin.
+8. Sezon fiyatını değiştirin veya silin; daha önce kaydedilmiş rezervasyonun gecelik ücretini ve folyo bakiyesini yeniden açıp karşılaştırın.
+
+Beklenen sonuç: Küçük tesis için gerekli sezon fiyatı yönetimi oda tipi ve basit tarih aralığıyla sınırlı kalır; çakışma engellenir, öneri kullanıcı tarafından kolayca değiştirilebilir ve rezervasyon snapshot'ları geçmiş finansal davranışı korur.
+
 ## Kat hizmetleri
 
 ### CS-KAT-001 — Temizlik ve satış durumunun ayrılması

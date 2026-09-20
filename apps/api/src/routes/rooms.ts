@@ -10,6 +10,10 @@ import {
   inventoryRoomListQuerySchema,
   roomOutOfServiceListQuerySchema,
   roomListQuerySchema,
+  seasonalRateInputSchema,
+  seasonalRateListQuerySchema,
+  seasonalRateQuoteQuerySchema,
+  seasonalRateUpdateSchema,
   sameDayTurnoverQuerySchema,
   updateHousekeepingSchema,
   updateRoomSchema,
@@ -26,11 +30,13 @@ import {
   roomOutOfService,
   rooms,
   roomTypes,
+  seasonalRates,
   users,
   withTenant,
 } from "@otelpanel/db";
 
 import { getSameDayTurnoverRooms } from "../domain/same-day-turnover.js";
+import { quoteSeasonalRate } from "../domain/seasonal-rates.js";
 import { AppError, sendData } from "../lib/api-error.js";
 import { requireProperty, requireRoles } from "../lib/permissions.js";
 
@@ -48,6 +54,19 @@ const serializeRoomOutOfService = (entry: Pick<typeof roomOutOfService.$inferSel
   reason: entry.reason,
   cancelledAt: entry.cancelledAt?.toISOString() ?? null,
   createdAt: entry.createdAt.toISOString(),
+});
+
+const serializeSeasonalRate = (entry: typeof seasonalRates.$inferSelect & { roomTypeName: string }) => ({
+  id: entry.id,
+  roomTypeId: entry.roomTypeId,
+  roomTypeName: entry.roomTypeName,
+  name: entry.name,
+  startsOn: entry.startsOn,
+  endsOn: entry.endsOn,
+  weekdayNightlyRateMinor: entry.weekdayNightlyRateMinor.toString(),
+  weekendNightlyRateMinor: entry.weekendNightlyRateMinor.toString(),
+  createdAt: entry.createdAt.toISOString(),
+  updatedAt: entry.updatedAt.toISOString(),
 });
 
 const roomRoutes: FastifyPluginAsync = async (app) => {
@@ -106,6 +125,136 @@ const roomRoutes: FastifyPluginAsync = async (app) => {
       return row;
     });
     return sendData(request, updated ? serializeRoomType(updated) : updated);
+  });
+
+  app.get("/seasonal-rates", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = seasonalRateListQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const rows = await withTenant(app.db, request.auth, (tx) => tx.select({
+      id: seasonalRates.id,
+      tenantId: seasonalRates.tenantId,
+      propertyId: seasonalRates.propertyId,
+      roomTypeId: seasonalRates.roomTypeId,
+      name: seasonalRates.name,
+      startsOn: seasonalRates.startsOn,
+      endsOn: seasonalRates.endsOn,
+      weekdayNightlyRateMinor: seasonalRates.weekdayNightlyRateMinor,
+      weekendNightlyRateMinor: seasonalRates.weekendNightlyRateMinor,
+      createdAt: seasonalRates.createdAt,
+      updatedAt: seasonalRates.updatedAt,
+      roomTypeName: roomTypes.name,
+    }).from(seasonalRates).innerJoin(roomTypes, eq(roomTypes.id, seasonalRates.roomTypeId)).where(and(
+      eq(seasonalRates.propertyId, query.propertyId),
+      query.roomTypeId ? eq(seasonalRates.roomTypeId, query.roomTypeId) : undefined,
+    )).orderBy(seasonalRates.startsOn, roomTypes.name));
+    return sendData(request, rows.map(serializeSeasonalRate));
+  });
+
+  app.get("/seasonal-rates/quote", async (request) => {
+    requireRoles(request, ["owner", "manager", "reception"]);
+    const query = seasonalRateQuoteQuerySchema.parse(request.query);
+    requireProperty(request, query.propertyId);
+    const quote = await withTenant(app.db, request.auth, async (tx) => {
+      const [room] = await tx.select({
+        id: rooms.id,
+        roomTypeId: roomTypes.id,
+        defaultNightlyRateMinor: roomTypes.defaultNightlyRateMinor,
+      }).from(rooms).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(and(
+        eq(rooms.id, query.roomId),
+        eq(rooms.propertyId, query.propertyId),
+        eq(rooms.isActive, true),
+      )).limit(1);
+      if (!room) throw new AppError(404, "NOT_FOUND", "Oda bulunamadı.");
+      const rates = await tx.select({
+        id: seasonalRates.id,
+        startsOn: seasonalRates.startsOn,
+        endsOn: seasonalRates.endsOn,
+        weekdayNightlyRateMinor: seasonalRates.weekdayNightlyRateMinor,
+        weekendNightlyRateMinor: seasonalRates.weekendNightlyRateMinor,
+      }).from(seasonalRates).where(and(
+        eq(seasonalRates.roomTypeId, room.roomTypeId),
+        lt(seasonalRates.startsOn, query.to),
+        gt(seasonalRates.endsOn, query.from),
+      ));
+      return {
+        roomId: room.id,
+        roomTypeId: room.roomTypeId,
+        from: query.from,
+        to: query.to,
+        ...quoteSeasonalRate({ from: query.from, to: query.to, defaultNightlyRateMinor: room.defaultNightlyRateMinor, seasonalRates: rates }),
+      };
+    });
+    return sendData(request, { ...quote, nightlyRateMinor: quote.nightlyRateMinor.toString() });
+  });
+
+  app.post("/seasonal-rates", async (request, reply) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = seasonalRateInputSchema.parse(request.body);
+    requireProperty(request, input.propertyId);
+    const created = await withTenant(app.db, request.auth, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${input.roomTypeId}:seasonal-rate`}, 0))`);
+      const [roomType] = await tx.select({ id: roomTypes.id, name: roomTypes.name }).from(roomTypes).where(and(
+        eq(roomTypes.id, input.roomTypeId),
+        eq(roomTypes.propertyId, input.propertyId),
+      )).limit(1);
+      if (!roomType) throw new AppError(404, "NOT_FOUND", "Oda tipi bulunamadı.");
+      const [conflict] = await tx.select({ id: seasonalRates.id }).from(seasonalRates).where(and(
+        eq(seasonalRates.roomTypeId, input.roomTypeId),
+        lt(seasonalRates.startsOn, input.endsOn),
+        gt(seasonalRates.endsOn, input.startsOn),
+      )).limit(1);
+      if (conflict) throw new AppError(409, "CONFLICT", "Bu oda tipinde seçilen tarihler başka bir sezonla çakışıyor.");
+      const [row] = await tx.insert(seasonalRates).values({ tenantId: request.auth.tenantId, ...input }).returning();
+      if (!row) throw new AppError(500, "INTERNAL_ERROR", "Sezon fiyatı oluşturulamadı.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: input.propertyId, actorUserId: request.auth.userId, action: "seasonal_rate.created", entityType: "seasonal_rate", entityId: row.id });
+      return serializeSeasonalRate({ ...row, roomTypeName: roomType.name });
+    });
+    return reply.status(201).send(sendData(request, created));
+  });
+
+  app.patch("/seasonal-rates/:seasonalRateId", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const input = seasonalRateUpdateSchema.parse(request.body);
+    const seasonalRateId = uuidSchema.parse((request.params as { seasonalRateId: string }).seasonalRateId);
+    const updated = await withTenant(app.db, request.auth, async (tx) => {
+      const [current] = await tx.select({
+        id: seasonalRates.id,
+        propertyId: seasonalRates.propertyId,
+        roomTypeId: seasonalRates.roomTypeId,
+        startsOn: seasonalRates.startsOn,
+        endsOn: seasonalRates.endsOn,
+      }).from(seasonalRates).where(and(eq(seasonalRates.id, seasonalRateId), eq(seasonalRates.propertyId, request.auth.propertyId))).limit(1);
+      if (!current) throw new AppError(404, "NOT_FOUND", "Sezon fiyatı bulunamadı.");
+      const startsOn = input.startsOn ?? current.startsOn;
+      const endsOn = input.endsOn ?? current.endsOn;
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${request.auth.tenantId}:${current.roomTypeId}:seasonal-rate`}, 0))`);
+      const [conflict] = await tx.select({ id: seasonalRates.id }).from(seasonalRates).where(and(
+        eq(seasonalRates.roomTypeId, current.roomTypeId),
+        sql`${seasonalRates.id} <> ${seasonalRateId}`,
+        lt(seasonalRates.startsOn, endsOn),
+        gt(seasonalRates.endsOn, startsOn),
+      )).limit(1);
+      if (conflict) throw new AppError(409, "CONFLICT", "Bu oda tipinde seçilen tarihler başka bir sezonla çakışıyor.");
+      const [row] = await tx.update(seasonalRates).set({ ...input, startsOn, endsOn, updatedAt: new Date() }).where(eq(seasonalRates.id, seasonalRateId)).returning();
+      if (!row) throw new AppError(500, "INTERNAL_ERROR", "Sezon fiyatı güncellenemedi.");
+      const [roomType] = await tx.select({ name: roomTypes.name }).from(roomTypes).where(eq(roomTypes.id, current.roomTypeId)).limit(1);
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: request.auth.propertyId, actorUserId: request.auth.userId, action: "seasonal_rate.updated", entityType: "seasonal_rate", entityId: seasonalRateId });
+      return serializeSeasonalRate({ ...row, roomTypeName: roomType?.name ?? "" });
+    });
+    return sendData(request, updated);
+  });
+
+  app.delete("/seasonal-rates/:seasonalRateId", async (request) => {
+    requireRoles(request, ["owner", "manager"]);
+    const seasonalRateId = uuidSchema.parse((request.params as { seasonalRateId: string }).seasonalRateId);
+    const deleted = await withTenant(app.db, request.auth, async (tx) => {
+      const [row] = await tx.delete(seasonalRates).where(and(eq(seasonalRates.id, seasonalRateId), eq(seasonalRates.propertyId, request.auth.propertyId))).returning({ id: seasonalRates.id });
+      if (!row) throw new AppError(404, "NOT_FOUND", "Sezon fiyatı bulunamadı.");
+      await tx.insert(auditLogs).values({ tenantId: request.auth.tenantId, propertyId: request.auth.propertyId, actorUserId: request.auth.userId, action: "seasonal_rate.deleted", entityType: "seasonal_rate", entityId: seasonalRateId });
+      return row;
+    });
+    return sendData(request, deleted);
   });
 
   app.get("/rooms", async (request) => {

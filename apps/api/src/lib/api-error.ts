@@ -82,6 +82,12 @@ export const errorHandler = (error: Error, request: FastifyRequest, reply: Fasti
 
   const databaseCode = findDatabaseErrorCode(error);
   if (databaseCode === "23P01") {
+    const constraint = findDatabaseErrorConstraint(error);
+    if (constraint === "seasonal_rates_room_type_period_excl") {
+      return reply.status(409).send({
+        error: { code: "CONFLICT", message: "Bu oda tipinde seçilen tarihler başka bir sezonla çakışıyor.", requestId: request.id },
+      });
+    }
     return reply.status(409).send({
       error: { code: "CONFLICT", message: "Seçilen oda bu tarih aralığında müsait değil.", requestId: request.id },
     });
