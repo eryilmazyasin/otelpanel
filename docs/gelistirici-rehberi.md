@@ -73,6 +73,7 @@ pnpm test:all
 ### Hızlı birim testleri
 
 PostgreSQL gerektirmeyen API, panel ve ortak paket testlerini çalıştırır. Veritabanı RLS testleri bu koşuda atlanır ve entegrasyon komutuyla ayrıca çalıştırılır.
+Temiz bir checkout'ta gerekli `contracts` ve `db` paketleri testlerden önce otomatik olarak derlenir; eski veya eksik workspace çıktıları test sonucunu etkilemez.
 
 ```bash
 pnpm test
