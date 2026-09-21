@@ -22,6 +22,7 @@ export type BookingRoom = {
   id: string;
   roomId: string;
   roomName: string;
+  roomTypeName?: string;
   checkIn: string;
   checkOut: string;
   nightlyRateMinor: string;

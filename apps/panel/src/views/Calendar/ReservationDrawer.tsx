@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, ExternalLink, Mail, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
@@ -43,6 +43,7 @@ import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { getFolioBalanceSummary } from "./folioBalance.js";
 import { reservationFormSchema } from "./reservationForm.js";
+import { getReservationShareLinks } from "./reservationShare.js";
 
 const statusLabels = {
   confirmed: "Onaylandı",
@@ -68,6 +69,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [roomMoveDialogOpen, setRoomMoveDialogOpen] = useState(false);
   const [stayShorteningDialogOpen, setStayShorteningDialogOpen] = useState(false);
   const [stayActionsMenuOpen, setStayActionsMenuOpen] = useState(false);
+  const [shareActionsMenuOpen, setShareActionsMenuOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const today = format(new Date(), "yyyy-MM-dd");
@@ -358,6 +360,14 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     const checkInBlocked = hasFutureArrival || guestsWithoutIdentity.length > 0;
     const isEarlyCheckout = booking.rooms.some((room) => room.occupancyStatus === "checked_in" && room.checkOut > businessDate);
     const folioSummary = getFolioBalanceSummary(folioQuery.data?.balanceMinor ?? null, booking.currency);
+    const shareLinks = session ? getReservationShareLinks({
+      propertyName: session.property.name,
+      primaryGuestName: booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode,
+      confirmationCode: booking.confirmationCode,
+      status: booking.status,
+      primaryGuestEmail: booking.primaryGuest?.email,
+      rooms: booking.rooms,
+    }) : null;
     const checkout = () => {
       actionMutation.reset();
       setCheckoutDialogAction("check-out");
@@ -370,7 +380,23 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     };
 
     return (<>
-      <Drawer title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode} description={`${booking.confirmationCode} · ${statusLabels[booking.status]} · ${getBookingSourceLabel(booking.source)}`} open={open} onOpenChange={closeExistingSafely}>
+      <Drawer
+        title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode}
+        description={`${booking.confirmationCode} · ${statusLabels[booking.status]} · ${getBookingSourceLabel(booking.source)}`}
+        headerActions={shareLinks ? <Popover.Root open={shareActionsMenuOpen} onOpenChange={setShareActionsMenuOpen}>
+          <Popover.Trigger asChild><Button size="sm" className="size-9 p-0" variant="ghost" aria-label="Rezervasyonun diğer işlemleri" title="Diğer işlemler"><MoreHorizontal size={18} /></Button></Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content align="end" sideOffset={6} collisionPadding={8} className="z-[80] w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl focus:outline-none" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setShareActionsMenuOpen(false); window.open(`/reservations/${booking.id}/confirmation`, "_blank", "noopener,noreferrer"); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><ExternalLink size={16} className="text-slate-400" /><span>Rezervasyon belgesini aç</span></button>
+              <a href={shareLinks.whatsappUrl} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setShareActionsMenuOpen(false)} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><MessageCircle size={16} className="text-slate-400" /><span>WhatsApp ile paylaş</span></a>
+              <a href={shareLinks.emailUrl} role="menuitem" onClick={() => setShareActionsMenuOpen(false)} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><Mail size={16} className="text-slate-400" /><span>E-posta ile paylaş</span></a>
+              <Popover.Arrow className="fill-white" />
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root> : undefined}
+        open={open}
+        onOpenChange={closeExistingSafely}
+      >
         {isEditingStay ? <BookingStayEditor booking={booking} rooms={rooms} onCancel={() => setIsEditingStay(false)} onDirtyChange={setIsStayEditorDirty} onSaved={() => { setIsEditingStay(false); onOpenChange(false); }} /> : <>
         <div className="space-y-2">
           {booking.rooms.map((room) => (

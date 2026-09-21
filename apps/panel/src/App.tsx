@@ -22,6 +22,7 @@ const OperationsPrintPage = lazy(() => import("./views/Operations/OperationsPrin
 const PropertiesPage = lazy(() => import("./views/Properties/PropertiesPage.js").then((module) => ({ default: module.PropertiesPage })));
 const ReservationsPage = lazy(() => import("./views/Reservations/ReservationsPage.js").then((module) => ({ default: module.ReservationsPage })));
 const ReservationsPrintPage = lazy(() => import("./views/Reservations/ReservationsPrintPage.js").then((module) => ({ default: module.ReservationsPrintPage })));
+const ReservationConfirmationPage = lazy(() => import("./views/Reservations/ReservationConfirmationPage.js").then((module) => ({ default: module.ReservationConfirmationPage })));
 const ReportsPage = lazy(() => import("./views/Reports/ReportsPage.js").then((module) => ({ default: module.ReportsPage })));
 const RoomsPage = lazy(() => import("./views/Rooms/RoomsPage.js").then((module) => ({ default: module.RoomsPage })));
 const TeamPage = lazy(() => import("./views/Team/TeamPage.js").then((module) => ({ default: module.TeamPage })));
@@ -49,6 +50,7 @@ function AppRoutes() {
         <Route path="/cashier/print" element={session.role !== "housekeeping" ? <CashierPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/operations/print/:kind" element={session.role !== "housekeeping" ? <OperationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/reservations/print" element={session.role !== "housekeeping" ? <ReservationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
+        <Route path="/reservations/:bookingId/confirmation" element={session.role !== "housekeeping" ? <ReservationConfirmationPage /> : <Navigate to="/housekeeping" replace />} />
         <Route element={<AppLayout />}>
           <Route path="/account" element={<AccountPage />} />
           <Route path="/calendar" element={<CalendarPage />} />

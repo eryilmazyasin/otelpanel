@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 
 import type { DrawerProps } from "./Drawer.types.js";
 
-export function Drawer({ title, description, open, onOpenChange, children }: DrawerProps) {
+export function Drawer({ title, description, headerActions, open, onOpenChange, children }: DrawerProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -14,9 +14,12 @@ export function Drawer({ title, description, open, onOpenChange, children }: Dra
               <Dialog.Title className="text-lg font-semibold text-slate-900">{title}</Dialog.Title>
               {description && <Dialog.Description className="mt-1 text-sm text-slate-500">{description}</Dialog.Description>}
             </div>
-            <Dialog.Close className="focus-ring rounded-md p-2 text-slate-500 hover:bg-slate-100" aria-label="Kapat">
-              <X size={18} />
-            </Dialog.Close>
+            <div className="flex shrink-0 items-center gap-1">
+              {headerActions}
+              <Dialog.Close className="focus-ring rounded-md p-2 text-slate-500 hover:bg-slate-100" aria-label="Kapat">
+                <X size={18} />
+              </Dialog.Close>
+            </div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
         </Dialog.Content>
