@@ -41,7 +41,7 @@ import type { StayShorteningInput } from "./StayShorteningDialog.types.js";
 import { cancelledBookingStyles } from "./bookingStatusStyles.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
-import { getFolioBalanceSummary, hasNonZeroFolioBalance } from "./folioBalance.js";
+import { getFolioBalanceSummary } from "./folioBalance.js";
 import { reservationFormSchema } from "./reservationForm.js";
 
 const statusLabels = {
@@ -63,6 +63,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [cancellationDialogOpen, setCancellationDialogOpen] = useState(false);
   const [noShowDialogOpen, setNoShowDialogOpen] = useState(false);
   const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
+  const [checkoutDialogAction, setCheckoutDialogAction] = useState<"check-in" | "check-out">("check-out");
   const [stayExtensionDialogOpen, setStayExtensionDialogOpen] = useState(false);
   const [roomMoveDialogOpen, setRoomMoveDialogOpen] = useState(false);
   const [stayShorteningDialogOpen, setStayShorteningDialogOpen] = useState(false);
@@ -359,11 +360,13 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     const folioSummary = getFolioBalanceSummary(folioQuery.data?.balanceMinor ?? null, booking.currency);
     const checkout = () => {
       actionMutation.reset();
-      if (isEarlyCheckout || hasNonZeroFolioBalance(folioQuery.data?.balanceMinor ?? null)) {
-        setCheckoutDialogOpen(true);
-        return;
-      }
-      actionMutation.mutate({ action: "check-out" });
+      setCheckoutDialogAction("check-out");
+      setCheckoutDialogOpen(true);
+    };
+    const checkIn = () => {
+      actionMutation.reset();
+      setCheckoutDialogAction("check-in");
+      setCheckoutDialogOpen(true);
     };
 
     return (<>
@@ -421,7 +424,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>}
-          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" loading={actionMutation.isPending} disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={() => actionMutation.mutate({ action: "check-in" })}>Check-in yap</Button>}
+          {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" loading={actionMutation.isPending} disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={checkIn}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button size="sm" className="whitespace-nowrap" loading={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>Check-out yap</Button>}
           {booking.status === "confirmed" && !hasFutureArrival && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}
           {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" variant="danger" onClick={() => { actionMutation.reset(); setCancellationDialogOpen(true); }}>İptal et</Button>}
@@ -450,14 +453,17 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         onConfirm={() => actionMutation.mutate({ action: "no-show" })}
       />
       <CheckoutConfirmationDialog
+        action={checkoutDialogAction}
         guestName={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode}
+        confirmationCode={booking.confirmationCode}
+        roomNames={booking.rooms.map((room) => room.roomName)}
         isEarlyCheckout={isEarlyCheckout}
         folioSummary={folioSummary}
         open={checkoutDialogOpen}
         isPending={actionMutation.isPending}
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setCheckoutDialogOpen(nextOpen); }}
-        onConfirm={() => actionMutation.mutate({ action: "check-out" })}
+        onConfirm={() => actionMutation.mutate({ action: checkoutDialogAction })}
       />
       <StayExtensionDialog
         booking={booking}

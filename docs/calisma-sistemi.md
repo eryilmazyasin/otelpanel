@@ -47,12 +47,14 @@ Mevcut davranış:
 - Check-in için rezervasyondaki bütün konaklayanların kimlik veya pasaport numarası kayıtlı olmalıdır.
 - Giriş tarihi bugün olan onaylı rezervasyon takvimde “Bugün giriş” uyarısı alır.
 - Giriş tarihi geçmiş fakat hâlâ onaylı olan rezervasyon “Gecikmiş giriş” uyarısı alır.
+- Check-in işlemi Takvim rezervasyon detayında ve Operasyon sayfasında uygulama içi onay penceresiyle tamamlanır. Pencerede misafir adı, rezervasyon kodu, oda adları ve konaklamanın başlayacağı sonucu gösterilir; vazgeçildiğinde işlem yapılmaz.
 
 Manuel test:
 
 1. Gelecek tarihli bir rezervasyonda check-in yapmayı deneyin.
 2. Bugün girişli rezervasyondaki bir konaklayanın kimlik bilgisini boş bırakıp check-in yapmayı deneyin.
 3. Bütün kimlik bilgilerini tamamlayıp tekrar check-in yapın.
+4. Onay penceresinde misafir, rezervasyon kodu, oda ve konaklamanın başlayacağı bilgisini kontrol edin; vazgeçip rezervasyonun değişmediğini, yeniden açıp onaylayınca check-in'in tamamlandığını doğrulayın.
 
 Beklenen sonuç: İlk iki işlem engellenir; tarih ve kimlik koşulları sağlandığında check-in başarılı olur.
 
@@ -63,8 +65,8 @@ Mevcut davranış:
 - Check-in yapılmış rezervasyonda planlanan çıkış tarihinden önce de check-out yapılabilir.
 - Erken check-out sırasında tarayıcı uyarısı yerine uygulama içi onay penceresi gösterilir.
 - Check-out onayı Takvim rezervasyon detayı ve Operasyon sayfasında aynı folyo bakiye kuralını kullanır.
-- Zamanında çıkış ve sıfır bakiye birlikteyse işlem doğrudan tamamlanır.
-- Erken çıkış veya sıfır olmayan bakiye varsa kullanıcıdan onay alınır; iki koşul birlikteyse tek pencerede hem erken çıkış hem bakiye bilgisi gösterilir.
+- Zamanında çıkış ve sıfır bakiye olsa bile check-out uygulama içi onay penceresiyle tamamlanır.
+- Erken çıkış veya sıfır olmayan bakiye varsa aynı pencerede erken çıkış ve/veya bakiye bilgisi gösterilir; pencere misafir adı, rezervasyon kodu, oda adları ve konaklamanın tamamlanacağı sonucu içerir.
 - Check-out sonrasında rezervasyona bağlı odalar `dirty` durumuna geçirilir.
 - Sıfır bakiyeli folyo check-out ile kapanır.
 - Borç veya fazla ödeme bakiyesi bulunan folyo check-out sonrasında tahsilat ya da ödeme iadesi yapılabilmesi için açık kalır.
@@ -73,12 +75,13 @@ Mevcut davranış:
 
 Manuel test:
 
-1. Çıkış tarihi gelecekte olan, check-in yapılmış bir rezervasyonda check-out seçin.
-2. Sıfır olmayan folyo bakiyesiyle Takvim rezervasyon detayından check-out seçin; erken çıkış ve bakiye bilgilerinin tek pencerede gösterildiğini kontrol edin.
-3. Uyarıdan vazgeçip rezervasyonun değişmediğini kontrol edin; işlemi yeniden açıp onaylayın.
-4. Rezervasyon durumunu, oda temizlik durumunu ve bakiyeli folyonun açık kaldığını kontrol edin.
-5. Check-out sonrasında yeni ekstra ücret eklenemediğini ve tahsilat alınabildiğini kontrol edin.
-6. Kalan bakiyenin tamamını tahsil edip folyonun otomatik kapandığını kontrol edin.
+1. Çıkış tarihi gelecekte olan, check-in yapılmış bir rezervasyonda check-out seçin; onay penceresinde erken çıkış bilgisini kontrol edin.
+2. Sıfır bakiyeli rezervasyonda Takvim veya Operasyon sayfasından check-out seçin; aynı onay penceresinde misafir, kod, oda ve tamamlanma sonucunu kontrol edin.
+3. Sıfır olmayan folyo bakiyesiyle Takvim rezervasyon detayından check-out seçin; erken çıkış ve bakiye bilgilerinin tek pencerede gösterildiğini kontrol edin.
+4. Uyarıdan vazgeçip rezervasyonun değişmediğini kontrol edin; işlemi yeniden açıp onaylayın.
+5. Rezervasyon durumunu, oda temizlik durumunu ve bakiyeli folyonun açık kaldığını kontrol edin.
+6. Check-out sonrasında yeni ekstra ücret eklenemediğini ve tahsilat alınabildiğini kontrol edin.
+7. Kalan bakiyenin tamamını tahsil edip folyonun otomatik kapandığını kontrol edin.
 
 Beklenen sonuç: Rezervasyon “Çıkış yaptı” ve oda “Kirli” olur; folyo sıfır bakiyede kapanır, bakiye varsa finansal işlemler için açık kalır ve bakiye sıfırlandığında otomatik kapanır.
 
@@ -122,9 +125,9 @@ Mevcut davranış:
 - Geliş kayıtlarında tüm konaklayanların kimlik bilgisi kayıtlı ve bütün odalar `clean` veya `inspected` durumundaysa “Check-in için hazır” göstergesi görünür.
 - Eksik kimlik sayısı check-in'i engelleyen hazırlık problemi olarak, `clean` veya `inspected` dışındaki odalar ise operasyonel hazırlık uyarısı olarak gösterilir.
 - Oda hazırlık uyarısı bu aşamada tek başına check-in işlemini engellemez.
-- Geliş kartından hızlı check-in yapılabilir; kimliği eksik konaklayan varsa bu buton kullanılamaz.
+- Geliş kartından hızlı check-in yapılabilir; kimliği eksik konaklayan varsa bu buton kullanılamaz ve uygun kayıtta işlem uygulama içi onay penceresiyle tamamlanır.
 - Geliş kartındaki “Gelmedi” işlemi, rezervasyona bağlı tüm odaları belirten geri alınamaz işlem onayı alındıktan sonra uygulanır.
-- Çıkış kartından hızlı check-out yapılabilir.
+- Çıkış kartından hızlı check-out yapılabilir; işlem uygulama içi onay penceresiyle tamamlanır.
 - Çıkış kartında folyo durumu “Ödeme tamamlandı”, “Tahsil edilecek”, “Fazla ödeme/iade” veya “Bakiye bilgisi yok” olarak gösterilir.
 - Folyo bakiyesinin sıfır olmaması check-out işlemini engellemez; kullanıcıya konaklamanın tamamlanacağı ve folyonun bakiye işlemleri için açık kalacağı açıklanarak onay alınır.
 - Hızlı işlemler kartın taşıdığı güncel rezervasyon sürümüyle gönderilir; arada değişmiş bir rezervasyon eski veriyle güncellenmez.
@@ -143,11 +146,11 @@ Manuel test:
 9. Kimlikleri tamamlanmış ve odaları temiz/kontrol edilmiş bir geliş kaydında “Check-in için hazır” göstergesini kontrol edin.
 10. Bir misafirin kimliğini kaldırıp bir odayı kirli duruma getirerek eksik kimlik sayısının ve hazır olmayan oda adının gösterildiğini kontrol edin.
 11. Kimliği eksik geliş kaydında hızlı check-in butonunun kullanılamadığını kontrol edin.
-12. Kimlikleri tamamlanmış geliş kaydında hızlı check-in yapıp kaydın operasyon listesinden çıktığını kontrol edin.
+12. Kimlikleri tamamlanmış geliş kaydında hızlı check-in yapın; onay penceresini kapatınca kaydın değişmediğini, onaylayınca operasyon listesinden çıktığını kontrol edin.
 13. Geliş kartında “Gelmedi” seçeneğini açın; önce vazgeçerek kaydın değişmediğini, ardından onaylayarak rezervasyonun ve bağlı odaların listeden çıktığını kontrol edin.
-14. Çıkış kartından hızlı check-out yapıp kaydın operasyon listesinden çıktığını kontrol edin.
+14. Çıkış kartından hızlı check-out yapın; onay penceresini kapatınca kaydın değişmediğini, onaylayınca operasyon listesinden çıktığını kontrol edin.
 15. Sıfır, pozitif ve negatif folyolu çıkış kayıtlarında sırasıyla ödeme tamamlandı, tahsil edilecek ve fazla ödeme/iade göstergelerini kontrol edin.
-16. Sıfır bakiyeli kaydın doğrudan çıkış yaptığını; sıfır olmayan bakiyede uyarının açıldığını ve onay verildiğinde check-out'un yine tamamlandığını kontrol edin.
+16. Sıfır bakiyeli kayıtta da onay penceresinin açıldığını; sıfır olmayan bakiyede bakiye uyarısının gösterildiğini ve onay verildiğinde check-out'un tamamlandığını kontrol edin.
 17. Aktif ve satışa açık oda sayısını not edin; bir rezervasyona check-in yaparak dolu oda sayısının ve doluluk oranının arttığını kontrol edin.
 18. Henüz check-in yapılmamış onaylı bir rezervasyonun dolu oda sayısını değiştirmediğini kontrol edin.
 19. Rezervasyonu check-out yaparak dolu oda sayısının azaldığını kontrol edin.
