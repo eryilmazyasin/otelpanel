@@ -54,6 +54,11 @@ export const reservationFormSchema = z.object({
   ...stayFields,
 }).superRefine((value, context) => {
   const roomIds = new Set(value.rooms.map((room) => room.roomId));
+  value.rooms.forEach((room, index) => {
+    if (value.rooms.some((candidate, candidateIndex) => candidateIndex < index && candidate.roomId === room.roomId)) {
+      context.addIssue({ code: "custom", message: "Aynı oda birden fazla kez seçilemez.", path: ["rooms", index, "roomId"] });
+    }
+  });
   if (!roomIds.has(value.primaryRoomId)) {
     context.addIssue({ code: "custom", message: "Ana misafir rezervasyondaki odalardan birine atanmalıdır.", path: ["primaryRoomId"] });
   }

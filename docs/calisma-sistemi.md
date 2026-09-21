@@ -361,6 +361,10 @@ Beklenen sonuç: İkinci adım engellenir; iptalden sonraki ve sınırları kesi
 Mevcut davranış:
 
 - Bir rezervasyona birden fazla oda eklenebilir.
+- Yeni rezervasyonda her oda satırı, kendi giriş-çıkış tarihleri için müsaitlik servisini kontrol eder. Oda seçimi yalnızca mevcut envanterde bulunan ve servis tarafından o tarih aralığı için müsait dönen odaları gösterir; başka bir satırda seçilmiş oda diğer satırlarda tekrar seçilemez.
+- Tarih aralığı geçersizken oda seçimi devre dışıdır; müsaitlik kontrolü sürerken oda seçimi ve rezervasyon kaydı devre dışıdır. Kontrol hata verirse satırda `Tekrar dene` seçeneği görünür; hata sessizce oda seçimini değiştirmez.
+- Tarih değişikliğinden sonra başarılı kontrol seçili odanın müsait olmadığını bildirirse oda seçimi, odaya bağlı önerilen/özel gecelik fiyat ve bekleyen fiyat isteği temizlenir. Bekleyen veya hatalı kontrol sonucunda mevcut seçim otomatik silinmez.
+- Rezervasyon kaydı, tüm seçili odalar başarılı müsaitlik kontrolüyle doğrulanana kadar etkinleşmez. Kayıt sırasında sunucudan çakışma yanıtı gelirse ilgili müsaitlik kontrolleri yeniden yapılır.
 - Seçilen odalardan biri bile ilgili tarih aralığında müsait değilse rezervasyonun tamamı oluşturulmaz.
 - Hata mesajı müsait olmayan oda veya odaların adını bildirir.
 - Konaklayanlar yalnızca rezervasyona eklenmiş odalardan birine atanabilir.
@@ -368,12 +372,14 @@ Mevcut davranış:
 
 Manuel test:
 
-1. Aynı rezervasyona biri boş, biri dolu iki oda ekleyin.
-2. Rezervasyonu kaydetmeyi deneyin.
-3. Hata mesajındaki oda adını ve rezervasyonun hiç oluşturulmadığını kontrol edin.
-4. Dolu odayı çıkarıp yeniden kaydedin.
+1. Aynı rezervasyona biri boş, biri dolu iki oda eklemeyi deneyin; her satırdaki oda listesinin kendi tarih aralığına göre yenilendiğini kontrol edin.
+2. İlk satırda seçilen odayı ikinci satırda tekrar seçmeyi deneyin; seçimin listede yer almadığını kontrol edin.
+3. Seçili bir odanın tarihini dolu bir aralığa değiştirin; başarılı kontrol sonrasında odanın ve bağlı gecelik fiyatın temizlendiğini, uyarının göründüğünü kontrol edin.
+4. Müsaitlik kontrolünü geçici olarak hataya düşürüp `Tekrar dene` seçeneğinin göründüğünü ve mevcut seçimin sessizce silinmediğini kontrol edin.
+5. Bir satırın kontrolü sürerken rezervasyon kaydetme düğmesinin devre dışı olduğunu kontrol edin.
+6. Dolu oda için kontrol tamamlandıktan sonra boş odayı seçip yeniden kaydedin.
 
-Beklenen sonuç: İlk kayıt atomik olarak reddedilir ve dolu oda belirtilir; yalnızca müsait oda seçildiğinde kayıt tamamlanır.
+Beklenen sonuç: Dolu oda normal seçim listesinde sunulmaz; tarih değişikliği sonradan çakışma oluşturursa seçim ve bağlı fiyat temizlenir. Sunucu tarafında oluşan yarış durumunda kayıt atomik olarak reddedilir ve müsaitlik kontrolleri yenilenir; yalnızca doğrulanmış müsait odalar seçildiğinde kayıt tamamlanır.
 
 ### CS-ODA-003 — Çok odalı rezervasyonun iptali
 

@@ -90,6 +90,21 @@ describe("reservation form validation", () => {
     }
   });
 
+  it("does not allow the same room to be selected more than once", () => {
+    const result = reservationFormSchema.safeParse({
+      ...validForm,
+      rooms: [validForm.rooms[0], { ...validForm.rooms[0], checkIn: "2026-09-13", checkOut: "2026-09-15" }],
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(expect.objectContaining({
+        path: ["rooms", 1, "roomId"],
+        message: "Aynı oda birden fazla kez seçilemez.",
+      }));
+    }
+  });
+
   it("allows guest details to be corrected without replacing the stored identity number", () => {
     expect(bookingStayFormSchema.safeParse(validEditForm).success).toBe(true);
   });

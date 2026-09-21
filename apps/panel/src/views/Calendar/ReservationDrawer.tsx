@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as Popover from "@radix-ui/react-popover";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, ExternalLink, Mail, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -18,7 +18,7 @@ import { IdentityReveal } from "../../components/ui/IdentityReveal.js";
 import { MoneyInput } from "../../components/ui/MoneyInput.js";
 import { Select } from "../../components/ui/Select.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
-import { apiRequest } from "../../lib/api.js";
+import { ApiClientError, apiRequest } from "../../lib/api.js";
 import { bookingSourceOptions, getBookingSourceLabel } from "../../lib/bookingSource.js";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
@@ -42,7 +42,9 @@ import { cancelledBookingStyles } from "./bookingStatusStyles.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { cancellationReasonLabels } from "./cancellationReason.js";
 import { getFolioBalanceSummary } from "./folioBalance.js";
+import type { AvailableRoom } from "./RoomMoveDialog.types.js";
 import { reservationFormSchema } from "./reservationForm.js";
+import { getReservationRoomOptions, hasValidReservationDates, isReservationRoomVerified, reservationAvailabilityQueryKey } from "./reservationAvailability.js";
 import { getReservationShareLinks } from "./reservationShare.js";
 
 const statusLabels = {
@@ -72,6 +74,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [shareActionsMenuOpen, setShareActionsMenuOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
+  const [roomAvailabilityWarnings, setRoomAvailabilityWarnings] = useState<Record<number, string>>({});
   const today = format(new Date(), "yyyy-MM-dd");
   const businessDate = session
     ? getBusinessDate(new Date(), session.property.timezone, session.property.businessDayCutoff)
@@ -109,6 +112,17 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     queryFn: () => apiRequest<Folio>(`/folios/${booking?.folioId}`),
     enabled: Boolean(booking?.folioId),
   });
+  const reservationAvailabilityQueries = useQueries({
+    queries: watchedRooms.map((room) => {
+      const hasValidDates = hasValidReservationDates(room.checkIn, room.checkOut);
+      const propertyId = session?.property.id ?? "";
+      return {
+        queryKey: reservationAvailabilityQueryKey(propertyId, room.checkIn, room.checkOut),
+        queryFn: () => apiRequest<AvailableRoom[]>(`/rooms/availability?${new URLSearchParams({ propertyId, from: room.checkIn, to: room.checkOut }).toString()}`),
+        enabled: !booking && open && Boolean(propertyId) && hasValidDates,
+      };
+    }),
+  });
 
   useEffect(() => {
     if (!open || booking) return;
@@ -137,8 +151,34 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
     setSelectedAdditionalCustomers({});
     setRateOverrides({});
     setSuggestedRates({});
+    setRoomAvailabilityWarnings({});
     requestedQuoteKeys.current = {};
   }, [booking, defaultNightlyRate, defaultRoomId, form, open, selection, today]);
+
+  useEffect(() => {
+    if (!open || booking) return;
+    watchedRooms.forEach((room, index) => {
+      const availabilityQuery = reservationAvailabilityQueries[index];
+      if (!room.roomId || !hasValidReservationDates(room.checkIn, room.checkOut) || !availabilityQuery?.isSuccess) return;
+      if (isReservationRoomVerified(room.roomId, availabilityQuery.data)) return;
+
+      quoteRequestVersion.current += 1;
+      form.setValue(`rooms.${index}.roomId`, "", { shouldDirty: true, shouldValidate: true });
+      form.setValue(`rooms.${index}.nightlyRate`, 0, { shouldDirty: true, shouldValidate: true });
+      setRateOverrides((current) => {
+        const next = { ...current };
+        delete next[index];
+        return next;
+      });
+      setSuggestedRates((current) => {
+        const next = { ...current };
+        delete next[index];
+        return next;
+      });
+      delete requestedQuoteKeys.current[index];
+      setRoomAvailabilityWarnings((current) => ({ ...current, [index]: "Seçilen oda bu tarihlerde artık müsait değil; lütfen başka bir oda seçin." }));
+    });
+  }, [booking, form, open, reservationAvailabilityQueries, watchedRooms]);
 
   useEffect(() => {
     if (!open || booking || !session?.property.id) return;
@@ -232,6 +272,11 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       setSelectedAdditionalCustomers({});
       onOpenChange(false);
     },
+    onError: (error) => {
+      if (error instanceof ApiClientError && error.status === 409 && session?.property.id) {
+        void queryClient.refetchQueries({ queryKey: ["reservation-room-availability", session.property.id], type: "active" });
+      }
+    },
   });
 
   const actionMutation = useMutation({
@@ -322,6 +367,13 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
 
   const selectedRoomIds = form.watch("rooms").map((room) => room.roomId);
   const selectedRooms = rooms.filter((room) => selectedRoomIds.includes(room.id));
+  const availabilityBlocksSave = watchedRooms.some((room, index) => {
+    const availabilityQuery = reservationAvailabilityQueries[index];
+    if (!hasValidReservationDates(room.checkIn, room.checkOut)) return false;
+    if (!availabilityQuery || availabilityQuery.isPending || availabilityQuery.isFetching || availabilityQuery.isError || !availabilityQuery.isSuccess) return true;
+    if (!room.roomId) return false;
+    return !isReservationRoomVerified(room.roomId, availabilityQuery.data);
+  });
   const additionalGuests = form.watch("additionalGuests");
   const primaryRoomId = form.watch("primaryRoomId");
   const roomOccupancies = selectedRooms.map((room) => {
@@ -525,7 +577,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
 
   return (
     <Drawer title="Yeni rezervasyon" description="Misafir ve konaklama bilgilerini kontrol ederek kaydedin." open={open} onOpenChange={closeSafely}>
-      <form onSubmit={form.handleSubmit((values) => createMutation.mutate(values))} className="space-y-6">
+      <form onSubmit={form.handleSubmit((values) => { if (availabilityBlocksSave) return; createMutation.mutate(values); })} className="space-y-6">
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-semibold text-slate-900">Ana misafir</legend>
           <p className="m-0 text-xs leading-5 text-slate-500 sm:col-span-2">Rezervasyonun iletişim kurulacak sorumlu kişisi. Daha önce konaklayan birini kayıtlı misafirlerden seçebilir veya yeni kişi bilgilerini girebilirsiniz.</p>
@@ -562,15 +614,34 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         <fieldset>
           <div className="mb-3 flex items-start justify-between gap-4"><div><legend className="text-sm font-semibold text-slate-900">Konaklama detayları</legend><p className="mb-0 mt-1 text-xs leading-5 text-slate-500">Rezervasyonda bloke edilecek oda, konaklama tarihleri ve gecelik fiyat.</p></div><Button type="button" size="sm" variant="ghost" onClick={() => fields.append({ roomId: "", checkIn: today, checkOut: format(addDays(new Date(), 1), "yyyy-MM-dd"), nightlyRate: 0 })}><Plus size={14} /> Oda ekle</Button></div>
           <div className="space-y-3">
-            {fields.fields.map((field, index) => (
+            {fields.fields.map((field, index) => {
+              const room = watchedRooms[index];
+              const availabilityQuery = reservationAvailabilityQueries[index];
+              const hasValidDates = hasValidReservationDates(room?.checkIn ?? "", room?.checkOut ?? "");
+              const roomOptions = getReservationRoomOptions({
+                rooms,
+                availableRooms: availabilityQuery?.data ?? [],
+                selectedRoomIds,
+                currentRoomId: room?.roomId ?? "",
+              });
+              const roomSelectDisabled = createMutation.isPending || !hasValidDates || Boolean(availabilityQuery?.isPending || availabilityQuery?.isFetching || availabilityQuery?.isError || !availabilityQuery?.isSuccess);
+              const roomPlaceholder = !hasValidDates
+                ? "Önce geçerli tarihleri seçin"
+                : availabilityQuery?.isError
+                  ? "Müsaitlik yüklenemedi"
+                  : availabilityQuery?.isPending || availabilityQuery?.isFetching
+                    ? "Müsait odalar kontrol ediliyor…"
+                    : "Müsait oda seçin";
+              return (
               <div key={field.id} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-room-${index}`}>Oda</label><Controller control={form.control} name={`rooms.${index}.roomId`} render={({ field: roomField }) => <Select id={`booking-room-${index}`} name={roomField.name} value={roomField.value} onValueChange={(roomId) => { roomField.onChange(roomId); setRateOverrides((current) => ({ ...current, [index]: false })); requestedQuoteKeys.current[index] = ""; form.setValue(`rooms.${index}.nightlyRate`, Number(rooms.find((room) => room.id === roomId)?.defaultNightlyRateMinor ?? 0) / 100, { shouldDirty: true, shouldValidate: true }); }} options={rooms.map((room) => ({ value: room.id, label: `${room.name} · ${room.roomTypeName}` }))} ariaLabel={`${index + 1}. oda`} invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}</div>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-room-${index}`}>Oda</label><Controller control={form.control} name={`rooms.${index}.roomId`} render={({ field: roomField }) => <Select id={`booking-room-${index}`} name={roomField.name} value={roomField.value} onValueChange={(roomId) => { roomField.onChange(roomId); setRoomAvailabilityWarnings((current) => { const next = { ...current }; delete next[index]; return next; }); setRateOverrides((current) => ({ ...current, [index]: false })); requestedQuoteKeys.current[index] = ""; form.setValue(`rooms.${index}.nightlyRate`, Number(rooms.find((room) => room.id === roomId)?.defaultNightlyRateMinor ?? 0) / 100, { shouldDirty: true, shouldValidate: true }); }} options={roomOptions} placeholder={roomPlaceholder} ariaLabel={`${index + 1}. oda`} disabled={roomSelectDisabled} invalid={Boolean(form.formState.errors.rooms?.[index]?.roomId)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.roomId && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.roomId?.message}</span>}{roomAvailabilityWarnings[index] && <p role="alert" className="mb-0 mt-1 text-red-600">{roomAvailabilityWarnings[index]}</p>}{hasValidDates && availabilityQuery?.isError && <button type="button" className="focus-ring mt-1 text-teal-700 underline" onClick={() => void availabilityQuery.refetch()} disabled={availabilityQuery.isFetching}>Tekrar dene</button>}{hasValidDates && availabilityQuery?.isSuccess && roomOptions.length === 0 && !roomAvailabilityWarnings[index] && <p className="mb-0 mt-1 text-amber-700">Bu tarihlerde seçilebilir müsait oda bulunamadı.</p>}</div>
                 <label className="text-xs font-medium text-slate-600">Gecelik fiyat<Controller control={form.control} name={`rooms.${index}.nightlyRate`} render={({ field: rateField }) => <MoneyInput ref={rateField.ref} name={rateField.name} value={rateField.value} currency={session?.property.currency ?? "TRY"} aria-invalid={Boolean(form.formState.errors.rooms?.[index]?.nightlyRate)} className="mt-1.5" onBlur={rateField.onBlur} onValueChange={(value) => { setRateOverrides((current) => ({ ...current, [index]: true })); rateField.onChange(value); }} />} />{form.formState.errors.rooms?.[index]?.nightlyRate && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.nightlyRate?.message}</span>}<span className="mt-1 block font-normal leading-4 text-slate-400">Oda ve tarihe göre önerilir; değiştirirseniz bu rezervasyona özel fiyat korunur.</span>{rateOverrides[index] && suggestedRates[index] && <button type="button" className="mt-1 text-teal-700 underline" onClick={() => { setRateOverrides((current) => ({ ...current, [index]: false })); form.setValue(`rooms.${index}.nightlyRate`, Number(suggestedRates[index]) / 100, { shouldDirty: true, shouldValidate: true }); }}>Önerilene dön</button>}</label>
-                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-in-${index}`}>Giriş</label><Controller control={form.control} name={`rooms.${index}.checkIn`} render={({ field: dateField }) => <DatePicker id={`booking-check-in-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda giriş tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkIn)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkIn && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkIn?.message}</span>}</div>
-                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-out-${index}`}>Çıkış</label><Controller control={form.control} name={`rooms.${index}.checkOut`} render={({ field: dateField }) => <DatePicker id={`booking-check-out-${index}`} value={dateField.value} onValueChange={dateField.onChange} ariaLabel={`${index + 1}. oda çıkış tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkOut)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkOut && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkOut?.message}</span>}</div>
-                {fields.fields.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start text-red-600" onClick={() => fields.remove(index)}><Trash2 size={14} /> Odayı çıkar</Button>}
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-in-${index}`}>Giriş</label><Controller control={form.control} name={`rooms.${index}.checkIn`} render={({ field: dateField }) => <DatePicker id={`booking-check-in-${index}`} value={dateField.value} onValueChange={(value) => { dateField.onChange(value); setRoomAvailabilityWarnings((current) => { const next = { ...current }; delete next[index]; return next; }); }} ariaLabel={`${index + 1}. oda giriş tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkIn)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkIn && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkIn?.message}</span>}</div>
+                <div className="text-xs font-medium text-slate-600"><label htmlFor={`booking-check-out-${index}`}>Çıkış</label><Controller control={form.control} name={`rooms.${index}.checkOut`} render={({ field: dateField }) => <DatePicker id={`booking-check-out-${index}`} value={dateField.value} onValueChange={(value) => { dateField.onChange(value); setRoomAvailabilityWarnings((current) => { const next = { ...current }; delete next[index]; return next; }); }} ariaLabel={`${index + 1}. oda çıkış tarihi`} invalid={Boolean(form.formState.errors.rooms?.[index]?.checkOut)} className="mt-1.5" />} />{form.formState.errors.rooms?.[index]?.checkOut && <span className="mt-1 block text-red-600">{form.formState.errors.rooms[index]?.checkOut?.message}</span>}</div>
+                {fields.fields.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start text-red-600" onClick={() => { fields.remove(index); setRoomAvailabilityWarnings({}); }}><Trash2 size={14} /> Odayı çıkar</Button>}
               </div>
-            ))}
+              );
+            })}
           </div>
         </fieldset>
 
@@ -653,7 +724,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         <label className="block text-xs font-medium text-slate-600">Resepsiyon notu<textarea {...form.register("notes")} rows={3} aria-invalid={Boolean(form.formState.errors.notes)} placeholder="Örn. Geç giriş, bebek yatağı, sessiz oda talebi" className="focus-ring mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm aria-invalid:border-red-400" />{form.formState.errors.notes && <span className="mt-1 block text-red-600">{form.formState.errors.notes.message}</span>}</label>
         <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-xs leading-5 text-orange-950"><input type="checkbox" {...form.register("isImportantNote")} className="mt-0.5 size-4 accent-orange-600" /><span><strong className="block font-semibold">Önemli not</strong>Operasyon ekranında ve rezervasyon listesinde öne çıkar.</span></label>
         {createMutation.error && <p className="text-sm text-red-600">{createMutation.error.message}</p>}
-        <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button loading={createMutation.isPending}>Rezervasyonu kaydet</Button></div>
+        <div className="flex justify-end gap-2 border-t border-slate-200 pt-5"><Button type="button" variant="secondary" onClick={() => closeSafely(false)}>Vazgeç</Button><Button loading={createMutation.isPending} disabled={availabilityBlocksSave}>Rezervasyonu kaydet</Button></div>
       </form>
     </Drawer>
   );
