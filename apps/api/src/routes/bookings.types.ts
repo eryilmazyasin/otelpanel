@@ -4,6 +4,7 @@ export type BookingRoomView = {
   id: string;
   roomId: string;
   roomName: string;
+  roomTypeName: string;
   checkIn: string;
   checkOut: string;
   nightlyRateMinor: string;

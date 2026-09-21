@@ -3,7 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { ArrowRightLeft, BedDouble, CalendarMinus, CalendarPlus, ChevronDown, CircleAlert, ExternalLink, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
@@ -410,6 +410,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           {booking.cancelledAt && <p className="mb-0 mt-1 text-xs leading-5">İptal zamanı: {format(new Date(booking.cancelledAt), "d MMM yyyy, HH:mm", { locale: tr })}</p>}
         </section>}
         <div className="mt-5 flex flex-wrap gap-1.5">
+          <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => window.open(`/reservations/${booking.id}/confirmation`, "_blank", "noopener,noreferrer")}><ExternalLink size={13} /> Teyit çıktısı</Button>
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={13} /> {booking.status === "checked_in" ? "Misafir ve notları düzenle" : "Rezervasyonu düzenle"}</Button>}
           {booking.status === "checked_in" && <Popover.Root open={stayActionsMenuOpen} onOpenChange={setStayActionsMenuOpen}>
             <Popover.Trigger asChild><Button size="sm" className="whitespace-nowrap" variant="secondary"><BedDouble size={13} /> Konaklama işlemleri <ChevronDown size={13} /></Button></Popover.Trigger>

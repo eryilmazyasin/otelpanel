@@ -66,7 +66,7 @@ const activeStatuses: BookingStatus[] = ["confirmed", "checked_in"];
 
 const buildBookingViews = (
   bookingRows: Array<typeof bookings.$inferSelect>,
-  roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint; baseNightlyRateMinor: bigint; rateSource: string; occupancyStatus: BookingStatus }>,
+  roomRows: Array<{ id: string; bookingId: string; roomId: string; roomName: string; roomTypeName: string; checkIn: string; checkOut: string; nightlyRateMinor: bigint; baseNightlyRateMinor: bigint; rateSource: string; occupancyStatus: BookingStatus }>,
   guestRows: Array<{
     id: string;
     bookingId: string;
@@ -124,6 +124,7 @@ const buildBookingViews = (
     id: room.id,
     roomId: room.roomId,
     roomName: room.roomName,
+    roomTypeName: room.roomTypeName,
     checkIn: room.checkIn,
     checkOut: room.checkOut,
     nightlyRateMinor: room.nightlyRateMinor.toString(),
@@ -486,13 +487,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         bookingId: bookingRooms.bookingId,
         roomId: rooms.id,
         roomName: rooms.name,
+        roomTypeName: roomTypes.name,
         checkIn: bookingRooms.checkIn,
         checkOut: bookingRooms.checkOut,
         nightlyRateMinor: bookingRooms.nightlyRateMinor,
         baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
         rateSource: bookingRooms.rateSource,
         occupancyStatus: bookingRooms.occupancyStatus,
-      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(inArray(bookingRooms.bookingId, ids));
+      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(inArray(bookingRooms.bookingId, ids));
       const guestRows = await tx.select({
         id: bookingGuests.id,
         bookingId: bookingGuests.bookingId,
@@ -528,13 +530,14 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         bookingId: bookingRooms.bookingId,
         roomId: rooms.id,
         roomName: rooms.name,
+        roomTypeName: roomTypes.name,
         checkIn: bookingRooms.checkIn,
         checkOut: bookingRooms.checkOut,
         nightlyRateMinor: bookingRooms.nightlyRateMinor,
         baseNightlyRateMinor: bookingRooms.baseNightlyRateMinor,
         rateSource: bookingRooms.rateSource,
         occupancyStatus: bookingRooms.occupancyStatus,
-      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).where(eq(bookingRooms.bookingId, bookingId));
+      }).from(bookingRooms).innerJoin(rooms, eq(rooms.id, bookingRooms.roomId)).innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId)).where(eq(bookingRooms.bookingId, bookingId));
       const guestRows = await tx.select({
         id: bookingGuests.id,
         bookingId: bookingGuests.bookingId,
