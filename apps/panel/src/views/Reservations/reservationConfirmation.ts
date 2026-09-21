@@ -29,7 +29,7 @@ export const getReservationConfirmationViewModel = (input: ReservationConfirmati
   return {
     propertyName: input.propertyName,
     timezone: input.timezone,
-    title: input.booking.status === "cancelled" ? "Rezervasyon iptal teyidi" : "Rezervasyon teyidi",
+    title: input.booking.status === "cancelled" ? "İptal edilmiş rezervasyon" : "Rezervasyon belgesi",
     statusLabel: statusLabels[input.booking.status],
     confirmationCode: input.booking.confirmationCode,
     generatedAt: input.generatedAt,

@@ -15,7 +15,7 @@ describe("reservation confirmation projection", () => {
     const view = getReservationConfirmationViewModel({ propertyName: "Otel", timezone: "Europe/Istanbul", generatedAt: "2026-09-21T10:00:00.000Z", booking, statement: {
       totalChargesMinor: "10000", totalAdjustmentsMinor: "1000", totalPaymentsMinor: "7000", totalRefundsMinor: "500", balanceMinor: "2500",
     } });
-    expect(view.title).toBe("Rezervasyon iptal teyidi");
+    expect(view.title).toBe("İptal edilmiş rezervasyon");
     expect(view.rooms[0]?.nights).toBe(3);
     expect(view.finance).toMatchObject({ total: "9000", netCollected: "6500", balance: "2500", balanceLabel: "Kalan" });
     expect(JSON.stringify(view)).not.toContain("identity");

@@ -1188,23 +1188,24 @@ Beklenen sonuç: TGA’ya gönderim yapılmadan, tenant ve tesis sınırları i�
 
 Manuel test: Tesis ayarlarında test API anahtarı tanımlı değilken gönderim isteğinin dış çağrı yapmadan reddedildiğini, owner tarafından anahtar kaydedildiğinde test endpointine `X-API-Key` ile istek atılıp request ID ve hata özetinin kaydedildiğini doğrulayın. Anahtarın panel/API yanıtında görünmediğini, yalnız sürüm ve tanımlı durumu gösterildiğini doğrulayın. Bilinmeyen bir snapshot kimliğiyle gönderim geçmişini isteyip `404` döndüğünü kontrol edin. Canlı ortam seçeneği veya canlı anahtar davranışı bulunmamalıdır.
 
-### CS-REZ-014 — Tek rezervasyon teyit çıktısı
+### CS-REZ-014 — Tek rezervasyon belgesi ve paylaşım yönlendirmeleri
 
 Mevcut davranış:
 
-- Owner, manager ve resepsiyon kullanıcıları rezervasyon detay çekmecesindeki `Teyit çıktısı` bağlantısıyla tek rezervasyonun yazdırılabilir teyit görünümünü yeni sekmede açabilir; kat hizmetleri bu görünüme yönlendirilmez.
-- Çıktı işletme adını, oluşturulma zamanını, teyit kodunu, rezervasyon durumunu, ana misafiri, tüm misafirlerin yalnız ad-soyad ve yetişkin/çocuk etiketini ve her oda için oda tipi, oda adı, giriş/çıkış tarihleri ile gece sayısını gösterir. İptal edilmiş kayıtlarda başlık `Rezervasyon iptal teyidi` olur; iptal nedeni, notu ve uygulayan kişi gösterilmez.
-- Folyo mevcutsa yalnız toplu toplam, net tahsilat ve kalan/fazla/kapandı bakiyesi gösterilir. Hareket satırları, açıklamalar, ödeme yöntemi, referans, oluşturan ve audit bilgileri teyit çıktısına aktarılmaz. Folyo yoksa finans bölümü gösterilmez.
-- Çıktı `Mali belge değildir` uyarısını taşır; `Yazdır` ve `Rezervasyonlara dön` aksiyonları vardır.
+- Owner, manager ve resepsiyon kullanıcıları rezervasyon detay çekmecesinin sağ üstündeki üç nokta menüsünden `Rezervasyon belgesini aç` seçeneğiyle tek rezervasyonun yazdırılabilir belgesini yeni sekmede açabilir; kat hizmetleri bu görünüme yönlendirilmez.
+- Aynı menüde `WhatsApp ile paylaş` ve `E-posta ile paylaş` seçenekleri bulunur. Bunlar yalnızca cihazdaki WhatsApp/e-posta uygulamasına yönlendirme yapar; WhatsApp alıcısını kullanıcı seçer, e-postada ana misafirin adresi varsa alıcı alanı doldurulur.
+- Belge işletme adını, oluşturulma zamanını, `Rezervasyon kodu`nu, rezervasyon durumunu, ana misafiri, tüm misafirlerin yalnız ad-soyad ve yetişkin/çocuk etiketini ve her oda için oda tipi, oda adı, giriş/çıkış tarihleri ile gece sayısını gösterir. İptal edilmiş kayıtlarda başlık `İptal edilmiş rezervasyon` olur; iptal nedeni, notu ve uygulayan kişi gösterilmez.
+- Folyo mevcutsa yalnız toplu toplam, net tahsilat ve kalan/fazla/kapandı bakiyesi gösterilir. Hareket satırları, açıklamalar, ödeme yöntemi, referans, oluşturan ve audit bilgileri belgeye aktarılmaz. Folyo yoksa finans bölümü gösterilmez.
+- Belge `Mali belge değildir` uyarısını taşır; `Yazdır` ve `Rezervasyonlara dön` aksiyonları vardır.
 
 Manuel test:
 
-1. Owner, manager veya resepsiyon olarak takvimde bir rezervasyon açın ve `Teyit çıktısı` bağlantısını seçin; yeni sekmede teyit sayfasının açıldığını doğrulayın.
-2. Oda tipi, oda adı, tarih, gece, durum, teyit kodu ve misafir adlarını kontrol edin. Telefon, e-posta, kimlik, not, iptal nedeni/açıklaması ve audit bilgisinin görünmediğini doğrulayın.
+1. Owner, manager veya resepsiyon olarak takvimde bir rezervasyon açın ve sağ üstteki üç nokta menüsünden `Rezervasyon belgesini aç` seçeneğini seçin; yeni sekmede belgenin açıldığını doğrulayın.
+2. Oda tipi, oda adı, tarih, gece, durum, rezervasyon kodu ve misafir adlarını kontrol edin. Telefon, e-posta, kimlik, not, iptal nedeni/açıklaması ve audit bilgisinin görünmediğini doğrulayın.
 3. Folyosu olan rezervasyonda yalnız toplu finans özetini; folyosu olmayan rezervasyonda finans bölümünün olmadığını kontrol edin. Hareket satırı, ödeme yöntemi ve referans gösterilmemelidir.
 4. `Yazdır` ile tarayıcı yazdırma penceresini, `Rezervasyonlara dön` ile takvim dönüşünü doğrulayın. Kat hizmetleri rolüyle aynı URL’nin kat hizmetlerine yönlendiğini kontrol edin.
 
-Beklenen sonuç: Tek rezervasyon teyidi operasyonel, sınırlı ve yazdırılabilir bir görünüm olarak sunulur; kişisel ve finansal işlem ayrıntıları gereksiz yere dışarı taşınmaz.
+Beklenen sonuç: Tek rezervasyon belgesi operasyonel, sınırlı ve yazdırılabilir bir görünüm olarak sunulur; paylaşım seçenekleri yalnızca kullanıcıyı seçtiği uygulamaya yönlendirir, kişisel ve finansal işlem ayrıntıları gereksiz yere dışarı taşınmaz.
 
 ## Uygulama kabuğu ve görsel durum dili
 
