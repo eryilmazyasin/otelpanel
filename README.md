@@ -34,6 +34,8 @@ Doğrulanmış iş kuralları ve manuel kabul senaryoları için [OtelPanel Çal
 
 ## Mimari ilkeler
 
+#
+
 - PostgreSQL RLS, uygulama katmanındaki tenant kontrollerinin arkasında ikinci güvenlik sınırıdır.
 - Konaklama tarih aralıkları check-out günü hariç olacak şekilde `[check-in, check-out)` yorumlanır.
 - Folyo hareketleri değiştirilemez; düzeltmeler ters kayıt veya iade olarak eklenir.
