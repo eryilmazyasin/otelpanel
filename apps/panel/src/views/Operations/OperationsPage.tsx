@@ -21,7 +21,7 @@ import { NoShowDialog } from "../Calendar/NoShowDialog.js";
 import { ReservationDrawer } from "../Calendar/ReservationDrawer.js";
 import { bookingOperationKindInfo, formatBookingOperationDate } from "../Calendar/bookingOperationPresentation.js";
 import type { OperationQuickActionInput, OperationsFilter } from "./Operations.types.js";
-import { getOperationFolioSummary, requiresCheckoutBalanceConfirmation } from "./operationFolio.js";
+import { getOperationFolioSummary } from "./operationFolio.js";
 import { getArrivalReadiness } from "./operationReadiness.js";
 import { getOperationsList } from "./operationsList.js";
 
@@ -39,7 +39,8 @@ export function OperationsPage() {
   const [search, setSearch] = useState("");
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [noShowOperation, setNoShowOperation] = useState<BookingOperation | null>(null);
-  const [checkoutOperation, setCheckoutOperation] = useState<BookingOperation | null>(null);
+  const [confirmationOperation, setConfirmationOperation] = useState<BookingOperation | null>(null);
+  const [confirmationAction, setConfirmationAction] = useState<"check-in" | "check-out">("check-out");
   const deferredSearch = useDeferredValue(search);
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],
@@ -79,7 +80,7 @@ export function OperationsPage() {
         queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setNoShowOperation(null);
-      setCheckoutOperation(null);
+      setConfirmationOperation(null);
     },
   });
   const result = getOperationsList(operationsQuery.data?.operations ?? [], filter, deferredSearch);
@@ -113,7 +114,7 @@ export function OperationsPage() {
       {operationsQuery.isLoading && <LoadingState label="Operasyonlar yükleniyor…" />}
       {operationsQuery.error && <ErrorState message={operationsQuery.error.message} onAction={() => operationsQuery.refetch()} />}
       {bookingQuery.error && <ErrorState className="mb-4" message={<>Rezervasyon detayı açılamadı: {bookingQuery.error.message}</>} onAction={() => bookingQuery.refetch()} />}
-      {actionMutation.error && !noShowOperation && !checkoutOperation && <ErrorState className="mb-4" message={<>İşlem tamamlanamadı: {actionMutation.error.message}</>} actionLabel="Kapat" onAction={() => actionMutation.reset()} />}
+      {actionMutation.error && !noShowOperation && !confirmationOperation && <ErrorState className="mb-4" message={<>İşlem tamamlanamadı: {actionMutation.error.message}</>} actionLabel="Kapat" onAction={() => actionMutation.reset()} />}
 
       {!operationsQuery.isLoading && !operationsQuery.error && result.items.length > 0 && <div className="grid gap-3 lg:grid-cols-2">
         {result.items.map((operation) => {
@@ -161,7 +162,7 @@ export function OperationsPage() {
                     loading={isActionPending && actionMutation.variables?.action === "check-in"}
                     disabled={checkInBlocked || actionMutation.isPending}
                     title={checkInBlocked ? "Check-in için tüm konaklayanların kimlik bilgileri tamamlanmalıdır." : undefined}
-                    onClick={() => { actionMutation.reset(); actionMutation.mutate({ bookingId: operation.bookingId, version: operation.version, action: "check-in" }); }}
+                    onClick={() => { actionMutation.reset(); setConfirmationAction("check-in"); setConfirmationOperation(operation); }}
                   ><LogIn size={14} />Check-in yap</Button>
                   <Button type="button" size="sm" variant="secondary" disabled={actionMutation.isPending} onClick={() => { actionMutation.reset(); setNoShowOperation(operation); }}><UserX size={14} />Gelmedi</Button>
                 </> : <Button
@@ -171,11 +172,8 @@ export function OperationsPage() {
                   disabled={actionMutation.isPending}
                   onClick={() => {
                     actionMutation.reset();
-                    if (requiresCheckoutBalanceConfirmation(operation)) {
-                      setCheckoutOperation(operation);
-                      return;
-                    }
-                    actionMutation.mutate({ bookingId: operation.bookingId, version: operation.version, action: "check-out" });
+                    setConfirmationAction("check-out");
+                    setConfirmationOperation(operation);
                   }}
                 ><LogOut size={14} />Check-out yap</Button>}
                 <Button type="button" size="sm" variant="ghost" loading={isOpening} disabled={actionMutation.isPending} onClick={() => setSelectedBookingId(operation.bookingId)}>Detay<ChevronRight size={14} /></Button>
@@ -206,16 +204,19 @@ export function OperationsPage() {
         }}
       />
       <CheckoutConfirmationDialog
-        guestName={checkoutOperation?.primaryGuestName ?? "Misafir"}
+        action={confirmationAction}
+        guestName={confirmationOperation?.primaryGuestName ?? "Misafir"}
+        confirmationCode={confirmationOperation?.confirmationCode ?? "—"}
+        roomNames={confirmationOperation?.roomNames ?? []}
         isEarlyCheckout={false}
-        folioSummary={checkoutOperation ? getOperationFolioSummary(checkoutOperation) : null}
-        open={Boolean(checkoutOperation)}
+        folioSummary={confirmationOperation && confirmationAction === "check-out" ? getOperationFolioSummary(confirmationOperation) : null}
+        open={Boolean(confirmationOperation)}
         isPending={actionMutation.isPending}
         errorMessage={actionMutation.error?.message}
-        onOpenChange={(nextOpen) => { if (!nextOpen) { actionMutation.reset(); setCheckoutOperation(null); } }}
+        onOpenChange={(nextOpen) => { if (!nextOpen) { actionMutation.reset(); setConfirmationOperation(null); } }}
         onConfirm={() => {
-          if (!checkoutOperation) return;
-          actionMutation.mutate({ bookingId: checkoutOperation.bookingId, version: checkoutOperation.version, action: "check-out" });
+          if (!confirmationOperation || actionMutation.isPending) return;
+          actionMutation.mutate({ bookingId: confirmationOperation.bookingId, version: confirmationOperation.version, action: confirmationAction });
         }}
       />
     </PageContainer>
