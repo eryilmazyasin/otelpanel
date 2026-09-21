@@ -14,7 +14,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: "demo@otelpanel.local", password: "Demo1234!" },
+    defaultValues: { username: "", password: "" },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -56,7 +56,6 @@ export function LoginPage() {
           </label>
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <Button className="mt-2 w-full" loading={isSubmitting}>Giriş yap</Button>
-          <p className="mt-5 text-center text-xs text-slate-400">Demo bilgileri formda hazırdır.</p>
         </form>
       </section>
     </main>

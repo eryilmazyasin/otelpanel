@@ -32,12 +32,27 @@ pnpm db:seed
 pnpm dev
 ```
 
+`pnpm db:seed` yalnızca geliştirme/test verisi içindir; `NODE_ENV=production` ile açıkça reddedilir.
+İlk canlı kurulumda boş veritabanı migration'ları aldıktan sonra owner hesabını tek seferlik oluşturun. Değerleri `.env` içine kalıcı olarak yazmak yerine yalnız komut sürecine verin; parola hiçbir çıktıda gösterilmez:
+
+```bash
+OTELPANEL_BOOTSTRAP_TENANT_NAME="İşletme adı" \
+OTELPANEL_BOOTSTRAP_PROPERTY_NAME="Tesis adı" \
+OTELPANEL_BOOTSTRAP_OWNER_NAME="Sahip adı" \
+OTELPANEL_BOOTSTRAP_OWNER_USERNAME="owner@example.com" \
+pnpm db:bootstrap-owner
+```
+
+`OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` komuttan önce deployment secret manager üzerinden environment'a aktarılmalıdır; parolayı doğrudan komut satırına yazmayın. Yerel ve kontrollü kurulumda parolayı shell geçmişine düşürmeden `read -s OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` ile okuyup ardından `export OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` kullanabilirsiniz. İşlemden sonra değişkeni `unset OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` ile temizleyin.
+
+`OTELPANEL_BOOTSTRAP_TIMEZONE`, `OTELPANEL_BOOTSTRAP_CURRENCY` ve `OTELPANEL_BOOTSTRAP_BUSINESS_DAY_CUTOFF` isteğe bağlıdır; varsayılanlar sırasıyla `Europe/Istanbul`, `TRY` ve `04:00`'dır. Komut yalnızca hiç tenant bulunmayan veritabanında çalışır; ikinci çalıştırma ve eşzamanlı yarış güvenli biçimde hata verir. Parola en az 12 karakter olmalı ve büyük harf, küçük harf ve rakam içermelidir.
+
 `INTEGRATION_CREDENTIAL_ENCRYPTION_KEY`, tesis entegrasyon anahtarlarını
 şifrelemek için kullanılan sistem anahtarıdır. Geliştirme ve test ortamlarında
 alan boş bırakılırsa mevcut `PII_ENCRYPTION_KEY` yeniden kullanılır; production
 ortamında ise ayrı bir değer zorunludur.
 
-Seed işleminden sonra demo girişi:
+Geliştirme seed işleminden sonra demo girişi:
 
 ```text
 Kullanıcı adı: demo@otelpanel.local

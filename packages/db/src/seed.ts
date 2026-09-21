@@ -2,6 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { eq } from "drizzle-orm";
 
 import { createDatabase } from "./client.js";
+import { assertSeedAllowed } from "./seed-policy.js";
 import {
   properties,
   propertyMemberships,
@@ -14,6 +15,8 @@ import {
 } from "./schema.js";
 
 const databaseUrl = process.env.DATABASE_ADMIN_URL;
+
+assertSeedAllowed(process.env.NODE_ENV);
 
 if (!databaseUrl) {
   throw new Error("DATABASE_ADMIN_URL is required");
