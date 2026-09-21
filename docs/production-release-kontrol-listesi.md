@@ -9,6 +9,7 @@ Bu liste production'a her sürüm öncesinde sırayla uygulanır. Bir madde baş
 - `pnpm security:audit` bilinen yüksek önem dereceli açık raporlamaz.
 - Yeni migration SQL'i veri kaybı, uzun tablo kilidi ve geriye uyumluluk açısından incelenir.
 - Production secret'ları repository dışında yönetilir; örnek veya development parolaları kullanılmaz.
+- İlk canlı kurulumda `pnpm db:bootstrap-owner` yalnızca boş veritabanında, CLI'ye özel geçici environment değerleriyle bir kez çalıştırılır; demo seed production'da çalıştırılmaz.
 
 ## 2. Yedek ve geri yükleme kapısı
 
