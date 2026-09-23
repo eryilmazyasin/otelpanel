@@ -9,6 +9,7 @@ Bu belge, sürüm doğrulama ve PostgreSQL yedekleme işlemlerini hatırlamak i�
 | Her pull request ve `main` güncellemesi | CI otomatik olarak `pnpm verify:release` çalıştırır. |
 | Her manuel production yayını öncesi | `pnpm verify:release` çalıştırılır. |
 | Tek VPS pilot kurulumunda her gün | `otelpanel-backup.timer` yerel PostgreSQL arşivi üretir; sonuç sistemd günlüğünden izlenir. |
+| Tek VPS pilot kurulumunda her 10 dakikada | `otelpanel-health-check.timer` API erişimini, disk doluluğunu ve yedek yaşını kontrol eder; hata sistemd günlüğüne yazılır. |
 | Tek VPS pilot migration'ı öncesi | `sudo systemctl start otelpanel-backup.service` ile yeni yerel yedek alınır ve servis sonucu doğrulanır. |
 | Diğer ortamlarda migration öncesi | `pnpm db:backup` ile yeni yedek alınır. |
 | Tek VPS pilot kurulumunda ayda bir | `otelpanel-restore-check.timer` en son yerel arşivi geçici veritabanına geri yükleyip doğrular. |

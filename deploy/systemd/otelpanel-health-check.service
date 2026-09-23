@@ -1,0 +1,8 @@
+[Unit]
+Description=Check OtelPanel API, local backup age and disk usage
+
+[Service]
+Type=oneshot
+Environment=BACKUP_DIR=/var/lib/otelpanel/backups
+Environment=MONITOR_HEALTH_URL=http://127.0.0.1/health/ready
+ExecStart=/usr/bin/bash /opt/otelpanel/deploy/scripts/check-vps-health.sh

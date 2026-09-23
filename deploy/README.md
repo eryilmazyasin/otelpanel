@@ -50,13 +50,18 @@ sudo install -m 644 deploy/systemd/otelpanel-backup.service /etc/systemd/system/
 sudo install -m 644 deploy/systemd/otelpanel-backup.timer /etc/systemd/system/
 sudo install -m 644 deploy/systemd/otelpanel-restore-check.service /etc/systemd/system/
 sudo install -m 644 deploy/systemd/otelpanel-restore-check.timer /etc/systemd/system/
+sudo install -m 644 deploy/systemd/otelpanel-health-check.service /etc/systemd/system/
+sudo install -m 644 deploy/systemd/otelpanel-health-check.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start otelpanel-backup.service
 sudo systemctl start otelpanel-restore-check.service
-sudo systemctl enable --now otelpanel-backup.timer otelpanel-restore-check.timer
+sudo systemctl start otelpanel-health-check.service
+sudo systemctl enable --now otelpanel-backup.timer otelpanel-restore-check.timer otelpanel-health-check.timer
 ```
 
-İlk çalıştırmadan sonra `sudo systemctl status otelpanel-backup.service otelpanel-restore-check.service` ve `sudo journalctl -u otelpanel-backup.service -u otelpanel-restore-check.service` ile sonucu kontrol edin. Zamanlayıcıları `systemctl list-timers 'otelpanel-*'` ile doğrulayın. Aylık test, geçici veritabanı için canlı veritabanının en az iki katı boş alan görmezse güvenli şekilde durur. Yedekler otomatik temizlenmediğinden disk doluluk alarmı eklenene kadar kapasiteyi düzenli kontrol etmek gerekir. Başarısız sistemd işi tek başına e-posta veya telefon bildirimi üretmez.
+İlk çalıştırmadan sonra `sudo systemctl status otelpanel-backup.service otelpanel-restore-check.service otelpanel-health-check.service` ve `sudo journalctl -u otelpanel-backup.service -u otelpanel-restore-check.service -u otelpanel-health-check.service` ile sonucu kontrol edin. Zamanlayıcıları `systemctl list-timers 'otelpanel-*'` ile doğrulayın. Aylık test, geçici veritabanı için canlı veritabanının en az iki katı boş alan görmezse güvenli şekilde durur.
+
+Sağlık kontrolü her 10 dakikada bir VPS'nin `127.0.0.1` adresindeki `/health/ready` endpoint'ini, kök/yedek disk kullanımını (%85 sınırı) ve en son yerel yedeğin 36 saatten eski olmamasını denetler. Bunun için VPS'te `curl` bulunmalıdır; Nginx'in varsayılan HTTP sunucusu API'ye yönlenmelidir. Bir kontrol başarısız olursa servis başarısız görünür ve neden `journalctl -u otelpanel-health-check.service` içinde yazılır. **Bu yerel kayıt, kendiliğinden e-posta/telefon bildirimi değildir ve VPS tamamen kapanırsa çalışmaz.** Yedekler otomatik temizlenmediğinden kapasiteyi ayrıca düzenli gözden geçirin.
 
 ## Deploy
 

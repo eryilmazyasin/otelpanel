@@ -187,7 +187,7 @@ pnpm db:studio
 
 Şema değişikliklerinde önce Drizzle şeması güncellenir, sonra migration üretilir ve üretilen SQL incelenir. Mevcut veriyi etkileyen migration'lar uygulanmadan önce etkisi ayrıca değerlendirilir.
 
-Tek VPS production kurulumundaki günlük yerel yedek ve aylık geri yükleme zamanlayıcılarının kurulumu ve sınırları [`deploy/README.md`](../deploy/README.md) içinde belgelenmiştir. Geliştirme için kullanılan `pnpm db:backup` ve `pnpm db:restore:verify` komutları değişmemiştir.
+Tek VPS production kurulumundaki günlük yerel yedek, aylık geri yükleme ve 10 dakikalık yerel sağlık kontrolü zamanlayıcılarının kurulumu ve sınırları [`deploy/README.md`](../deploy/README.md) içinde belgelenmiştir. Geliştirme için kullanılan `pnpm db:backup` ve `pnpm db:restore:verify` komutları değişmemiştir.
 
 ## Güncelleme kuralı
 
