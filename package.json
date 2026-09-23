@@ -24,6 +24,7 @@
     "db:migrate": "pnpm --filter @otelpanel/db migrate",
     "db:seed": "pnpm --filter @otelpanel/db seed",
     "db:bootstrap-owner": "pnpm --filter @otelpanel/db bootstrap-owner",
+    "db:provision-customer": "pnpm --filter @otelpanel/db provision-customer",
     "db:backup": "bash deploy/scripts/backup-postgres.sh",
     "db:restore:verify": "bash deploy/scripts/verify-restore.sh"
   },

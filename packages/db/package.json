@@ -19,12 +19,13 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:integration": "node --env-file=../../.env ./node_modules/vitest/vitest.mjs run src/rls.integration.test.ts",
+    "test:integration": "node --env-file=../../.env ./node_modules/vitest/vitest.mjs run src/rls.integration.test.ts src/provision-customer.integration.test.ts",
     "generate": "drizzle-kit generate",
     "studio": "node --env-file=../../.env ./node_modules/drizzle-kit/bin.cjs studio --config=drizzle.config.ts",
     "migrate": "tsx --env-file=../../.env src/migrate.ts",
     "seed": "tsx --env-file=../../.env src/seed.ts",
-    "bootstrap-owner": "tsx --env-file=../../.env src/bootstrap-owner.ts"
+    "bootstrap-owner": "tsx --env-file=../../.env src/bootstrap-owner.ts",
+    "provision-customer": "tsx --env-file=../../.env src/provision-customer.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

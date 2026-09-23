@@ -47,6 +47,18 @@ pnpm db:bootstrap-owner
 
 `OTELPANEL_BOOTSTRAP_TIMEZONE`, `OTELPANEL_BOOTSTRAP_CURRENCY` ve `OTELPANEL_BOOTSTRAP_BUSINESS_DAY_CUTOFF` isteğe bağlıdır; varsayılanlar sırasıyla `Europe/Istanbul`, `TRY` ve `04:00`'dır. Komut yalnızca hiç tenant bulunmayan veritabanında çalışır; ikinci çalıştırma ve eşzamanlı yarış güvenli biçimde hata verir. Parola en az 12 karakter olmalı ve büyük harf, küçük harf ve rakam içermelidir.
 
+İlk kurulumdan sonra yeni bir müşteri yalnız operatör tarafından aşağıdaki tekrar çalıştırılabilir komutla açılır. Her müşteri tenant'ı tam olarak bir tesisle birlikte oluşturulur; bu komut mevcut müşteriye ikinci tesis eklemez ve oda tipi/oda oluşturmaz. Aynı tenant slug'ı veya global kullanıcı adı/e-posta zaten varsa işlem hata verir ve transaction geri alınır:
+
+```bash
+OTELPANEL_PROVISION_TENANT_NAME="İşletme adı" \
+OTELPANEL_PROVISION_PROPERTY_NAME="Tesis adı" \
+OTELPANEL_PROVISION_OWNER_NAME="Sahip adı" \
+OTELPANEL_PROVISION_OWNER_USERNAME="owner@example.com" \
+pnpm db:provision-customer
+```
+
+`OTELPANEL_PROVISION_OWNER_PASSWORD` deployment secret manager üzerinden komut ortamına aktarılmalıdır; bunu komut satırına yazmayın. `OTELPANEL_PROVISION_TIMEZONE`, `OTELPANEL_PROVISION_CURRENCY` ve `OTELPANEL_PROVISION_BUSINESS_DAY_CUTOFF` isteğe bağlıdır ve bootstrap ile aynı varsayılanları kullanır. Başarılı çıktıda yalnız tenant, tesis ve sahip kimlikleri görünür; parola veya veritabanı bağlantı bilgisi yazdırılmaz.
+
 `INTEGRATION_CREDENTIAL_ENCRYPTION_KEY`, tesis entegrasyon anahtarlarını
 şifrelemek için kullanılan sistem anahtarıdır. Geliştirme ve test ortamlarında
 alan boş bırakılırsa mevcut `PII_ENCRYPTION_KEY` yeniden kullanılır; production
