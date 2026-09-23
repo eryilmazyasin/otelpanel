@@ -35,7 +35,7 @@ export function ForcedPasswordChangeDialog() {
                 <Dialog.Description className="mt-1 text-sm leading-6 text-slate-500">Geçici parolanızla giriş yaptınız. Devam etmek için kişisel parolanızı belirleyin.</Dialog.Description>
               </div>
             </div>
-            <Button type="button" variant="secondary" onClick={() => { void endSession(); }}><LogOut size={16} />Çıkış yap</Button>
+            <Button type="button" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => { void endSession(); }}><LogOut size={16} />Çıkış yap</Button>
           </div>
           <div className="mt-5">
             <PasswordChangeForm notice={requiredPasswordChangeNotice} onSuccess={() => { void endSession(); }} />
