@@ -3,10 +3,11 @@
 ## İlk kurulum
 
 1. `.env.production.example` dosyasını yalnız şablon olarak kullanın. Gerçek değerleri repository dışında, yalnız yöneticinin okuyabildiği `/etc/otelpanel/production.env` gibi mutlak bir yolda tutun. `APP_ENV_FILE` bu dosyanın mutlak yolu olmalıdır. `PUBLIC_API_URL`, `PANEL_ORIGIN` ve `deploy/nginx.conf` içindeki iki `server_name` değerini gerçek domainlerle eşleştirin.
-2. `otelpanel_app` rol parolasını production secret'ıyla eşleştirin; repository'deki geliştirme parolasını kullanmayın.
+2. `openssl rand -hex 32` ile 64 haneli bir değer üretip `POSTGRES_APP_PASSWORD` alanına koyun; aynı değeri `DATABASE_URL` içindeki `otelpanel_app` parolası olarak kullanın. Geliştirme parolasını kullanmayın ve gerçek secret'ı repository'ye yazmayın.
 3. `docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml build` çalıştırın. Sonraki tüm production Compose komutlarında aynı `--env-file` yolunu kullanın; aksi halde Compose bu dosyayı otomatik yüklemez.
-4. API image'ı ile migration'ı tek seferlik yönetim işi olarak çalıştırın.
-5. Servisleri başlatın ve `/health/ready` kontrolünü doğrulayın.
+4. `docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml up -d postgres` ile veritabanını başlatın. Production'a özel init script, **yalnız boş veri dizininin ilk açılışında** kısıtlı `otelpanel_app` rolünü oluşturur. Rolün migration'dan önce oluşması gerekir; mevcut PostgreSQL volume'ünde init script tekrar çalışmaz. Parola değişimi için volume silmeyin, mevcut rolü ayrı bir yönetim işlemiyle güncelleyin.
+5. API image'ı ile migration'ı tek seferlik yönetim işi olarak çalıştırın.
+6. Servisleri başlatın ve `/health/ready` kontrolünü doğrulayın.
 
 ## Yedekleme
 
