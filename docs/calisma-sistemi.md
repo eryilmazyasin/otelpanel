@@ -195,6 +195,7 @@ Mevcut davranış:
 - Durum sayaçları seçili arama ve tarih kapsamındaki kayıtları gösterir; seçili durum yalnızca liste sonuçlarını daraltır.
 - İsteğe bağlı başlangıç ve bitiş tarihleri, seçilen takvim günlerinden en az birinde konaklama kaydı bulunan rezervasyonları getirir. Check-out günü envantere dahil olmadığı için yalnızca o gün çıkış yapan kayıt o günün konaklama sonucuna dahil edilmez.
 - Sonuçlar bir sayfada en fazla 25 kayıt olacak şekilde API tarafından sayfalanır; tüm rezervasyonlar tek istekte yüklenmez.
+- Açık rezervasyon listesi, seçili filtre ve sayfayı koruyarak yaklaşık 30 saniyede bir yenilenir. Başka kullanıcının değişikliği anlık bildirimle değil, sonraki yenilemede görünür.
 - Liste oluşturulma zamanı, giriş tarihi veya çıkış tarihine göre artan ya da azalan yönde sıralanabilir. Çok odalı rezervasyonda giriş sıralaması en erken oda girişini, çıkış sıralaması en geç oda çıkışını esas alır.
 - Arama, durum, kaynak, konaklama veya planlanan giriş tarih aralığı, sıralama ve sayfa seçimi URL parametrelerinde tutulur; sayfa yenilendiğinde veya tarayıcı geri/ileri düğmeleri kullanıldığında aynı liste görünümü geri yüklenir.
 - Durum seçenekleri, arama ve `Filtreler` aksiyonu tek araç çubuğunda gösterilir. Durum chip'leri yalnız yeterli alan bulunan geniş ekranlarda birlikte görünür; daha dar genişliklerde yatay kaydırma oluşturmadan sayaçları içeren kompakt durum seçicisine dönüşür. Konaklama tarihleri, kaynak ve sıralama listeyi aşağı itmeyen bir popover içinde düzenlenir; düğmedeki sayaç tüm aktif filtrelerin sayısını belirtir. Akıştan uygulanan planlanan giriş ve çıkış tarihleri popover içinde ayrı ayrı kaldırılabilir; `Tümünü temizle` yalnız popover içinde ve aktif filtre varken gösterilir.
@@ -232,8 +233,9 @@ Manuel test:
 24. Durum veya arama filtresi uygulayın; seçimin aynı araç çubuğunda görünür kaldığını kontrol edin. `Filtreler` popover'ından kaynak, sıralama ve konaklama tarihi seçip düğmedeki sayacı doğrulayın.
 25. Özet kartından planlanan giriş veya çıkış filtresi uygulayın; popover içindeki ilgili etiketi kaldırınca yalnız bu ölçütün temizlendiğini ve listenin ilk sayfaya döndüğünü kontrol edin.
 26. Birden fazla ölçüt etkinken `Filtreler` popover'ındaki `Tümünü temizle` seçeneğini kullanın; listenin ilk sayfada varsayılan görünümüne döndüğünü ve araç çubuğunun yer değiştirmediğini doğrulayın.
+27. İki kullanıcıyla aynı tesisin rezervasyon listesini açın. Bir kullanıcı kayıt oluşturduğunda veya durumunu değiştirdiğinde diğer kullanıcının açık listesinin, seçili filtre ve sayfa korunarak yaklaşık 30 saniye içinde güncellendiğini kontrol edin.
 
-Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gelen yeni rezervasyonlar oluşturabilir; kaynak bilgisi listede ve detayda okunur. Tüm rezervasyonlar yükü sınırlı bir listede aranıp durum, kaynak ve konaklama tarihine göre filtrelenebilir; liste durumu paylaşılabilir URL'de korunur ve sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
+Beklenen sonuç: Yetkili kullanıcı kaynağı varsayılan olarak doğrudan gelen yeni rezervasyonlar oluşturabilir; kaynak bilgisi listede ve detayda okunur. Tüm rezervasyonlar yükü sınırlı bir listede aranıp durum, kaynak ve konaklama tarihine göre filtrelenebilir; liste durumu paylaşılabilir URL'de korunur ve açık ekranda yaklaşık 30 saniyede bir yenilenir. Sonuçtan mevcut detay ile yeni rezervasyon akışlarına erişilebilir.
 
 ### CS-RES-007 — Yaklaşan rezervasyon özeti
 

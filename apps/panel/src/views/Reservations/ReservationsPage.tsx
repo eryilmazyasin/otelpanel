@@ -97,6 +97,7 @@ export function ReservationsPage() {
       return apiRequest<ReservationListResponse>(`/bookings/search?${params.toString()}`);
     },
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const upcomingSummaryQuery = useQuery({
     queryKey: ["bookings", "upcoming-summary", propertyId],
