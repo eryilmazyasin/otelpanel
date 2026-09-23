@@ -16,6 +16,7 @@ import {
   extendBookingStaySchema,
   getBusinessDate,
   moveBookingRoomSchema,
+  noShowBookingActionSchema,
   reservationListQuerySchema,
   shortenBookingStaySchema,
   upcomingBookingSummaryQuerySchema,
@@ -52,6 +53,7 @@ import {
 import { assertBookingActionDate, assertBookingTransition, assertGuestIdentitiesComplete, calculateNights, getBookingOperation } from "../domain/booking-state.js";
 import { getDailyOccupancyTotals } from "../domain/daily-occupancy.js";
 import { getFolioBalance, shouldCloseDepartedFolio } from "../domain/folio-balance.js";
+import { getFolioDispositionSummary } from "../domain/folio-disposition.js";
 import { normalizeRateSource, resolveBookingRoomPricing } from "../domain/booking-pricing.js";
 import { quoteSeasonalRate } from "../domain/seasonal-rates.js";
 import { getCustomerEmailLockKey, getCustomerIdentityLockKey, normalizeCustomerEmail, normalizeCustomerName, normalizeCustomerPhone } from "../domain/customer-profile.js";
@@ -1880,7 +1882,8 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
     app.post(path, async (request) => {
       requireRoles(request, ["owner", "manager", "reception"]);
       const cancellationInput = targetStatus === "cancelled" ? cancelBookingActionSchema.parse(request.body) : null;
-      const input = cancellationInput ?? bookingActionSchema.parse(request.body);
+      const noShowInput = targetStatus === "no_show" ? noShowBookingActionSchema.parse(request.body) : null;
+      const input = cancellationInput ?? noShowInput ?? bookingActionSchema.parse(request.body);
       const bookingId = (request.params as { bookingId: string }).bookingId;
       const idempotencyKey = requireIdempotencyKey(request);
       const hash = createRequestHash({ bookingId, targetStatus, ...input });
@@ -1909,7 +1912,7 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
         if (!current) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
         if (current.version !== input.version) throw new AppError(409, "VERSION_CONFLICT", "Rezervasyon başka bir kullanıcı tarafından güncellendi.");
         assertBookingTransition(current.status, targetStatus);
-        let checkoutFolioMetadata: Record<string, string | boolean> | undefined;
+        let actionFolioMetadata: Record<string, string | boolean | number> | undefined;
 
         if (targetStatus === "checked_in") {
           const stayingGuests = await tx.select({
@@ -1999,7 +2002,39 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
             isClosed: isFolioClosed,
             updatedAt: new Date(),
           }).where(eq(folios.id, checkoutFolio.id));
-          checkoutFolioMetadata = { folioBalanceMinor: checkoutFolioBalance.toString(), folioClosed: isFolioClosed };
+          actionFolioMetadata = { folioBalanceMinor: checkoutFolioBalance.toString(), folioClosed: isFolioClosed };
+        }
+
+        if (targetStatus === "cancelled" || targetStatus === "no_show") {
+          const [actionFolio] = await tx.select().from(folios).where(eq(folios.bookingId, bookingId)).for("update").limit(1);
+          if (!actionFolio) throw new AppError(404, "NOT_FOUND", "Rezervasyon folyosu bulunamadı.");
+          const actionFolioEntries = await tx.select().from(folioEntries).where(eq(folioEntries.folioId, actionFolio.id));
+          const folioDisposition = cancellationInput?.folioDisposition ?? noShowInput?.folioDisposition;
+          if (!folioDisposition) throw new AppError(400, "VALIDATION_ERROR", "Folyo işlemi seçimi zorunludur.");
+          const disposition = getFolioDispositionSummary(actionFolioEntries, folioDisposition);
+          if (disposition.activeRoomCharges.length > 0) {
+            await tx.insert(folioEntries).values(disposition.activeRoomCharges.map((entry) => ({
+              tenantId: request.auth.tenantId,
+              propertyId: current.propertyId,
+              folioId: actionFolio.id,
+              type: "reversal" as const,
+              amountMinor: entry.amountMinor,
+              description: `${entry.description} iptali`,
+              category: "room",
+              reversesEntryId: entry.id,
+              createdBy: request.auth.userId,
+            })));
+          }
+          const resultingBalanceMinor = disposition.resultingBalanceMinor;
+          const isFolioClosed = resultingBalanceMinor === 0n;
+          await tx.update(folios).set({ isClosed: isFolioClosed, updatedAt: new Date() }).where(eq(folios.id, actionFolio.id));
+          actionFolioMetadata = {
+            folioDisposition,
+            reversedRoomChargeCount: disposition.reversedCount,
+            reversedRoomChargeAmountMinor: disposition.reversedAmountMinor.toString(),
+            resultingBalanceMinor: resultingBalanceMinor.toString(),
+            folioClosed: isFolioClosed,
+          };
         }
 
         await tx.insert(auditLogs).values({
@@ -2009,7 +2044,9 @@ const bookingRoutes: FastifyPluginAsync = async (app) => {
           action: `booking.${targetStatus}`,
           entityType: "booking",
           entityId: bookingId,
-          metadata: cancellationInput ? { cancellationReason: cancellationInput.cancellationReason } : checkoutFolioMetadata,
+          metadata: cancellationInput
+            ? { cancellationReason: cancellationInput.cancellationReason, ...actionFolioMetadata }
+            : actionFolioMetadata,
         });
         await tx.insert(outboxEvents).values({
           tenantId: request.auth.tenantId,

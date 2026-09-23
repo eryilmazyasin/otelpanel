@@ -1,13 +1,14 @@
 import type { z } from "zod";
 
-import type { CancellationReason, RoomOutOfService } from "@otelpanel/contracts";
+import type { CancellationReason, FolioDisposition, RoomOutOfService } from "@otelpanel/contracts";
 
 import type { Booking, CalendarSelection, CalendarView, Room } from "../../types.js";
 import type { bookingStayFormSchema, reservationFormSchema } from "./reservationForm.js";
 
 export type BookingActionInput =
-  | { action: "check-in" | "check-out" | "no-show" }
-  | { action: "cancel"; cancellationReason: CancellationReason; cancellationNote?: string };
+  | { action: "check-in" | "check-out" }
+  | { action: "no-show"; folioDisposition: FolioDisposition }
+  | { action: "cancel"; cancellationReason: CancellationReason; cancellationNote?: string; folioDisposition: FolioDisposition };
 
 export type CalendarHeaderProps = {
   onNew: () => void;

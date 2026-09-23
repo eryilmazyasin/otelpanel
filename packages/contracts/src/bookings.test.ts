@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingSourceSchema, cancelBookingActionSchema, createBookingSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, reservationListItemSchema, reservationListQuerySchema, shortenBookingStaySchema, upcomingBookingSummarySchema } from "./bookings.js";
+import { bookingSourceSchema, cancelBookingActionSchema, createBookingSchema, dailyOperationsSummarySchema, extendBookingStaySchema, moveBookingRoomSchema, noShowBookingActionSchema, reservationListItemSchema, reservationListQuerySchema, shortenBookingStaySchema, upcomingBookingSummarySchema } from "./bookings.js";
 
 describe("bookingSourceSchema", () => {
   it("uses direct by default and rejects unsupported sources", () => {
@@ -30,7 +30,8 @@ describe("bookingSourceSchema", () => {
 
 describe("cancelBookingActionSchema", () => {
   it("requires a cancellation reason", () => {
-    expect(cancelBookingActionSchema.safeParse({ version: 1 }).success).toBe(false);
+    expect(cancelBookingActionSchema.safeParse({ version: 1, folioDisposition: "keep_room_charges" }).success).toBe(false);
+    expect(cancelBookingActionSchema.safeParse({ version: 1, cancellationReason: "guest_request" }).success).toBe(false);
   });
 
   it("accepts a known reason and trims the optional note", () => {
@@ -38,10 +39,12 @@ describe("cancelBookingActionSchema", () => {
       version: 2,
       cancellationReason: "guest_request",
       cancellationNote: "  Misafir telefonla iptal etti.  ",
+      folioDisposition: "keep_room_charges",
     })).toEqual({
       version: 2,
       cancellationReason: "guest_request",
       cancellationNote: "Misafir telefonla iptal etti.",
+      folioDisposition: "keep_room_charges",
     });
   });
 
@@ -50,7 +53,18 @@ describe("cancelBookingActionSchema", () => {
       version: 1,
       cancellationReason: "other",
       cancellationNote: "a".repeat(501),
+      folioDisposition: "keep_room_charges",
     }).success).toBe(false);
+  });
+});
+
+describe("noShowBookingActionSchema", () => {
+  it("requires an explicit folio disposition", () => {
+    expect(noShowBookingActionSchema.safeParse({ version: 1 }).success).toBe(false);
+    expect(noShowBookingActionSchema.parse({ version: 1, folioDisposition: "reverse_room_charges" })).toEqual({
+      version: 1,
+      folioDisposition: "reverse_room_charges",
+    });
   });
 });
 

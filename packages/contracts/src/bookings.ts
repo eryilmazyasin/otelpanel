@@ -105,6 +105,16 @@ export const bookingActionSchema = z.object({
   version: z.number().int().positive(),
 });
 
+export const folioDispositionSchema = z.enum([
+  "reverse_room_charges",
+  "keep_room_charges",
+]);
+export type FolioDisposition = z.infer<typeof folioDispositionSchema>;
+
+export const noShowBookingActionSchema = bookingActionSchema.extend({
+  folioDisposition: folioDispositionSchema,
+});
+
 export const extendBookingStaySchema = bookingActionSchema.extend({
   rooms: z.array(z.object({
     bookingRoomId: uuidSchema,
@@ -170,6 +180,7 @@ export const moveBookingRoomSchema = bookingActionSchema.extend({
 export const cancelBookingActionSchema = bookingActionSchema.extend({
   cancellationReason: cancellationReasonSchema,
   cancellationNote: z.string().trim().max(500, "İptal açıklaması en fazla 500 karakter olabilir.").optional(),
+  folioDisposition: folioDispositionSchema,
 });
 
 export const bookingListQuerySchema = z.object({

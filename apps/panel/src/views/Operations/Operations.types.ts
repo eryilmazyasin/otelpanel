@@ -1,14 +1,18 @@
-import type { BookingOperation } from "@otelpanel/contracts";
+import type { BookingOperation, FolioDisposition } from "@otelpanel/contracts";
 
 export type OperationsFilter = "all" | "overdue" | "arrivals" | "departures";
 
 export type OperationsPrintKind = "arrivals" | "departures";
 
-export type OperationQuickActionInput = {
+type OperationQuickActionBase = {
   bookingId: string;
   version: number;
-  action: "check-in" | "check-out" | "no-show";
 };
+
+export type OperationQuickActionInput = OperationQuickActionBase & (
+  | { action: "check-in" | "check-out" }
+  | { action: "no-show"; folioDisposition: FolioDisposition }
+);
 
 export type OperationsListResult = {
   items: BookingOperation[];

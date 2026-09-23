@@ -92,15 +92,18 @@ Mevcut davranış:
 - Yalnızca onaylanmış ve rezervasyona bağlı bütün odaların planlanan giriş tarihi gelmiş rezervasyonlar “Gelmedi” olarak işaretlenebilir.
 - Gelecek giriş tarihli rezervasyonda işlem panelde sunulmaz; backend de doğrudan işlem isteğini reddeder.
 - İşlem öncesinde etkilenecek oda sayısı ve oda adları gösterilir.
+- İşlem onayından önce oda ücretleri için iki seçenek sunulur: aktif oda ücretlerini bağlantılı `reversal` hareketleriyle terslemek veya oda ücretlerini korumak. Seçim yapılmadan işlem tamamlanamaz.
 - İşlem rezervasyonun tamamını `no_show` durumuna geçirir ve bağlı odaları yeni rezervasyonlar için müsaitliğe açar.
 - `no_show` son durumdur ve işlem geri alınamaz.
+- Tersleme seçilirse yalnızca daha önce terslenmemiş `room_charge` hareketleri etkilenir; ekstra, tahsilat ve iadeler korunur. Folyo bakiyesi sıfırsa kapanır, değilse açık kalır.
 
 Manuel test:
 
 1. Gelecek giriş tarihli onaylı bir rezervasyonu açın ve “Gelmedi” işleminin sunulmadığını kontrol edin.
 2. Giriş tarihi bugün veya geçmişte olan, birden fazla odalı onaylı rezervasyonu açın.
 3. “Gelmedi” seçeneğini açıp onay ekranındaki oda sayısını ve adlarını kontrol edin.
-4. İşlemi onaylayıp rezervasyon durumunu ve aynı tarihlerdeki oda müsaitliğini kontrol edin.
+4. Oda ücretlerini tersleme veya koruma seçeneklerinden birini seçmeden onay butonunun kapalı olduğunu kontrol edin; seçimi yapıp işlemi onaylayın.
+5. Rezervasyon durumunu, aynı tarihlerdeki oda müsaitliğini ve folyo bakiyesini kontrol edin.
 
 Beklenen sonuç: Gelecek rezervasyon değişmez; giriş tarihi gelmiş rezervasyonun tamamı “Gelmedi” olur ve bütün odaları müsaitliğe açılır.
 
@@ -389,7 +392,9 @@ Mevcut davranış:
 - Bir rezervasyonda üç oda varsa takvimde hangi oda kartından rezervasyon açılırsa açılsın “İptal et” işlemi üç odanın tamamını iptal eder ve serbest bırakır.
 - İptal onayı, etkilenecek oda sayısını ve oda adlarını işlem tamamlanmadan önce açıkça gösterir.
 - İptal nedeni zorunludur. İsteğe bağlı olarak en fazla 500 karakterlik iptal açıklaması girilebilir.
+- İptal onayında oda ücretleri için iki seçenek zorunludur: aktif oda ücretlerini bağlantılı `reversal` hareketleriyle terslemek veya oda ücretlerini korumak. Seçim yapılmadan iptal butonu etkinleşmez.
 - İptal nedeni, açıklaması, işlem zamanı ve işlemi yapan kullanıcı rezervasyonda saklanır. Neden, açıklama ve zaman iptal edilmiş rezervasyonun detayında gösterilir.
+- Tersleme seçilirse yalnızca daha önce terslenmemiş `room_charge` hareketleri etkilenir; ekstra, tahsilat ve iadeler korunur. Folyo bakiyesi sıfırsa kapanır, değilse açık kalır.
 - Takvim, aynı iptal rezervasyonunun her oda tahsisini ilgili oda satırında iptal rengiyle göstermeye devam eder.
 - Tek bir odayı rezervasyondan iptal etme şeklinde ayrı bir kısmi iptal işlemi mevcut değildir.
 
@@ -397,9 +402,9 @@ Manuel test:
 
 1. Bir ana misafire üç oda tahsis edilen rezervasyon oluşturun.
 2. Takvimde odalardan herhangi birindeki kartı açıp “İptal et” işlemini başlatın.
-3. Onay ekranında üç odanın adının gösterildiğini ve neden seçilmeden iptal butonunun etkinleşmediğini kontrol edin.
-4. Bir neden ve açıklama girerek rezervasyonu iptal edin.
-5. Rezervasyon detayındaki iptal bilgilerini, üç oda satırındaki kartların durumunu ve aynı tarihlerdeki müsaitliği kontrol edin.
+3. Onay ekranında üç odanın adının gösterildiğini, neden ve oda ücreti seçilmeden iptal butonunun etkinleşmediğini kontrol edin.
+4. Bir neden, açıklama ve oda ücreti kararını seçerek rezervasyonu iptal edin.
+5. Rezervasyon detayındaki iptal bilgilerini, üç oda satırındaki kartların durumunu, aynı tarihlerdeki müsaitliği ve folyo hareketlerini kontrol edin.
 
 Beklenen sonuç: Kapsam onay ekranında doğru gösterilir; neden olmadan işlem yapılamaz; iptal bilgileri rezervasyonda görünür; üç kart da iptal renginde görünür ve üç oda da yeni rezervasyon için müsait olur.
 
@@ -718,6 +723,8 @@ Mevcut davranış:
 - Sıfır olmayan bakiyeyle Takvim rezervasyon detayından veya Operasyon sayfasından check-out yapılırken bakiye türü ve tutarı gösterilir; kullanıcıya folyonun tahsilat veya ödeme iadesi için açık kalacağı bildirilir.
 - Check-out yapılmış rezervasyonun açık folyosuna yeni ekstra ücret eklenemez; yalnızca bakiyeyi sonuçlandıran tahsilat, ödeme iadesi ve mevcut ekstra ücret iptali işlemleri yapılabilir.
 - Check-out sonrasında açık kalan folyo bakiyesi sıfırlandığında otomatik kapanır.
+- İptal veya gelmedi işlemi sırasında oda ücretleri terslenebilir veya korunabilir; tersleme yalnızca aktif oda ücretleri için bağlantılı `reversal` hareketleri oluşturur, ekstra/tahsilat/iade hareketlerine dokunmaz.
+- İptal veya gelmedi durumundaki açık folyoya yeni ekstra eklenemez; ödeme alınabilir ve işletme sahibi/yönetici rolü iade yapabilir. Bakiye sıfırlandığında folyo otomatik kapanır.
 - Kapalı folyoya ek ücret, ödeme veya iade hareketi eklenemez.
 - Her folyo hareketinde hareket türü, işlem tarihi ve saati ile işlemi yapan kullanıcının adı gösterilir. Tarih ve saat tesisin kayıtlı saat dilimine göre biçimlendirilir.
 - Bir ekstra ücret iptal kaydı, bağlı olduğu orijinal ekstra ücretin açıklamasını gösterir.

@@ -214,7 +214,7 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
         createdAt: entryCreatedAt,
       }).returning();
       if (!entry) throw new AppError(500, "INTERNAL_ERROR", "Folyo hareketi oluşturulamadı.");
-      if (booking.status === "checked_out") {
+      if (booking.status === "checked_out" || booking.status === "cancelled" || booking.status === "no_show") {
         const updatedEntries = await tx.select({
           type: folioEntries.type,
           amountMinor: folioEntries.amountMinor,
@@ -314,7 +314,7 @@ const folioRoutes: FastifyPluginAsync = async (app) => {
       if (!reversal) throw new AppError(500, "INTERNAL_ERROR", "Ekstra ücret iptal kaydı oluşturulamadı.");
       const [booking] = await tx.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, folio.bookingId)).limit(1);
       if (!booking) throw new AppError(404, "NOT_FOUND", "Rezervasyon bulunamadı.");
-      if (booking.status === "checked_out" && shouldCloseDepartedFolio([...entries, reversal])) {
+      if ((booking.status === "checked_out" || booking.status === "cancelled" || booking.status === "no_show") && shouldCloseDepartedFolio([...entries, reversal])) {
         await tx.update(folios).set({ isClosed: true, updatedAt: new Date() }).where(eq(folios.id, folioId));
       }
       const response = { ...reversal, amountMinor: reversal.amountMinor.toString(), isReversed: false };

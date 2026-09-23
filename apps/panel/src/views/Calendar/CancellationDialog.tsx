@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CircleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { CancellationReason } from "@otelpanel/contracts";
+import type { CancellationReason, FolioDisposition } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
 import { Select } from "../../components/ui/Select.js";
@@ -12,11 +12,13 @@ import { cancellationReasonOptions } from "./cancellationReason.js";
 export function CancellationDialog({ booking, open, isPending, errorMessage, onOpenChange, onConfirm }: CancellationDialogProps) {
   const [cancellationReason, setCancellationReason] = useState<CancellationReason | "">("");
   const [cancellationNote, setCancellationNote] = useState("");
+  const [folioDisposition, setFolioDisposition] = useState<FolioDisposition | "">("");
 
   useEffect(() => {
     if (open) return;
     setCancellationReason("");
     setCancellationNote("");
+    setFolioDisposition("");
   }, [open]);
 
   const roomNames = booking.rooms.map((room) => room.roomName).join(", ");
@@ -48,9 +50,10 @@ export function CancellationDialog({ booking, open, isPending, errorMessage, onO
 
           <form className="mt-5 space-y-4" onSubmit={(event) => {
             event.preventDefault();
-            if (!cancellationReason) return;
+            if (!cancellationReason || !folioDisposition) return;
             onConfirm({
               cancellationReason,
+              folioDisposition,
               ...(cancellationNote.trim() ? { cancellationNote: cancellationNote.trim() } : {}),
             });
           }}>
@@ -77,10 +80,21 @@ export function CancellationDialog({ booking, open, isPending, errorMessage, onO
                 placeholder="İptalle ilgili kısa bir not ekleyin"
               />
             </label>
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-medium text-slate-600">Oda ücretleri</legend>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-700 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-50">
+                <input type="radio" name="cancellation-folio-disposition" value="reverse_room_charges" checked={folioDisposition === "reverse_room_charges"} onChange={() => setFolioDisposition("reverse_room_charges")} className="mt-0.5" />
+                <span><strong className="block font-medium text-slate-800">Oda ücretlerini kaldır</strong><span className="mt-0.5 block text-xs text-slate-500">Aktif oda ücretleri silinmeden, iptal kaydıyla dengelenir.</span></span>
+              </label>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-700 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-50">
+                <input type="radio" name="cancellation-folio-disposition" value="keep_room_charges" checked={folioDisposition === "keep_room_charges"} onChange={() => setFolioDisposition("keep_room_charges")} className="mt-0.5" />
+                <span><strong className="block font-medium text-slate-800">Oda ücretlerini koru</strong><span className="mt-0.5 block text-xs text-slate-500">Mevcut oda ücretleri folyoda bırakılır.</span></span>
+              </label>
+            </fieldset>
             {errorMessage && <p className="m-0 text-sm text-red-600">{errorMessage}</p>}
             <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
               <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={isPending}>Vazgeç</Button>
-              <Button type="submit" variant="danger" loading={isPending} disabled={!cancellationReason}>Rezervasyonu iptal et</Button>
+              <Button type="submit" variant="danger" loading={isPending} disabled={!cancellationReason || !folioDisposition}>Rezervasyonu iptal et</Button>
             </div>
           </form>
         </Dialog.Content>

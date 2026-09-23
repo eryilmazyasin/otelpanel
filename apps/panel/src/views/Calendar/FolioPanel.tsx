@@ -118,8 +118,8 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
           <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
         </div>
       </div>
-      {!folio.isClosed && bookingStatus === "checked_out" && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Konaklama tamamlandı. Folyo, bakiye sıfırlanana kadar tahsilat veya ödeme iadesi işlemlerine açık kalacaktır.</p>}
-      {!folio.isClosed && bookingStatus !== "cancelled" && (
+      {!folio.isClosed && ["checked_out", "cancelled", "no_show"].includes(bookingStatus) && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Rezervasyon sonlandırıldı. Folyo, bakiye sıfırlanana kadar tahsilat veya ödeme iadesi işlemlerine açık kalacaktır.</p>}
+      {!folio.isClosed && (
         <div className="grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
           <div className={cn(
             "grid gap-1 rounded-lg border border-slate-200 bg-white p-1 sm:col-span-2",
@@ -150,7 +150,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
       <CollapsibleSection
         title="Folyo hareketleri"
         summary={`${folio.entries.length} hareket`}
-        className={cn(!folio.isClosed && bookingStatus !== "cancelled" && "mt-4")}
+        className={cn(!folio.isClosed && "mt-4")}
         contentClassName="p-0"
       >
         {folio.entries.length === 0 ? <p className="m-0 px-3 py-5 text-center text-xs text-slate-500">Henüz folyo hareketi bulunmuyor.</p> : <div className="divide-y divide-slate-100 bg-white">

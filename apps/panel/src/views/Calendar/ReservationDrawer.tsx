@@ -289,6 +289,9 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
           cancellationReason: input.cancellationReason,
           cancellationNote: input.cancellationNote,
         } : {}),
+        ...((input.action === "cancel" || input.action === "no-show") ? {
+          folioDisposition: input.folioDisposition,
+        } : {}),
       }),
     }),
     onSuccess: async () => {
@@ -528,7 +531,7 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         isPending={actionMutation.isPending}
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) actionMutation.reset(); setNoShowDialogOpen(nextOpen); }}
-        onConfirm={() => actionMutation.mutate({ action: "no-show" })}
+        onConfirm={(input) => actionMutation.mutate({ action: "no-show", ...input })}
       />
       <CheckoutConfirmationDialog
         action={checkoutDialogAction}

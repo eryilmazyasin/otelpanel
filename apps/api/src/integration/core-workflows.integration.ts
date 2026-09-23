@@ -89,7 +89,11 @@ const runBookingAction = (bookingId: string, action: "cancel" | "no-show" | "che
   method: "POST",
   url: `/v1/bookings/${bookingId}/${action}`,
   headers: mutationHeaders(),
-  payload: action === "cancel" ? { version, cancellationReason: "guest_request" } : { version },
+  payload: action === "cancel"
+    ? { version, cancellationReason: "guest_request", folioDisposition: "keep_room_charges" }
+    : action === "no-show"
+      ? { version, folioDisposition: "keep_room_charges" }
+      : { version },
 });
 
 beforeAll(async () => {
@@ -626,6 +630,41 @@ describe("folio and cashier integration", () => {
       payload: { amountMinor: "100", description: "Geç ücret", category: "other" },
     });
     expect(closedCharge.statusCode).toBe(409);
+  });
+
+  it("closes a cancelled folio when reversing its final extra charge", async () => {
+    const booking = await createBooking([fixture.roomIds[2]], addDays(today, 10), addDays(today, 11), undefined, "10000");
+    expect(booking.response.statusCode).toBe(201);
+    const folioId = booking.body.data.folioId;
+
+    const charge = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/charges`,
+      headers: mutationHeaders(),
+      payload: { amountMinor: "500", description: "Minibar", category: "minibar" },
+    });
+    expect(charge.statusCode).toBe(201);
+    const chargeId = (charge.json() as { data: { id: string } }).data.id;
+
+    const cancelled = await app.inject({
+      method: "POST",
+      url: `/v1/bookings/${booking.body.data.id}/cancel`,
+      headers: mutationHeaders(),
+      payload: { version: booking.body.data.version, cancellationReason: "guest_request", folioDisposition: "reverse_room_charges" },
+    });
+    expect(cancelled.statusCode).toBe(200);
+
+    const reversal = await app.inject({
+      method: "POST",
+      url: `/v1/folios/${folioId}/entries/${chargeId}/reverse`,
+      headers: mutationHeaders(),
+      payload: { reason: "Yanlış eklenmiş" },
+    });
+    expect(reversal.statusCode).toBe(201);
+
+    const folio = await app.inject({ method: "GET", url: `/v1/folios/${folioId}`, headers: authHeaders() });
+    expect(folio.statusCode).toBe(200);
+    expect((folio.json() as { data: { balanceMinor: string; isClosed: boolean } }).data).toMatchObject({ balanceMinor: "0", isClosed: true });
   });
 });
 

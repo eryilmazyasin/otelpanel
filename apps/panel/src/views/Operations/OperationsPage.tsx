@@ -69,7 +69,7 @@ export function OperationsPage() {
     mutationFn: (input: OperationQuickActionInput) => apiRequest(`/bookings/${input.bookingId}/${input.action}`, {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ version: input.version }),
+      body: JSON.stringify({ version: input.version, ...(input.action === "no-show" ? { folioDisposition: input.folioDisposition } : {}) }),
     }),
     onSuccess: async () => {
       await Promise.all([
@@ -77,6 +77,7 @@ export function OperationsPage() {
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["rooms"] }),
         queryClient.invalidateQueries({ queryKey: ["room-turnovers"] }),
+        queryClient.invalidateQueries({ queryKey: ["open-balances"] }),
         queryClient.invalidateQueries({ queryKey: ["source-performance"] }),
       ]);
       setNoShowOperation(null);
@@ -198,9 +199,9 @@ export function OperationsPage() {
         isPending={actionMutation.isPending}
         errorMessage={actionMutation.error?.message}
         onOpenChange={(nextOpen) => { if (!nextOpen) { actionMutation.reset(); setNoShowOperation(null); } }}
-        onConfirm={() => {
+        onConfirm={(input) => {
           if (!noShowOperation) return;
-          actionMutation.mutate({ bookingId: noShowOperation.bookingId, version: noShowOperation.version, action: "no-show" });
+          actionMutation.mutate({ bookingId: noShowOperation.bookingId, version: noShowOperation.version, action: "no-show", ...input });
         }}
       />
       <CheckoutConfirmationDialog
