@@ -8,6 +8,8 @@ import { ConfirmationProvider } from "./components/ui/ConfirmationProvider.js";
 import { LoadingState } from "./components/ui/LoadingState.js";
 import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
+import { ForcedPasswordChangeDialog } from "./views/Account/ForcedPasswordChangeDialog.js";
+import { shouldShowForcedPasswordChangeDialog } from "./App.routes.js";
 
 const AccountPage = lazy(() => import("./views/Account/AccountPage.js").then((module) => ({ default: module.AccountPage })));
 const AuditPage = lazy(() => import("./views/Audit/AuditPage.js").then((module) => ({ default: module.AuditPage })));
@@ -46,6 +48,12 @@ function AppRoutes() {
   return (
     <Suspense fallback={<LoadingState embedded className="min-h-[50vh]" label="Ekran yükleniyor…" />}>
       <Routes>
+        {shouldShowForcedPasswordChangeDialog(session) && (
+          <Route element={<AppLayout />}>
+            <Route path="*" element={<ForcedPasswordChangeDialog />} />
+          </Route>
+        )}
+        {!shouldShowForcedPasswordChangeDialog(session) && <>
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/cashier/print" element={session.role !== "housekeeping" ? <CashierPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/operations/print/:kind" element={session.role !== "housekeeping" ? <OperationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
@@ -66,6 +74,7 @@ function AppRoutes() {
           <Route path="/settings/activity" element={session.role === "owner" ? <AuditPage /> : <Navigate to="/calendar" replace />} />
           <Route path="*" element={<Navigate to="/calendar" replace />} />
         </Route>
+        </>}
       </Routes>
     </Suspense>
   );

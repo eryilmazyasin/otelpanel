@@ -32,6 +32,7 @@ export const sessionContextSchema = z.object({
     currency: z.string(),
   }),
   role: roleSchema,
+  mustChangePassword: z.boolean(),
   accessToken: z.string(),
 });
 

@@ -49,6 +49,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
         name: input.name,
         username: input.username,
         passwordHash,
+        mustChangePassword: true,
       }).returning({ id: users.id, name: users.name, username: users.username, isActive: users.isActive });
       if (!createdUser) throw new AppError(500, "INTERNAL_ERROR", "Kullanıcı hesabı oluşturulamadı.");
 
@@ -173,6 +174,7 @@ const propertyRoutes: FastifyPluginAsync = async (app) => {
       const changedAt = new Date();
       await tx.update(users).set({
         passwordHash,
+        mustChangePassword: true,
         sessionVersion: sql`${users.sessionVersion} + 1`,
         updatedAt: changedAt,
       }).where(eq(users.id, userId));

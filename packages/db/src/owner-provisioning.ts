@@ -70,7 +70,7 @@ export const createOwnerProvisioning = async ({ databaseUrl, input, requireEmpty
       if (!tenant) throw new Error("Owner provisioning could not create the tenant.");
       const [property] = await tx.insert(properties).values({ tenantId: tenant.id, name: input.propertyName, timezone: input.timezone, currency: input.currency, businessDayCutoff: `${input.businessDayCutoff}:00` }).returning({ id: properties.id });
       if (!property) throw new Error("Owner provisioning could not create the property.");
-      const [user] = await tx.insert(users).values({ username: input.ownerUsername, email: input.ownerUsername.includes("@") ? input.ownerUsername : null, name: input.ownerName, passwordHash }).returning({ id: users.id });
+      const [user] = await tx.insert(users).values({ username: input.ownerUsername, email: input.ownerUsername.includes("@") ? input.ownerUsername : null, name: input.ownerName, passwordHash, mustChangePassword: true }).returning({ id: users.id });
       if (!user) throw new Error("Owner provisioning could not create the owner.");
       await tx.insert(tenantMemberships).values({ tenantId: tenant.id, userId: user.id, role: "owner" });
       await tx.insert(propertyMemberships).values({ tenantId: tenant.id, propertyId: property.id, userId: user.id, role: "owner" });

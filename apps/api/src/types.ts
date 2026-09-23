@@ -42,6 +42,10 @@ declare module "fastify" {
   interface FastifyRequest {
     auth: AuthContext;
   }
+
+  interface FastifyContextConfig {
+    allowPasswordChangeRequired?: boolean;
+  }
 }
 
 declare module "@fastify/jwt" {

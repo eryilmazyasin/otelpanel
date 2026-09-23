@@ -25,6 +25,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         userName: users.name,
         username: users.username,
         passwordHash: users.passwordHash,
+        mustChangePassword: users.mustChangePassword,
         sessionVersion: users.sessionVersion,
         tenantId: tenants.id,
         tenantName: tenants.name,
@@ -66,6 +67,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         currency: account.currency,
       },
       role: account.role,
+      mustChangePassword: account.mustChangePassword,
       accessToken: createAccessToken(app, auth, account.sessionVersion),
     });
   });
@@ -101,11 +103,12 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         currency: session.currency,
       },
       role: session.role,
+      mustChangePassword: session.mustChangePassword,
       accessToken: createAccessToken(app, auth, session.sessionVersion),
     });
   });
 
-  app.patch("/password", { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
+  app.patch("/password", { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: "1 minute" }, allowPasswordChangeRequired: true } }, async (request, reply) => {
     const input = changePasswordSchema.parse(request.body);
     await app.authDb.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`user-password:${request.auth.userId}`}, 0))`);
@@ -120,6 +123,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       const changedAt = new Date();
       await tx.update(users).set({
         passwordHash,
+        mustChangePassword: false,
         sessionVersion: sql`${users.sessionVersion} + 1`,
         updatedAt: changedAt,
       }).where(eq(users.id, request.auth.userId));

@@ -35,6 +35,8 @@ integrationSuite("customer provisioning", () => {
       result = await createOwnerProvisioning({ databaseUrl, input });
       const [propertyCount] = await database.db.select({ total: count() }).from(properties).where(eq(properties.tenantId, result.tenantId));
       expect(propertyCount?.total).toBe(1);
+      const [owner] = await database.db.select({ mustChangePassword: users.mustChangePassword }).from(users).where(eq(users.id, result.ownerId));
+      expect(owner?.mustChangePassword).toBe(true);
 
       await expect(createOwnerProvisioning({ databaseUrl, input: duplicateInput })).rejects.toThrow(/username or email already exists/i);
       const [duplicateTenantCount] = await database.db.select({ total: count() }).from(tenants).where(eq(tenants.slug, duplicateInput.slug));

@@ -7,6 +7,7 @@ export const minorAmountSchema = z.coerce.bigint({ error: "Geçerli bir tutar gi
 
 export const apiErrorCodeSchema = z.enum([
   "AUTHENTICATION_REQUIRED",
+  "PASSWORD_CHANGE_REQUIRED",
   "FORBIDDEN",
   "NOT_FOUND",
   "VALIDATION_ERROR",

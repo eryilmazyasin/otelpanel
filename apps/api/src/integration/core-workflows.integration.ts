@@ -36,12 +36,12 @@ const addDays = (date: string, days: number) => {
 const authHeaders = () => ({ authorization: `Bearer ${accessToken}` });
 const mutationHeaders = () => ({ ...authHeaders(), "idempotency-key": randomUUID() });
 
-const login = async (username: string, password: string) => {
-  const response = await app.inject({ method: "POST", url: "/v1/auth/login", payload: { username, password } });
+const login = async (username: string, password: string, clientIp?: string) => {
+  const response = await app.inject({ method: "POST", url: "/v1/auth/login", ...(clientIp ? { headers: { "x-forwarded-for": clientIp } } : {}), payload: { username, password } });
   const setCookie = response.headers["set-cookie"];
   const cookieHeader = (Array.isArray(setCookie) ? setCookie[0] : setCookie)?.split(";")[0] ?? "";
-  const body = response.json() as { data?: { accessToken: string }; error?: { message: string } };
-  return { response, accessToken: body.data?.accessToken ?? "", cookieHeader };
+  const body = response.json() as { data?: { accessToken: string; mustChangePassword: boolean }; error?: { code: string; message: string } };
+  return { response, accessToken: body.data?.accessToken ?? "", mustChangePassword: body.data?.mustChangePassword, cookieHeader, error: body.error };
 };
 
 const createStaffMember = async (username: string, password: string, role: "manager" | "reception" | "housekeeping") => {
@@ -718,7 +718,16 @@ describe("authorization and session integration", () => {
 
     const receptionLogin = await login(username, password);
     expect(receptionLogin.response.statusCode).toBe(200);
-    const receptionHeaders = { authorization: `Bearer ${receptionLogin.accessToken}` };
+    expect(receptionLogin.mustChangePassword).toBe(true);
+    const temporaryReceptionHeaders = { authorization: `Bearer ${receptionLogin.accessToken}` };
+    const restricted = await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: temporaryReceptionHeaders });
+    expect(restricted.statusCode).toBe(403);
+    expect(restricted.json().error.code).toBe("PASSWORD_CHANGE_REQUIRED");
+    const finalizedPassword = "Reception456!";
+    expect((await app.inject({ method: "PATCH", url: "/v1/auth/password", headers: temporaryReceptionHeaders, payload: { currentPassword: password, newPassword: finalizedPassword, newPasswordConfirmation: finalizedPassword } })).statusCode).toBe(204);
+    const finalizedReceptionLogin = await login(username, finalizedPassword);
+    expect(finalizedReceptionLogin.mustChangePassword).toBe(false);
+    const receptionHeaders = { authorization: `Bearer ${finalizedReceptionLogin.accessToken}` };
     expect((await app.inject({ method: "GET", url: `/v1/properties/${fixture.propertyId}/members`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/properties/${fixture.propertyId}/activity`, headers: receptionHeaders })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(200);
@@ -745,7 +754,7 @@ describe("authorization and session integration", () => {
     expect(deactivated.statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: receptionHeaders })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { cookie: receptionLogin.cookieHeader } })).statusCode).toBe(401);
-    expect((await login(username, password)).response.statusCode).toBe(401);
+    expect((await login(username, finalizedPassword)).response.statusCode).toBe(401);
 
     const reactivated = await app.inject({
       method: "PATCH",
@@ -754,7 +763,7 @@ describe("authorization and session integration", () => {
       payload: { isActive: true },
     });
     expect(reactivated.statusCode).toBe(200);
-    expect((await login(username, password)).response.statusCode).toBe(200);
+    expect((await login(username, finalizedPassword)).response.statusCode).toBe(200);
   });
 
   it("revokes every existing session when a user changes their own password", async () => {
@@ -773,7 +782,7 @@ describe("authorization and session integration", () => {
       payload: { currentPassword: "YanlisParola123!", newPassword, newPasswordConfirmation: newPassword },
     });
     expect(wrongCurrentPassword.statusCode).toBe(400);
-    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: managerHeaders })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: managerHeaders })).statusCode).toBe(403);
 
     const changed = await app.inject({
       method: "PATCH",
@@ -784,8 +793,11 @@ describe("authorization and session integration", () => {
     expect(changed.statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: managerHeaders })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/v1/auth/refresh", headers: { cookie: managerLogin.cookieHeader } })).statusCode).toBe(401);
-    expect((await login(username, oldPassword)).response.statusCode).toBe(401);
-    expect((await login(username, newPassword)).response.statusCode).toBe(200);
+    const oldPasswordLogin = await login(username, oldPassword);
+    expect(oldPasswordLogin.response.statusCode).toBe(401);
+    const updatedManagerLogin = await login(username, newPassword);
+    expect(updatedManagerLogin.response.statusCode).toBe(200);
+    expect(updatedManagerLogin.mustChangePassword).toBe(false);
   });
 
   it("allows only the owner to reset staff passwords and invalidates the staff sessions", async () => {
@@ -814,8 +826,12 @@ describe("authorization and session integration", () => {
     });
     expect(reset.statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: staffHeaders })).statusCode).toBe(401);
-    expect((await login(username, oldPassword)).response.statusCode).toBe(401);
-    expect((await login(username, newPassword)).response.statusCode).toBe(200);
+    const resetOldPasswordLogin = await login(username, oldPassword);
+    expect(resetOldPasswordLogin.error?.code).toBe("AUTHENTICATION_REQUIRED");
+    expect(resetOldPasswordLogin.response.statusCode).toBe(401);
+    const resetStaffLogin = await login(username, newPassword, "127.0.0.2");
+    expect(resetStaffLogin.response.statusCode).toBe(200);
+    expect(resetStaffLogin.mustChangePassword).toBe(true);
 
     const ownerReset = await app.inject({
       method: "PATCH",

@@ -50,6 +50,7 @@ export const findRefreshSession = async (app: FastifyInstance, token: string) =>
       userName: users.name,
       username: users.username,
       sessionVersion: users.sessionVersion,
+      mustChangePassword: users.mustChangePassword,
       tenantId: tenants.id,
       tenantName: tenants.name,
       propertyId: properties.id,
@@ -89,7 +90,7 @@ async function authPlugin(app: FastifyInstance) {
     try {
       const payload = await request.jwtVerify<AccessTokenPayload>();
       if (payload.type !== "access") throw new Error("Wrong token type");
-      const [membership] = await app.authDb.select({ role: propertyMemberships.role, sessionVersion: users.sessionVersion })
+      const [membership] = await app.authDb.select({ role: propertyMemberships.role, sessionVersion: users.sessionVersion, mustChangePassword: users.mustChangePassword })
         .from(propertyMemberships)
         .innerJoin(users, eq(users.id, propertyMemberships.userId))
         .innerJoin(tenants, eq(tenants.id, propertyMemberships.tenantId))
@@ -106,13 +107,17 @@ async function authPlugin(app: FastifyInstance) {
         .limit(1);
       if (!membership) throw new Error("Inactive membership");
       if (membership.sessionVersion !== payload.sessionVersion) throw new Error("Expired session version");
+      if (membership.mustChangePassword && !request.routeOptions.config.allowPasswordChangeRequired) {
+        throw new AppError(403, "PASSWORD_CHANGE_REQUIRED", "Devam etmek için önce geçici parolanızı değiştirmelisiniz.");
+      }
       request.auth = {
         userId: payload.userId,
         tenantId: payload.tenantId,
         propertyId: payload.propertyId,
         role: membership.role,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof AppError) throw error;
       throw new AppError(401, "AUTHENTICATION_REQUIRED", "Oturumunuz geçersiz veya süresi dolmuş.");
     }
   });

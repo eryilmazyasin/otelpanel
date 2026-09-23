@@ -39,6 +39,7 @@ export const users = pgTable("users", {
   email: varchar("email", { length: 320 }),
   name: varchar("name", { length: 200 }).notNull(),
   passwordHash: text("password_hash").notNull(),
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
   sessionVersion: integer("session_version").default(0).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   ...timestamps,

@@ -911,6 +911,7 @@ Mevcut davranış:
 - Üst alandaki kullanıcı profiline tıklanınca `Hesabım` ekranı açılır.
 - Parola değişikliği için mevcut parola, en az 8 karakterli yeni parola ve yeni parola tekrarı zorunludur. Yeni parola mevcut paroladan farklı ve tekrar alanıyla aynı olmalıdır.
 - Mevcut parola yanlışsa değişiklik reddedilir. Başarılı değişiklik güvenlik denetim kaydına yazılır; kullanıcının tüm açık erişim ve yenileme oturumları geçersizleştirilir ve giriş ekranına yönlendirilir.
+- Yeni müşteri için provision edilen işletme sahibi ile ekip ekranından oluşturulan veya parolası sıfırlanan personel, geçici parola durumunda oluşturulur. İlk girişte OtelPanel kabuğu üzerinde kapatılamayan parola değiştirme penceresi görür; kendi parolasını değiştirmeden PMS işlemi yapamaz. Bu kural API'de de uygulanır.
 
 Manuel test:
 
@@ -920,8 +921,9 @@ Manuel test:
 4. Geçerli ve farklı bir parola girip onaylayın; giriş ekranına yönlendirildiğinizi doğrulayın.
 5. Eski parolayla girişin reddedildiğini, yeni parolayla girişin başarılı olduğunu kontrol edin.
 6. Değişiklik öncesinde başka bir tarayıcıda açık olan aynı kullanıcı oturumuyla API işlemi yapın; oturumun reddedildiğini doğrulayın.
+7. Yeni oluşturulmuş bir personel hesabıyla giriş yapın; OtelPanel kabuğu üzerinde parola değiştirme penceresinin açık olduğunu, tesis ekranlarının yüklenmediğini ve parola değişiminden sonra normal erişimin geldiğini doğrulayın.
 
-Beklenen sonuç: Kullanıcılar e-posta zorunluluğu olmadan benzersiz kullanıcı adlarıyla giriş yapar ve kendi parolalarını güvenli biçimde değiştirebilir; parola değişikliği hesabın tüm eski oturumlarını hemen kapatır.
+Beklenen sonuç: Kullanıcılar e-posta zorunluluğu olmadan benzersiz kullanıcı adlarıyla giriş yapar ve kendi parolalarını güvenli biçimde değiştirebilir; geçici parolalar ilk girişte zorunlu olarak değiştirilir ve parola değişikliği hesabın tüm eski oturumlarını hemen kapatır.
 
 ### CS-YET-005 — Personel parolasını değiştirme
 
@@ -932,6 +934,7 @@ Mevcut davranış:
 - Yeni parola en az 8 karakter olmalı ve tekrar alanıyla eşleşmelidir. Mevcut parola hiçbir kullanıcıya gösterilmez veya geri getirilemez.
 - Parola kullanıcı hesabına ait olduğu için değişiklikten sonra kullanıcının bütün tesislerdeki açık erişim ve yenileme oturumları geçersizleştirilir.
 - Parola değişikliği, işlemi yapan işletme sahibi ve hedef kullanıcı bilgisiyle güvenlik denetim kaydına yazılır.
+- İşletme sahibinin belirlediği parola geçicidir; hedef kullanıcı bu parolayla ilk girişinde kendi parolasını değiştirmek zorundadır.
 
 Manuel test:
 
