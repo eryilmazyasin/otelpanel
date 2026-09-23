@@ -20,7 +20,7 @@ if [[ "$backup_dir" == "$repo_root" || "$backup_dir" == "$repo_root/"* ]]; then
 fi
 
 umask 077
-chmod 700 -- "$backup_dir"
+chmod 700 "$backup_dir"
 backup_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_file="$backup_dir/otelpanel-$backup_timestamp.dump"
 partial_file="$backup_file.partial"

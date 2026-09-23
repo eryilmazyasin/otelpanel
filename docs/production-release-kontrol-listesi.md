@@ -10,7 +10,7 @@ Bu liste production'a her sürüm öncesinde sırayla uygulanır. Bir madde baş
 - Yeni migration SQL'i veri kaybı, uzun tablo kilidi ve geriye uyumluluk açısından incelenir.
 - Production secret'ları repository dışında yönetilir; örnek veya development parolaları kullanılmaz.
 - İlk kurulumda `POSTGRES_APP_PASSWORD` ile kısıtlı `otelpanel_app` rolü migration'dan önce oluşturulur; `DATABASE_URL` aynı parolayı kullanır. Mevcut volume'de init script'in yeniden çalışacağı varsayılmaz.
-- İlk canlı kurulumda `pnpm db:bootstrap-owner` yalnızca boş veritabanında, CLI'ye özel geçici environment değerleriyle bir kez çalıştırılır; demo seed production'da çalıştırılmaz. Sonraki müşteriler için `pnpm db:provision-customer` kullanılır: her tenant tam olarak bir tesis ve bir owner ile atomik oluşturulur; mevcut tenant'a ikinci tesis eklenmez.
+- İlk canlı kurulumda `bootstrap-owner` production API imajındaki derlenmiş kodla, yalnızca boş veritabanında ve ayrı geçici environment dosyasıyla bir kez çalıştırılır; demo seed production'da çalıştırılmaz. Sonraki müşteriler için `provision-customer` kullanılır: her tenant tam olarak bir tesis ve bir owner ile atomik oluşturulur; mevcut tenant'a ikinci tesis eklenmez.
 
 ## 2. Yedek ve geri yükleme kapısı
 
