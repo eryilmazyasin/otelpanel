@@ -1,0 +1,10 @@
+[Unit]
+Description=Run OtelPanel local PostgreSQL backup daily
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+Unit=otelpanel-backup.service
+
+[Install]
+WantedBy=timers.target

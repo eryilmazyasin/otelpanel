@@ -2,26 +2,35 @@
 
 ## İlk kurulum
 
-1. `.env.production` dosyasını sunucuda, repository dışında yönetilen güçlü secret'larla oluşturun.
+1. `.env.production.example` dosyasını yalnız şablon olarak kullanın. Gerçek değerleri repository dışında, yalnız yöneticinin okuyabildiği `/etc/otelpanel/production.env` gibi mutlak bir yolda tutun. `APP_ENV_FILE` bu dosyanın mutlak yolu olmalıdır. `PUBLIC_API_URL`, `PANEL_ORIGIN` ve `deploy/nginx.conf` içindeki iki `server_name` değerini gerçek domainlerle eşleştirin.
 2. `otelpanel_app` rol parolasını production secret'ıyla eşleştirin; repository'deki geliştirme parolasını kullanmayın.
-3. `docker compose -f compose.production.yml build` çalıştırın.
+3. `docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml build` çalıştırın. Sonraki tüm production Compose komutlarında aynı `--env-file` yolunu kullanın; aksi halde Compose bu dosyayı otomatik yüklemez.
 4. API image'ı ile migration'ı tek seferlik yönetim işi olarak çalıştırın.
 5. Servisleri başlatın ve `/health/ready` kontrolünü doğrulayın.
 
 ## Yedekleme
 
+- Tek VPS için `deploy/systemd/otelpanel-backup.timer` her gün 02:00'de PostgreSQL konteynerinden host üzerindeki `/var/lib/otelpanel/backups` dizinine arşiv alır. `otelpanel-restore-check.timer` her ayın 1'inde 04:00'te en son arşivi ayrı ve geçici bir veritabanına geri yükleyip kontrol eder. Eski arşivler otomatik silinmez; disk kullanımını operatör izlemelidir.
+- Bu iki zamanlayıcı yalnız **aynı VPS içindeki** veriyi korur. VPS veya hesabı tamamen kaybolursa hem canlı veri hem de yerel yedek kaybolabilir. Sunucu dışı kopya ve WAL arşivleme olmadığı sürece 15 dakikalık RPO ve 4 saatlik RTO hedefleri sağlanmış kabul edilmez.
 - PostgreSQL için şifreli, sunucu dışı ve sürekli WAL destekli bir servis/araç (ör. pgBackRest veya WAL-G) yapılandırılmadan production trafiği açmayın.
 - Hedef RPO 15 dakika, RTO 4 saattir.
 - Ayda en az bir kez ayrı, geçici bir PostgreSQL instance'ına geri yükleme testi yapın.
 - Yedek erişim anahtarlarını uygulama `.env` dosyasında tutmayın.
 
-Manuel yedek üretmek için admin bağlantısını ve repository dışındaki hedef dizini açıkça tanımlayın:
+Tek VPS kurulumunda zamanlayıcıyı beklemeden manuel yedek ve geri yükleme provası çalıştırmak için, aşağıdaki servisleri kurduktan sonra şunları kullanın:
+
+```bash
+sudo systemctl start otelpanel-backup.service
+sudo systemctl start otelpanel-restore-check.service
+```
+
+PostgreSQL'e doğrudan erişebilen ayrı bir yönetim ortamında mevcut genel komutlarla manuel yedek üretmek için admin bağlantısını ve repository dışındaki hedef dizini açıkça tanımlayın:
 
 ```bash
 DATABASE_ADMIN_URL='postgres://...' BACKUP_DIR='/secure/otelpanel-backups' pnpm db:backup
 ```
 
-Geri yükleme testi yalnız boş ve geçici, adı `otelpanel_restore_verify_*` ile başlayan bir veritabanına izin verir:
+Genel geri yükleme testi yalnız boş ve geçici, adı `otelpanel_restore_verify_*` ile başlayan bir veritabanına izin verir:
 
 ```bash
 BACKUP_FILE='/secure/otelpanel-backups/otelpanel-....dump' \
@@ -30,6 +39,24 @@ pnpm db:restore:verify
 ```
 
 Script doğrulama veritabanını oluşturmaz veya silmez; bu yaşam döngüsü operatör tarafından ayrı yönetilir.
+
+### Tek VPS üzerinde yerel zamanlayıcılar
+
+Bu bir Ubuntu/Debian `systemd` kurulum örneğidir. Repository'nin `/opt/otelpanel` konumunda olduğunu, gerçek ortam dosyasının `/etc/otelpanel/production.env` yolunda bulunduğunu ve Docker Compose servislerinin çalıştığını varsayar. Farklı kurulum yolunda servis dosyalarındaki yolları önce değiştirin. Veritabanı portunu internete açmayın.
+
+```bash
+sudo install -d -m 700 /var/lib/otelpanel/backups
+sudo install -m 644 deploy/systemd/otelpanel-backup.service /etc/systemd/system/
+sudo install -m 644 deploy/systemd/otelpanel-backup.timer /etc/systemd/system/
+sudo install -m 644 deploy/systemd/otelpanel-restore-check.service /etc/systemd/system/
+sudo install -m 644 deploy/systemd/otelpanel-restore-check.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start otelpanel-backup.service
+sudo systemctl start otelpanel-restore-check.service
+sudo systemctl enable --now otelpanel-backup.timer otelpanel-restore-check.timer
+```
+
+İlk çalıştırmadan sonra `sudo systemctl status otelpanel-backup.service otelpanel-restore-check.service` ve `sudo journalctl -u otelpanel-backup.service -u otelpanel-restore-check.service` ile sonucu kontrol edin. Zamanlayıcıları `systemctl list-timers 'otelpanel-*'` ile doğrulayın. Aylık test, geçici veritabanı için canlı veritabanının en az iki katı boş alan görmezse güvenli şekilde durur. Yedekler otomatik temizlenmediğinden disk doluluk alarmı eklenene kadar kapasiteyi düzenli kontrol etmek gerekir. Başarısız sistemd işi tek başına e-posta veya telefon bildirimi üretmez.
 
 ## Deploy
 

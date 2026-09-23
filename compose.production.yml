@@ -5,9 +5,9 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the production env file}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?Set POSTGRES_ADMIN_USER in the production env file}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in the production env file}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
       context: .
       dockerfile: Dockerfile.api
     restart: unless-stopped
-    env_file: ${APP_ENV_FILE:-.env.production}
+    env_file: ${APP_ENV_FILE:?Set APP_ENV_FILE to the absolute path of the production env file}
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,7 +44,7 @@ services:
       context: .
       dockerfile: Dockerfile.panel
       args:
-        VITE_API_URL: https://api.seninsaas.com/v1
+        VITE_API_URL: ${PUBLIC_API_URL:?Set PUBLIC_API_URL in the production env file}
     restart: unless-stopped
     deploy:
       resources:

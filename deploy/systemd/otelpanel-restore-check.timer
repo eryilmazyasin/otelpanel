@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify an OtelPanel PostgreSQL restore monthly
+
+[Timer]
+OnCalendar=*-*-01 04:00:00
+Persistent=true
+Unit=otelpanel-restore-check.service
+
+[Install]
+WantedBy=timers.target

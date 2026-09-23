@@ -13,6 +13,7 @@ Bu liste production'a her sürüm öncesinde sırayla uygulanır. Bir madde baş
 
 ## 2. Yedek ve geri yükleme kapısı
 
+- Yalnız aynı VPS'teki `otelpanel-backup.timer` ve `otelpanel-restore-check.timer` bu kapıyı geçirmez; sunucu dışı kopya ve WAL arşivleme kurulmadan belgelenen RPO/RTO hedefleri sağlanmaz.
 - `DATABASE_ADMIN_URL` ve sunucu dışı `BACKUP_DIR` tanımlanır.
 - `pnpm db:backup` çalıştırılır; oluşan `.dump` ve `.sha256` dosyaları şifreli, sunucu dışı depoya aktarılır.
 - En son yedeğin checksum ve `pg_restore --list` kontrolü başarıyla tamamlanır.

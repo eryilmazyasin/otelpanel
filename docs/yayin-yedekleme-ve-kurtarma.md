@@ -8,8 +8,11 @@ Bu belge, sürüm doğrulama ve PostgreSQL yedekleme işlemlerini hatırlamak i�
 | --- | --- |
 | Her pull request ve `main` güncellemesi | CI otomatik olarak `pnpm verify:release` çalıştırır. |
 | Her manuel production yayını öncesi | `pnpm verify:release` çalıştırılır. |
-| Veritabanı migration'ı öncesi | `pnpm db:backup` ile yeni yedek alınır. |
-| Ayda en az bir kez | Son yedek geçici veritabanında `pnpm db:restore:verify` ile doğrulanır. |
+| Tek VPS pilot kurulumunda her gün | `otelpanel-backup.timer` yerel PostgreSQL arşivi üretir; sonuç sistemd günlüğünden izlenir. |
+| Tek VPS pilot migration'ı öncesi | `sudo systemctl start otelpanel-backup.service` ile yeni yerel yedek alınır ve servis sonucu doğrulanır. |
+| Diğer ortamlarda migration öncesi | `pnpm db:backup` ile yeni yedek alınır. |
+| Tek VPS pilot kurulumunda ayda bir | `otelpanel-restore-check.timer` en son yerel arşivi geçici veritabanına geri yükleyip doğrular. |
+| Diğer ortamlarda ayda en az bir kez | Son yedek geçici veritabanında `pnpm db:restore:verify` ile doğrulanır. |
 | Veri kaybı veya bozulma olayı | Yazma trafiği durdurulur ve [`olay-mudahale-plani.md`](./olay-mudahale-plani.md) uygulanır. |
 
 `verify:release` yedek almaz. Yedekleme ve geri yükleme doğrulaması ayrı güvenlik kapılarıdır.
@@ -82,13 +85,13 @@ psql "$DATABASE_ADMIN_URL" \
   -c 'DROP DATABASE otelpanel_restore_verify_20260920 WITH (FORCE);'
 ```
 
-Production bağlantı adresi veya parolası bu belgeye, terminal çıktısına ya da Git geçmişine yazılmaz. Production yedekleri şifreli ve uygulama sunucusundan ayrı bir depoda tutulur.
+Production bağlantı adresi veya parolası bu belgeye, terminal çıktısına ya da Git geçmişine yazılmaz. Gerçek production için hedef, yedeklerin şifreli ve uygulama sunucusundan ayrı bir depoda tutulmasıdır. Tek VPS pilot zamanlayıcıları henüz bunu sağlamaz; VPS tamamen kaybolduğunda yerel arşiv de kaybolabilir. Kurulum ve bu sınırın ayrıntıları [`deploy/README.md`](../deploy/README.md) içindedir.
 
 ## Migration ve yayın sırası
 
 1. `pnpm verify:release` başarılı olmalıdır.
-2. `pnpm db:backup` ile güncel yedek alınmalıdır.
-3. Aylık kontrol zamanıysa `pnpm db:restore:verify` başarılı olmalıdır.
+2. Tek VPS pilotunda `otelpanel-backup.service`, diğer ortamlarda `pnpm db:backup` ile güncel yedek alınmalıdır.
+3. Aylık kontrol zamanıysa tek VPS pilotunda `otelpanel-restore-check.service`, diğer ortamlarda `pnpm db:restore:verify` başarılı olmalıdır.
 4. Yedek doğrulandıktan sonra migration işi `MIGRATION_BACKUP_CONFIRMED=true` ile çalıştırılmalıdır.
 5. API ve panel yayınlanmalı; `/health/live` ve `/health/ready` kontrol edilmelidir.
 6. Kritik rezervasyon ve folyo akışları smoke test ile doğrulanmalıdır.

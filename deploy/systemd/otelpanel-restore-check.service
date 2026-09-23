@@ -1,0 +1,12 @@
+[Unit]
+Description=Verify the latest OtelPanel backup in a disposable database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=PRODUCTION_ENV_FILE=/etc/otelpanel/production.env
+Environment=BACKUP_DIR=/var/lib/otelpanel/backups
+ExecStart=/usr/bin/flock -n /run/otelpanel-backup.lock /usr/bin/bash /opt/otelpanel/deploy/scripts/verify-production-restore.sh
+UMask=0077
