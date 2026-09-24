@@ -88,6 +88,7 @@ export function RoomsPage() {
   const rooms = roomsQuery.data ?? [];
   const outOfServiceEntries = outOfServiceQuery.data ?? [];
   const seasonalRates = seasonalRatesQuery.data ?? [];
+  const isInventoryEmpty = roomTypesQuery.isSuccess && roomsQuery.isSuccess && roomTypes.length === 0 && rooms.length === 0;
   const activeRoomCount = rooms.filter((room) => room.isActive).length;
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const activeOutOfServiceCount = outOfServiceEntries.filter((entry) => !entry.cancelledAt && entry.endsOn > businessDate).length;
@@ -145,7 +146,7 @@ export function RoomsPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={<Button onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={16} /> Yeni oda</Button>} />
+      <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={roomTypes.length > 0 ? <Button onClick={openNewRoom}><Plus size={16} /> Yeni oda</Button> : undefined} />
 
       {(statusMutation.error || cancelOutOfServiceMutation.error || deleteSeasonalRateMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error || seasonalRatesQuery.error) && <ErrorState
         message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? deleteSeasonalRateMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error ?? seasonalRatesQuery.error)?.message}
@@ -156,7 +157,28 @@ export function RoomsPage() {
         }}
       />}
 
-      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[320px_1fr]">
+      {isInventoryEmpty ? <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/50 sm:p-8">
+        <div className="flex max-w-2xl flex-col gap-5">
+          <div>
+            <span className="inline-flex rounded-lg bg-teal-50 p-2 text-teal-700"><BedDouble size={21} /></span>
+            <h2 className="mb-0 mt-4 text-lg font-semibold text-slate-900">Önce odalarınızı hazırlayın</h2>
+            <p className="mb-0 mt-2 text-sm leading-6 text-slate-600">Takvimde odaların görünmesi ve rezervasyon alabilmeniz için önce bir oda tipi, ardından fiziksel odalarınızı ekleyin.</p>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-2">
+            <li className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+              <span className="text-xs font-semibold text-teal-700">1. ADIM</span>
+              <p className="mb-0 mt-1 text-sm font-semibold text-slate-900">Oda tipi oluşturun</p>
+              <p className="mb-0 mt-1 text-xs leading-5 text-slate-600">Örneğin Standart veya Deluxe; kapasiteyi ve varsayılan gecelik fiyatı belirleyin.</p>
+            </li>
+            <li className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <span className="text-xs font-semibold text-slate-500">2. ADIM</span>
+              <p className="mb-0 mt-1 text-sm font-semibold text-slate-900">Odaları ekleyin</p>
+              <p className="mb-0 mt-1 text-xs leading-5 text-slate-600">Oda numarası veya adıyla fiziksel odaları ilgili tipe bağlayın.</p>
+            </li>
+          </ol>
+          <div><Button onClick={openNewRoomType}><Plus size={16} /> İlk oda tipini ekle</Button></div>
+        </div>
+      </section> : <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)]">
         <section className="h-fit rounded-xl border border-slate-200 bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <div>
@@ -229,11 +251,11 @@ export function RoomsPage() {
               </article>)}
             </div>
           </>}
-          {!roomsQuery.isLoading && rooms.length === 0 && <EmptyState embedded title="Henüz oda eklenmemiş" description="Oda tipini hazırladıktan sonra fiziksel odalarınızı ekleyin." icon={<DoorOpen size={28} />} actions={roomTypes.length > 0 ? <Button size="sm" variant="secondary" onClick={openNewRoom}><Plus size={14} />Oda ekle</Button> : undefined} />}
+          {!roomsQuery.isLoading && rooms.length === 0 && <EmptyState embedded title="Henüz oda eklenmemiş" description={roomTypes.length > 0 ? "Oda tipiniz hazır. Şimdi ilk fiziksel odayı ekleyin." : "Önce oda tipinizi oluşturun, ardından fiziksel odalarınızı ekleyin."} icon={<DoorOpen size={28} />} actions={roomTypes.length > 0 ? <Button size="sm" variant="secondary" onClick={openNewRoom}><Plus size={14} />Oda ekle</Button> : undefined} />}
         </section>
-      </div>
+      </div>}
 
-      <section className="rounded-xl border border-slate-200 bg-white">
+      {(rooms.length > 0 || seasonalRates.length > 0) && <section className="rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Sezon fiyatları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Tarih aralığına göre oda tipi gecelik fiyatları</p></div>
           <Button size="sm" variant="secondary" onClick={() => { setSelectedSeasonalRate(null); setSeasonalRateDrawerOpen(true); }} disabled={roomTypes.length === 0}><Plus size={14} /> Ekle</Button>
@@ -246,9 +268,9 @@ export function RoomsPage() {
           </article>)}
         </div>}
         {!seasonalRatesQuery.isLoading && seasonalRates.length === 0 && <EmptyState embedded className="p-8" title="Sezon fiyatı bulunmuyor" description="Oda tipi ve tarih aralığı belirleyerek ilk sezon fiyatınızı ekleyin." icon={<CalendarOff size={26} />} />}
-      </section>
+      </section>}
 
-      <section className="rounded-xl border border-slate-200 bg-white">
+      {(rooms.length > 0 || outOfServiceEntries.length > 0) && <section className="rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
@@ -282,7 +304,7 @@ export function RoomsPage() {
           </div>
         </>}
         {!outOfServiceQuery.isLoading && outOfServiceEntries.length === 0 && <EmptyState embedded className="p-8" title="Satış dışı oda bulunmuyor" description="Bakım veya operasyon için kapatılan dönemler burada görünecek." icon={<CalendarOff size={26} />} />}
-      </section>
+      </section>}
 
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />
       <RoomTypeFormDrawer roomType={selectedRoomType} open={roomTypeDrawerOpen} onOpenChange={setRoomTypeDrawerOpen} />

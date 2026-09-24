@@ -50,6 +50,15 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
             </div>
           ))}
         </div>
+        {rooms.length === 0 && Array.from({ length: 3 }, (_, rowIndex) => (
+          <div key={rowIndex} aria-hidden="true" className="flex h-[72px] border-b border-slate-100 last:border-0">
+            <div style={{ width: labelWidth }} className="sticky left-0 z-20 flex shrink-0 flex-col justify-center gap-2 border-r border-slate-200 bg-slate-50 px-4">
+              <span className="h-3 w-20 rounded bg-slate-200" />
+              <span className="h-2 w-14 rounded bg-slate-100" />
+            </div>
+            {dates.map((date) => <div key={date.toISOString()} style={{ width: dayWidth }} className={cn("shrink-0 border-r border-slate-100 bg-slate-50/40", isWeekend(date) && "bg-slate-100/60")} />)}
+          </div>
+        ))}
         {rooms.map((room, roomIndex) => {
           const roomBookings = bookings.flatMap((booking) => booking.rooms.filter((item) => item.roomId === room.id).map((item) => ({ booking, room: item })));
           const showTooltipAbove = roomIndex >= rooms.length / 2;

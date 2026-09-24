@@ -12,6 +12,7 @@ export type BookingActionInput =
 
 export type CalendarHeaderProps = {
   onNew: () => void;
+  newReservationDisabled?: boolean;
 };
 
 export type CalendarToolbarProps = {

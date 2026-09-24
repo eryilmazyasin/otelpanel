@@ -182,6 +182,26 @@ Manuel test:
 
 Beklenen sonuç: Eski oturum tarihi veya geçmiş rezervasyonlar bugünü çizelgenin sağına sıkıştırmaz; güncel dönemde bugün tutarlı biçimde ortalanır ve gelecek günler görünür kalır.
 
+### CS-CAL-002 — Odasız tesiste takvim yönlendirmesi
+
+Mevcut davranış:
+
+- Aktif odası olmayan tesiste çizelgenin tarih başlıkları ve üç tıklanamayan önizleme satırı görünür; satırlar gerçek oda veya rezervasyon değildir.
+- Oda tipi ve oda ekleme açıklaması gösterilir, yeni rezervasyon düğmesi devre dışı kalır.
+- İşletme sahibi ve yönetici `Oda ekle` ile mevcut Oda ve envanter ekranına gider. Diğer rollere yetkili kullanıcıya başvurma açıklaması gösterilir.
+- Oda ve envanter ekranında henüz oda tipi ve oda yoksa ilk kurulum kartı oda tipi → fiziksel oda sırasını ve `İlk oda tipini ekle` işlemini gösterir. İlk oda tipi oluşturulduğunda oda ekleme alanı açılır. Sezon fiyatları ve satış dışı dönemler, ilgili envanter ya da mevcut kayıt bulunana kadar boş bölümler olarak gösterilmez.
+
+Manuel test:
+
+1. Aktif odası bulunmayan yeni tesiste Takvim > Çizelge ekranını açın; tarih başlıklarını, pasif önizleme satırlarını ve yönlendirme metnini kontrol edin.
+2. Önizleme satırlarına tıklayarak rezervasyon açılmadığını ve `Yeni rezervasyon` düğmesinin devre dışı olduğunu doğrulayın.
+3. İşletme sahibi veya yönetici olarak `Oda ekle`ye basın; Oda ve envanter ekranına gidip oda tipi, ardından oda ekleyin.
+4. Oda ve envanterde ilk kurulum kartından oda tipi oluşturun; oda ekleme işleminin erişilebilir olduğunu ve boş sezon/satış dışı panellerinin henüz görünmediğini doğrulayın.
+5. Takvime dönün; önizleme satırlarının yerine gerçek oda satırının geldiğini kontrol edin.
+6. Resepsiyon rolüyle odasız tesiste açıklamanın gösterildiğini, yetkisiz oda ekleme bağlantısı bulunmadığını kontrol edin.
+
+Beklenen sonuç: Boş tesis takviminde çizelgenin yapısı anlaşılır kalır ve yetkili kullanıcı ilk odayı nereden ekleyeceğini görür; örnek satırlar hiçbir işleme izin vermez.
+
 ### CS-RES-006 — Rezervasyon listesi ve arama
 
 Mevcut davranış:

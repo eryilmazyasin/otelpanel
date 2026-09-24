@@ -4,7 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getBusinessDate } from '@otelpanel/contracts';
 import { addDays, format, startOfDay, subDays } from 'date-fns';
+import { DoorOpen, Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../components/layout/PageContainer.js';
+import { Button } from '../../components/ui/Button.js';
 import { ErrorState } from '../../components/ui/ErrorState.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { apiRequest } from '../../lib/api.js';
@@ -35,6 +38,7 @@ const calendarLegendStatuses = [
 ] as const;
 
 export function CalendarPage() {
+  const navigate = useNavigate();
   const session = useAuthStore((state) => state.session);
   const propertyId = session?.property.id;
   const fromIso = useCalendarStore((state) => state.fromIso);
@@ -108,6 +112,9 @@ export function CalendarPage() {
     enabled: Boolean(propertyId),
     refetchInterval: 30_000,
   });
+  const hasNoRooms = roomsQuery.data?.length === 0;
+  const canCreateReservation = Boolean(roomsQuery.data?.length);
+  const canManageRooms = session?.role === 'owner' || session?.role === 'manager';
 
   const openBooking = (booking: Booking) => {
     setSelectedBooking(booking);
@@ -120,6 +127,7 @@ export function CalendarPage() {
     setDrawerOpen(true);
   };
   const openNew = () => {
+    if (!canCreateReservation) return;
     setSelectedBooking(null);
     setSelection(null);
     setDrawerOpen(true);
@@ -127,7 +135,7 @@ export function CalendarPage() {
 
   return (
     <PageContainer className="pb-20 lg:pb-0">
-      <CalendarHeader onNew={openNew} />
+      <CalendarHeader onNew={openNew} newReservationDisabled={!canCreateReservation} />
       <DailyOperations
         summary={operationsQuery.data}
         isLoading={operationsQuery.isLoading}
@@ -145,6 +153,17 @@ export function CalendarPage() {
             setFromIso(format(getFocusedCalendarPeriodStart(startOfDay(new Date())), "yyyy-MM-dd"))
           }
         />
+        {hasNoRooms && <div className="mx-1 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3">
+          <div className="flex items-start gap-3">
+            <DoorOpen size={20} className="mt-0.5 shrink-0 text-teal-700" />
+            <div>
+              <p className="m-0 text-sm font-semibold text-slate-900">Çizelgeniz oda eklediğinizde hazır olacak</p>
+              <p className="mb-0 mt-1 text-xs text-slate-600">Aşağıdaki satırlar yalnızca önizlemedir; rezervasyon oluşturmak için önce oda tipi ve oda ekleyin.</p>
+              {!canManageRooms && <p className="mb-0 mt-1 text-xs text-slate-600">Oda eklemek için işletme sahibi veya yöneticinizle görüşün.</p>}
+            </div>
+          </div>
+          {canManageRooms && <Button size="sm" onClick={() => navigate('/settings/rooms')}><Plus size={15} /> Oda ekle</Button>}
+        </div>}
         {view === "tape" && (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-200 px-4 py-2.5 text-xs text-slate-600">
             {calendarLegendStatuses.map((status) => (
@@ -169,9 +188,9 @@ export function CalendarPage() {
               />
               {outOfServiceStyles.label}
             </span>
-            <span className="ml-auto hidden text-slate-400 lg:inline">
+            {!hasNoRooms && <span className="ml-auto hidden text-slate-400 lg:inline">
               Boş bir güne tıklayarak rezervasyon oluşturun
-            </span>
+            </span>}
           </div>
         )}
         <div className="pt-3">
