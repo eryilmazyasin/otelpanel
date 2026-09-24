@@ -1,10 +1,12 @@
 import { differenceInCalendarDays, format, isSameDay, isWeekend } from "date-fns";
 import { CalendarOff, CircleAlert, Plus, UsersRound } from "lucide-react";
 import { tr } from "date-fns/locale";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn.js";
 import type { CalendarBoardProps } from "./Calendar.types.js";
+import type { TapeChartTooltipPosition } from "./TapeChart.types.js";
 import { getBookingArrivalAttention } from "./bookingArrival.js";
 import { bookingStatusStyles, outOfServiceStyles } from "./bookingStatusStyles.js";
 import { getTapeChartFocusedScrollLeft, getTapeChartLaneLayout } from "./tapeChartLayout.js";
@@ -21,7 +23,19 @@ const formatNightlyRate = (amountMinor: string, currency: string) => new Intl.Nu
 
 export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEntries, onSelectBooking, onSelectCell }: CalendarBoardProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [activeTooltip, setActiveTooltip] = useState<TapeChartTooltipPosition | null>(null);
   const firstDate = dates[0];
+
+  const showTooltip = (target: HTMLElement, id: string) => {
+    const bounds = target.getBoundingClientRect();
+    const above = bounds.top >= 128 || window.innerHeight - bounds.bottom < 128;
+    setActiveTooltip({
+      id,
+      left: Math.max(8, Math.min(bounds.left, window.innerWidth - 264)),
+      top: above ? bounds.top - 8 : bounds.bottom + 8,
+      above,
+    });
+  };
 
   useLayoutEffect(() => {
     const scrollContainer = scrollContainerRef.current;
@@ -34,7 +48,7 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
   if (!firstDate) return null;
 
   return (
-    <div ref={scrollContainerRef} className="calendar-scrollbar h-fit max-h-[calc(100dvh-16.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
+    <div ref={scrollContainerRef} onScroll={() => setActiveTooltip(null)} className="calendar-scrollbar h-fit max-h-[calc(100dvh-16.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
       <div style={{ minWidth: labelWidth + dates.length * dayWidth }}>
         <div className="sticky top-0 z-30 flex h-16 border-b border-slate-200 bg-white">
           <div style={{ width: labelWidth }} className="sticky left-0 top-0 z-40 flex shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-4 shadow-[2px_0_0_0_rgb(226_232_240/0.7)]">
@@ -59,9 +73,8 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
             {dates.map((date) => <div key={date.toISOString()} style={{ width: dayWidth }} className={cn("shrink-0 border-r border-slate-100 bg-slate-50/40", isWeekend(date) && "bg-slate-100/60")} />)}
           </div>
         ))}
-        {rooms.map((room, roomIndex) => {
+        {rooms.map((room) => {
           const roomBookings = bookings.flatMap((booking) => booking.rooms.filter((item) => item.roomId === room.id).map((item) => ({ booking, room: item })));
-          const showTooltipAbove = roomIndex >= rooms.length / 2;
           const visibleRoomBookings = roomBookings.map(({ booking, room: bookingRoom }) => ({
             booking,
             bookingRoom,
@@ -128,10 +141,14 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                   <div
                     key={bookingRoom.id}
                     style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth, height: booking.status === "cancelled" ? 36 : 52 }}
-                    className="group/booking absolute z-10 hover:z-40 focus-within:z-40"
+                    onMouseEnter={(event) => showTooltip(event.currentTarget, tooltipId)}
+                    onMouseLeave={() => setActiveTooltip(null)}
+                    onFocus={(event) => showTooltip(event.currentTarget, tooltipId)}
+                    onBlur={() => setActiveTooltip(null)}
+                    className="absolute z-10 hover:z-40 focus-within:z-40"
                   >
                     <button
-                      onClick={() => onSelectBooking(booking)}
+                      onClick={() => { setActiveTooltip(null); onSelectBooking(booking); }}
                       aria-describedby={tooltipId}
                       aria-label={`${guestName}, ${statusStyle.label}, ${guestCount} misafir, ${nights} gece`}
                       className={cn(
@@ -157,12 +174,12 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                         </span>}
                       </>}
                     </button>
-                    <span id={tooltipId} role="tooltip" className={cn("pointer-events-none invisible absolute left-0 z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/booking:visible group-hover/booking:translate-y-0 group-hover/booking:opacity-100 group-focus-within/booking:visible group-focus-within/booking:translate-y-0 group-focus-within/booking:opacity-100", showTooltipAbove ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]")}>
+                    {activeTooltip?.id === tooltipId && createPortal(<span id={tooltipId} role="tooltip" style={{ left: activeTooltip.left, top: activeTooltip.top }} className={cn("pointer-events-none fixed z-[60] w-64 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white shadow-xl", activeTooltip.above && "-translate-y-full")}>
                       <strong className="block truncate text-sm font-semibold">{guestName}</strong>
                       <span className="mt-1 block text-slate-300">Oda {room.name} · {format(new Date(`${bookingRoom.checkIn}T12:00:00`), "d MMM", { locale: tr })}–{format(new Date(`${bookingRoom.checkOut}T12:00:00`), "d MMM", { locale: tr })}</span>
                       <span className="mt-1 block">{nights} gece{nightlyRate > 0 ? ` · Toplam ${formatNightlyRate(String(totalAmount), booking.currency)}` : ""}</span>
                       <span className="mt-1.5 inline-flex items-center gap-1.5 font-medium"><i className={cn("size-2 rounded-full", statusStyle.dot)} />{statusStyle.label}</span>
-                    </span>
+                    </span>, document.body)}
                   </div>
                 );
               })}
@@ -170,7 +187,8 @@ export function TapeChart({ dates, businessDate, rooms, bookings, outOfServiceEn
                 const clippedStart = Math.max(0, starts);
                 const lane = laneByBookingRoomId.get(`out-of-service:${entry.id}`) ?? 0;
                 const cardWidth = Math.max(40, (ends - clippedStart) * dayWidth - 10);
-                return <div key={entry.id} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth }} className="group/out-of-service absolute z-10 h-[52px] hover:z-40"><div className={cn("flex h-full items-center overflow-hidden rounded-xl border text-left shadow-sm", cardWidth < 84 ? "justify-center px-0" : "gap-2 px-3", outOfServiceStyles.tape)}><CalendarOff size={16} className="shrink-0 text-slate-700" />{cardWidth >= 84 && <span className="min-w-0"><strong className="block truncate text-xs font-bold uppercase tracking-wide">{outOfServiceStyles.compactLabel}</strong>{cardWidth >= 240 && <span className="block truncate text-[10px] leading-4 text-slate-600">{entry.reason}</span>}</span>}</div><span role="tooltip" className={cn("pointer-events-none invisible absolute left-0 z-50 w-max min-w-52 max-w-64 translate-y-1 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white opacity-0 shadow-xl transition duration-150 group-hover/out-of-service:visible group-hover/out-of-service:translate-y-0 group-hover/out-of-service:opacity-100", showTooltipAbove ? "bottom-[calc(100%+0.5rem)]" : "top-[calc(100%+0.5rem)]")}><strong className="block text-sm font-semibold">{outOfServiceStyles.label}</strong><span className="mt-1 block text-slate-300">Oda {room.name} · {entry.startsOn}–{entry.endsOn}</span><span className="mt-1 block leading-5">{entry.reason}</span></span></div>;
+                const tooltipId = `out-of-service-tooltip-${entry.id}`;
+                return <div key={entry.id} style={{ left: labelWidth + clippedStart * dayWidth + 5, top: laneTop(lane), width: cardWidth }} onMouseEnter={(event) => showTooltip(event.currentTarget, tooltipId)} onMouseLeave={() => setActiveTooltip(null)} className="absolute z-10 h-[52px] hover:z-40"><div className={cn("flex h-full items-center overflow-hidden rounded-xl border text-left shadow-sm", cardWidth < 84 ? "justify-center px-0" : "gap-2 px-3", outOfServiceStyles.tape)}><CalendarOff size={16} className="shrink-0 text-slate-700" />{cardWidth >= 84 && <span className="min-w-0"><strong className="block truncate text-xs font-bold uppercase tracking-wide">{outOfServiceStyles.compactLabel}</strong>{cardWidth >= 240 && <span className="block truncate text-[10px] leading-4 text-slate-600">{entry.reason}</span>}</span>}</div>{activeTooltip?.id === tooltipId && createPortal(<span id={tooltipId} role="tooltip" style={{ left: activeTooltip.left, top: activeTooltip.top }} className={cn("pointer-events-none fixed z-[60] w-64 rounded-xl bg-slate-950 px-3 py-2.5 text-left text-xs text-white shadow-xl", activeTooltip.above && "-translate-y-full")}><strong className="block text-sm font-semibold">{outOfServiceStyles.label}</strong><span className="mt-1 block text-slate-300">Oda {room.name} · {entry.startsOn}–{entry.endsOn}</span><span className="mt-1 block leading-5">{entry.reason}</span></span>, document.body)}</div>;
               })}
             </div>
           );

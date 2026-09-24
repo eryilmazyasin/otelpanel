@@ -85,6 +85,7 @@ export function CalendarPage() {
     queryKey: ["rooms", propertyId],
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const bookingsQuery = useQuery({
     queryKey: ["bookings", propertyId, queryFromIso, toIso],
@@ -102,6 +103,7 @@ export function CalendarPage() {
         `/rooms/out-of-service?propertyId=${propertyId}`,
       ),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const operationsQuery = useQuery({
     queryKey: ["booking-operations", propertyId],

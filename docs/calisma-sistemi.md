@@ -190,6 +190,7 @@ Mevcut davranış:
 - Oda tipi ve oda ekleme açıklaması gösterilir; aktif oda doğrulanana kadar Takvim ve Rezervasyonlar ekranlarındaki `Yeni rezervasyon` düğmeleri devre dışı kalır.
 - İşletme sahibi ve yönetici `Oda ekle` ile mevcut Oda ve envanter ekranına gider. Diğer rollere yetkili kullanıcıya başvurma açıklaması gösterilir.
 - Oda ve envanter ekranında henüz oda tipi ve oda yoksa ilk kurulum kartı oda tipi → fiziksel oda sırasını ve `İlk oda tipini ekle` işlemini gösterir. İlk oda tipi oluşturulduğunda `Odalar ve oda tipleri`, `Sezon fiyatları` ve `Satış dışı dönemler` sekmeleri açılır. Geniş ekranda odalar solda, oda tipleri sağda listelenir; uzun oda listesi diğer sekmelere erişimi engellemez.
+- Takvimde oda, rezervasyon ve satış dışı dönem verileri yaklaşık 30 saniyede bir yenilenir. Başka oturumda eklenen oda ve o odaya ait rezervasyon, sayfa yenilenmeden çizelgede görünür. Oda ve envanter ekranındaki oda tipleri, odalar ve satış dışı dönemler ile Rezervasyonlar ekranının oda listesi de aynı aralıkta yenilenir.
 
 Manuel test:
 
@@ -202,6 +203,7 @@ Manuel test:
 7. Birden fazla oda ekleyin; uzun oda listesini aşağı kaydırmadan `Sezon fiyatları` ve `Satış dışı dönemler` sekmelerine geçilebildiğini kontrol edin.
 8. Takvim ve Rezervasyonlar ekranlarına dönün; Takvimde önizleme yerine gerçek oda satırlarının geldiğini ve iki ekranda da `Yeni rezervasyon` düğmesinin etkinleştiğini kontrol edin.
 9. Resepsiyon rolüyle odasız tesiste açıklamanın gösterildiğini, yetkisiz oda ekleme bağlantısı bulunmadığını kontrol edin.
+10. İki ayrı oturumda aynı tesisi açın. Birinde oda tipi, oda ve o odaya rezervasyon ekleyin; diğerinde yaklaşık 30 saniye içinde Oda ve envanter listesinin, Takvim çizelgesinin ve Rezervasyonlar ekranındaki yeni rezervasyon düğmesinin güncellendiğini kontrol edin.
 
 Beklenen sonuç: Boş tesis takviminde çizelgenin yapısı anlaşılır kalır ve yetkili kullanıcı ilk odayı nereden ekleyeceğini görür; örnek satırlar hiçbir işleme izin vermez.
 

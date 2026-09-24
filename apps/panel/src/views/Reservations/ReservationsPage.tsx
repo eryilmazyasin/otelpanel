@@ -109,6 +109,7 @@ export function ReservationsPage() {
     queryKey: ["rooms", propertyId],
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const canCreateReservation = Boolean(roomsQuery.data?.length);
   const bookingQuery = useQuery({

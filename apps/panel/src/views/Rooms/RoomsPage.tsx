@@ -45,16 +45,19 @@ export function RoomsPage() {
     queryKey: ["room-types", propertyId],
     queryFn: () => apiRequest<RoomType[]>(`/room-types?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const roomsQuery = useQuery({
     queryKey: ["rooms", propertyId, "inventory"],
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}&includeInactive=true`),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const outOfServiceQuery = useQuery({
     queryKey: ["room-out-of-service", propertyId],
     queryFn: () => apiRequest<RoomOutOfService[]>(`/rooms/out-of-service?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
+    refetchInterval: 30_000,
   });
   const seasonalRatesQuery = useQuery({
     queryKey: ["seasonal-rates", propertyId],
