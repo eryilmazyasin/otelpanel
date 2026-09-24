@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "pretest:integration": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",
     "start": "node dist/server.js",
+    "start:local": "node --env-file=../../.env dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:integration": "node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts"

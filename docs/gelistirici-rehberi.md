@@ -160,9 +160,14 @@ pnpm dev
 # Tüm workspace paketlerini derler
 pnpm build
 
+# Derlenmiş API ve paneli yerelde birlikte açar (önce pnpm build)
+pnpm start
+
 # Tüm workspace tiplerini kontrol eder
 pnpm typecheck
 ```
+
+`pnpm start`, kökteki `.env` ile derlenmiş API'yi ve panelin `dist` çıktısını Vite preview üzerinden başlatır. Varsayılan adresler API için `http://localhost:3000`, panel için `http://localhost:5173`'tür; iki port da boş olmalıdır. Panelin `VITE_API_URL` değeri build sırasında gömülür, runtime'da değiştirilmez. Bu komut local build smoke/performance kontrolü içindir; Vite preview, production Nginx ve gerçek VPS kaynaklarını temsil etmez. Production çalıştırma yolu [`deploy/README.md`](../deploy/README.md) içindeki Docker Compose akışıdır.
 
 ## Veritabanı komutları
 

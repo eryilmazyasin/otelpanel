@@ -10,6 +10,7 @@
     "predev": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",
     "dev": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel dev",
     "build": "pnpm -r --filter=!otelpanel build",
+    "start": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel start:local",
     "pretest": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",
     "test": "pnpm -r --filter=!otelpanel test",
     "test:integration": "pnpm --filter @otelpanel/api test:integration",
