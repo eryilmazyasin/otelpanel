@@ -169,6 +169,9 @@ pnpm typecheck
 
 `pnpm start`, kökteki `.env` ile derlenmiş API'yi ve panelin `dist` çıktısını Vite preview üzerinden başlatır. Varsayılan adresler API için `http://localhost:3000`, panel için `http://localhost:5173`'tür; iki port da boş olmalıdır. Panelin `VITE_API_URL` değeri build sırasında gömülür, runtime'da değiştirilmez. Bu komut local build smoke/performance kontrolü içindir; Vite preview, production Nginx ve gerçek VPS kaynaklarını temsil etmez. Production çalıştırma yolu [`deploy/README.md`](../deploy/README.md) içindeki Docker Compose akışıdır.
 
+Panel bundle'ını analiz etmek için `pnpm --filter @otelpanel/panel analyze` çalıştırın. Bu komut `apps/panel/bundle-report.html` interaktif treemap raporunu ve `apps/panel/bundle-report.json` ham verisini üretir. Raporlar Git tarafından yok sayılır ve panelin production `dist` klasörüne eklenmez. Normal `pnpm build` bu raporları üretmez.
+Panel build ve analiz komutları `NODE_ENV=production` değerini açıkça ayarlar; böylece kök `.env` dosyasındaki API geliştirme ayarı (`NODE_ENV=development`) React'ın development sürümünü production bundle'a sokmaz.
+
 ## Veritabanı komutları
 
 ```bash
