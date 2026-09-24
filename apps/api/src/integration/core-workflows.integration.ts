@@ -54,11 +54,11 @@ const createStaffMember = async (username: string, password: string, role: "mana
   return { response, body: response.json() as { data: { userId: string }; error?: { message: string } } };
 };
 
-const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0", notes?: string, isImportantNote = false, source: BookingSource = "direct") => {
+const createBooking = async (roomIds: string[], checkIn: string, checkOut: string, identityNumber?: string, nightlyRateMinor = "0", notes?: string, isImportantNote = false, source: BookingSource = "direct", clientIp?: string) => {
   const response = await app.inject({
     method: "POST",
     url: "/v1/bookings",
-    headers: mutationHeaders(),
+    headers: { ...mutationHeaders(), ...(clientIp ? { "x-forwarded-for": clientIp } : {}) },
     payload: {
       propertyId: fixture.propertyId,
       currency: "TRY",
@@ -841,4 +841,58 @@ describe("authorization and session integration", () => {
     });
     expect(ownerReset.statusCode).toBe(409);
   });
+});
+
+describe("60-room acceptance integration", () => {
+  it("keeps room inventory, calendar bookings, and operations consistent at 60 rooms", async () => {
+    const databaseUrl = process.env.DATABASE_ADMIN_URL;
+    if (!databaseUrl) throw new Error("DATABASE_ADMIN_URL is required for the acceptance fixture.");
+    const fixtureDatabase = createDatabase(databaseUrl);
+    const addedRoomIds: string[] = Array.from({ length: 53 }, () => randomUUID());
+    try {
+      await fixtureDatabase.db.insert(rooms).values(addedRoomIds.map((id, index) => ({
+        id,
+        tenantId: fixture.tenantId,
+        propertyId: fixture.propertyId,
+        roomTypeId: fixture.roomTypeId,
+        name: String(201 + index),
+        floor: String(Math.floor(index / 10) + 2),
+      })));
+      await fixtureDatabase.db.insert(roomHousekeeping).values(addedRoomIds.map((roomId) => ({
+        tenantId: fixture.tenantId,
+        propertyId: fixture.propertyId,
+        roomId,
+        status: "clean" as const,
+        changedBy: fixture.ownerId,
+      })));
+    } finally {
+      await fixtureDatabase.client.end();
+    }
+
+    const businessDate = getBusinessDate(new Date(), fixtureTimeZone, fixtureBusinessDayCutoff);
+    const createdBookingIds = new Set<string>();
+    // Isolate the dense fixture from request limits accumulated by earlier integration scenarios.
+    const acceptanceClientIp = "127.0.0.10";
+    for (const roomId of addedRoomIds) {
+      const created = await createBooking([roomId], addDays(businessDate, 1), addDays(businessDate, 3), undefined, "0", undefined, false, "direct", acceptanceClientIp);
+      expect(created.response.statusCode, created.response.body).toBe(201);
+      createdBookingIds.add(created.body.data.id);
+    }
+
+    const [roomResponse, bookingResponse, operationsResponse] = await Promise.all([
+      app.inject({ method: "GET", url: `/v1/rooms?propertyId=${fixture.propertyId}`, headers: { ...authHeaders(), "x-forwarded-for": acceptanceClientIp } }),
+      app.inject({ method: "GET", url: `/v1/bookings?propertyId=${fixture.propertyId}&from=${businessDate}&to=${addDays(businessDate, 21)}`, headers: { ...authHeaders(), "x-forwarded-for": acceptanceClientIp } }),
+      app.inject({ method: "GET", url: `/v1/bookings/operations?propertyId=${fixture.propertyId}`, headers: { ...authHeaders(), "x-forwarded-for": acceptanceClientIp } }),
+    ]);
+    expect(roomResponse.statusCode, roomResponse.body).toBe(200);
+    expect(bookingResponse.statusCode, bookingResponse.body).toBe(200);
+    expect(operationsResponse.statusCode, operationsResponse.body).toBe(200);
+    const returnedRooms = (roomResponse.json() as { data: Array<{ id: string }> }).data;
+    const returnedBookings = (bookingResponse.json() as { data: Array<{ id: string; rooms: Array<{ roomId: string }> }> }).data;
+    const operations = (operationsResponse.json() as { data: { occupancy: { totalRooms: number } } }).data;
+    expect(returnedRooms).toHaveLength(60);
+    expect(operations.occupancy.totalRooms).toBe(60);
+    expect(returnedBookings.filter((booking) => createdBookingIds.has(booking.id))).toHaveLength(53);
+    expect(returnedBookings.flatMap((booking) => booking.rooms).filter((room) => addedRoomIds.includes(room.roomId))).toHaveLength(53);
+  }, 60_000);
 });

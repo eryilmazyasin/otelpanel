@@ -101,6 +101,17 @@ pnpm test:integration
 Bu test paketi `.env` içindeki yerel PostgreSQL sunucusuna bağlanır, benzersiz isimli geçici bir veritabanı oluşturur ve test sonunda yalnızca bu geçici veritabanını kaldırır. Geliştirme veritabanındaki rezervasyonları veya misafirleri kullanmaz.
 Komut, entegrasyon uygulamasını başlatmadan önce `contracts` ve `db` paketlerini otomatik olarak derler; yeni ortak şemaların eski derleme çıktısıyla çalıştırılması önlenir.
 
+### 60-room acceptance baseline
+
+Hedef tesis boyutunu müşteri verisine dokunmadan kontrol etmek için aşağıdaki dar testleri çalıştırın:
+
+```bash
+pnpm --filter @otelpanel/panel test TapeChart
+pnpm --filter @otelpanel/api test:integration -t '60-room acceptance integration'
+```
+
+Panel testi 21 günlük çizelgede 60 oda ve 120 booking card render eder. API testi yalnız geçici integration database'inde toplam 60 oda ve ek booking'ler oluşturup oda listesi, takvim booking'leri ve günlük operasyon toplamını karşılaştırır. Bunlar browser scroll/etkileşim akıcılığını, gerçek VPS kaynak tüketimini veya 20 tesisin eşzamanlı yükünü ölçmez; bu konular ayrı manuel acceptance ve production ölçümü gerektirir.
+
 ### Veritabanı izolasyon testleri
 
 Tenant ve tesis seviyesindeki RLS görünürlüğünü ve oda kapasitesi veritabanı kısıtını doğrular:
