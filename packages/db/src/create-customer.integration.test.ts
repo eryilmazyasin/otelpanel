@@ -11,39 +11,42 @@ const databaseUrl = process.env.DATABASE_ADMIN_URL;
 const integrationSuite = databaseUrl ? describe : describe.skip;
 const database = databaseUrl ? createDatabase(databaseUrl) : null;
 
-integrationSuite("customer provisioning", () => {
+integrationSuite("customer creation", () => {
   afterAll(async () => database?.client.end());
 
-  it("creates one property for an additional tenant and rolls back a duplicate owner failure", async () => {
+  it("creates one property per customer and rolls back a duplicate owner failure", async () => {
     if (!database || !databaseUrl) throw new Error("DATABASE_ADMIN_URL is required");
     const identifier = randomUUID();
-    const ownerUsername = `provision-${identifier}@example.test`;
+    const ownerUsername = `customer-${identifier}@example.test`;
     const input = validateOwnerProvisioningInput({
-      tenantName: `Provisioning ${identifier}`,
+      tenantName: `Customer ${identifier}`,
       propertyName: "İlk Tesis",
-      ownerName: "Provisioning Owner",
+      ownerName: "Customer Owner",
       ownerUsername,
       ownerPassword: "StrongOwner123",
       timezone: "Europe/Istanbul",
       currency: "TRY",
       businessDayCutoff: "04:00",
     });
+    const secondInput = validateOwnerProvisioningInput({ ...input, tenantName: `Second Customer ${identifier}`, ownerUsername: `second-${identifier}@example.test` });
     const duplicateInput = validateOwnerProvisioningInput({ ...input, tenantName: `Duplicate ${identifier}` });
-    let result: Awaited<ReturnType<typeof createOwnerProvisioning>> | undefined;
+    const results: Array<Awaited<ReturnType<typeof createOwnerProvisioning>>> = [];
 
     try {
-      result = await createOwnerProvisioning({ databaseUrl, input });
-      const [propertyCount] = await database.db.select({ total: count() }).from(properties).where(eq(properties.tenantId, result.tenantId));
-      expect(propertyCount?.total).toBe(1);
-      const [owner] = await database.db.select({ mustChangePassword: users.mustChangePassword }).from(users).where(eq(users.id, result.ownerId));
-      expect(owner?.mustChangePassword).toBe(true);
+      results.push(await createOwnerProvisioning({ databaseUrl, input }));
+      results.push(await createOwnerProvisioning({ databaseUrl, input: secondInput }));
+      for (const result of results) {
+        const [propertyCount] = await database.db.select({ total: count() }).from(properties).where(eq(properties.tenantId, result.tenantId));
+        expect(propertyCount?.total).toBe(1);
+        const [owner] = await database.db.select({ mustChangePassword: users.mustChangePassword }).from(users).where(eq(users.id, result.ownerId));
+        expect(owner?.mustChangePassword).toBe(true);
+      }
 
       await expect(createOwnerProvisioning({ databaseUrl, input: duplicateInput })).rejects.toThrow(/username or email already exists/i);
       const [duplicateTenantCount] = await database.db.select({ total: count() }).from(tenants).where(eq(tenants.slug, duplicateInput.slug));
       expect(duplicateTenantCount?.total).toBe(0);
     } finally {
-      const provisioned = result;
-      if (provisioned) {
+      for (const provisioned of results) {
         await database.db.transaction(async (tx) => {
           await tx.delete(propertyMemberships).where(eq(propertyMemberships.tenantId, provisioned.tenantId));
           await tx.delete(tenantMemberships).where(eq(tenantMemberships.tenantId, provisioned.tenantId));

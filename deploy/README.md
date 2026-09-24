@@ -14,13 +14,13 @@
    docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml run --rm --no-deps -T -e MIGRATION_BACKUP_CONFIRMED=true api node packages/db/dist/migrate.js
    ```
 
-6. İlk müşteri için repository dışında, yalnız yöneticinin okuyabildiği `/etc/otelpanel/bootstrap-owner.env` dosyasında `OTELPANEL_BOOTSTRAP_TENANT_NAME`, `OTELPANEL_BOOTSTRAP_PROPERTY_NAME`, `OTELPANEL_BOOTSTRAP_OWNER_NAME`, `OTELPANEL_BOOTSTRAP_OWNER_USERNAME` ve `OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` değerlerini tanımlayın. Dosyayı `chmod 600` ile koruyun; geçici parola 12–128 karakter, büyük/küçük harf ve rakam içermelidir. Sonra yalnız bir kez çalıştırın ve geçici dosyayı kaldırın:
+6. İlk müşteri ve sonraki her yeni müşteri için **aynı komutu** kullanın. Repository dışında, yalnız yöneticinin okuyabildiği geçici `/etc/otelpanel/create-customer.env` dosyasında `OTELPANEL_CUSTOMER_NAME`, `OTELPANEL_PROPERTY_NAME`, `OTELPANEL_OWNER_NAME`, `OTELPANEL_OWNER_USERNAME` ve `OTELPANEL_OWNER_PASSWORD` değerlerini tanımlayın. İsteğe bağlı `OTELPANEL_TIMEZONE`, `OTELPANEL_CURRENCY` ve `OTELPANEL_BUSINESS_DAY_CUTOFF` değerleri belirtilmezse `Europe/Istanbul`, `TRY` ve `04:00` kullanılır. Dosyayı `chmod 600` ile koruyun; geçici parola 8–128 karakter olmalıdır, harf/rakam bileşimi zorunlu değildir. Her müşteri için değerleri hazırlayıp komutu bir kez çalıştırın, ardından geçici dosyayı kaldırın:
 
    ```bash
-   docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml run --rm --no-deps -T --env-from-file /etc/otelpanel/bootstrap-owner.env api node packages/db/dist/bootstrap-owner.js
+   docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml run --rm --no-deps -T --env-from-file /etc/otelpanel/create-customer.env api node packages/db/dist/create-customer.js
    ```
 
-   İkinci müşteri ve sonrakiler için `bootstrap-owner` değil, `provision-customer` akışını kullanın. Gerçek parolayı komut satırına, Git geçmişine veya uygulama loguna yazmayın.
+   Her çağrı yeni bir müşteri, ona ait tek tesis ve owner hesabını birlikte oluşturur; mevcut müşteriye ikinci tesis eklemez. Müşteri adı veya owner kullanıcı adı/e-postası çakışırsa işlem hiçbir kısmi kayıt bırakmadan reddedilir. Gerçek parolayı komut satırına, Git geçmişine veya uygulama loguna yazmayın.
 7. `docker compose --env-file /etc/otelpanel/production.env -f compose.production.yml up -d api panel nginx` ile servisleri başlatın; `/health/ready`, ilk owner girişi ve zorunlu parola değiştirme akışını doğrulayın. İlk müşteri kaydından sonra yedek ve geri yükleme doğrulamasını da çalıştırın.
 
 ## Yedekleme

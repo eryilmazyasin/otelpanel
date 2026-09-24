@@ -913,7 +913,7 @@ Mevcut davranış:
 - Üst alandaki kullanıcı profiline tıklanınca `Hesabım` ekranı açılır.
 - Parola değişikliği için mevcut parola, en az 8 karakterli yeni parola ve yeni parola tekrarı zorunludur. Yeni parola mevcut paroladan farklı ve tekrar alanıyla aynı olmalıdır.
 - Mevcut parola yanlışsa değişiklik reddedilir. Başarılı değişiklik güvenlik denetim kaydına yazılır; kullanıcının tüm açık erişim ve yenileme oturumları geçersizleştirilir ve giriş ekranına yönlendirilir.
-- Yeni müşteri için provision edilen işletme sahibi ile ekip ekranından oluşturulan veya parolası sıfırlanan personel, geçici parola durumunda oluşturulur. İlk girişte OtelPanel kabuğu üzerinde kapatılamayan parola değiştirme penceresi görür; kendi parolasını değiştirmeden PMS işlemi yapamaz. Bu kural API'de de uygulanır.
+- Yeni müşteri için oluşturulan işletme sahibi ile ekip ekranından oluşturulan veya parolası sıfırlanan personel, geçici parola durumunda oluşturulur. İlk girişte OtelPanel kabuğu üzerinde kapatılamayan parola değiştirme penceresi görür; kendi parolasını değiştirmeden PMS işlemi yapamaz. Bu kural API'de de uygulanır.
 
 Manuel test:
 

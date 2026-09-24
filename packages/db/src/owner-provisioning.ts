@@ -24,8 +24,8 @@ export const validateOwnerProvisioningInput = (input: OwnerProvisioningInput): V
     if (!input[field].trim()) throw new Error(`${field} is required.`);
     if (input[field].trim().length > max) throw new Error(`${field} is too long.`);
   }
-  if (input.ownerPassword.length < 12 || input.ownerPassword.length > 128 || !/[A-Z]/.test(input.ownerPassword) || !/[a-z]/.test(input.ownerPassword) || !/[0-9]/.test(input.ownerPassword)) {
-    throw new Error("ownerPassword must be 12-128 characters and contain upper, lower, and number characters.");
+  if (input.ownerPassword.length < 8 || input.ownerPassword.length > 128) {
+    throw new Error("ownerPassword must be 8-128 characters.");
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.ownerUsername.trim()) && input.ownerUsername.trim().length < 3) {
     throw new Error("ownerUsername must be at least 3 characters or a valid email address.");
@@ -49,18 +49,13 @@ export const redactOwnerProvisioningErrorMessage = (error: unknown, password: st
   return password ? message.replaceAll(password, "[redacted]") : message;
 };
 
-export const createOwnerProvisioning = async ({ databaseUrl, input, requireEmptyDatabase = false }: { databaseUrl: string; input: ValidatedOwnerProvisioningInput; requireEmptyDatabase?: boolean }) => {
+export const createOwnerProvisioning = async ({ databaseUrl, input }: { databaseUrl: string; input: ValidatedOwnerProvisioningInput }) => {
   const { client, db } = createDatabase(databaseUrl);
   try {
     const passwordHash = await hash(input.ownerPassword);
     return await db.transaction(async (tx) => {
-      // Bootstrap and repeatable provisioning share one lock so neither can observe a stale tenant count.
+      // Serialize customer creation so duplicate names and owner identities cannot race.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('otelpanel:customer-provisioning', 0))`);
-      if (requireEmptyDatabase) {
-        const [existingTenant] = await tx.select({ id: tenants.id }).from(tenants).limit(1);
-        if (existingTenant) throw new Error("Owner bootstrap requires an empty database; at least one tenant already exists.");
-      }
-
       const [existingTenant] = await tx.select({ id: tenants.id }).from(tenants).where(sql`${tenants.slug} = ${input.slug}`).limit(1);
       if (existingTenant) throw new Error(`A tenant with slug "${input.slug}" already exists.`);
       const [existingUser] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.username}) = ${input.ownerUsername} or lower(${users.email}) = ${input.ownerUsername}`).limit(1);

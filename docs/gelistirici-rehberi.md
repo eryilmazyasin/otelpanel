@@ -33,31 +33,15 @@ pnpm dev
 ```
 
 `pnpm db:seed` yalnızca geliştirme/test verisi içindir; `NODE_ENV=production` ile açıkça reddedilir.
-İlk canlı kurulumda boş veritabanı migration'ları aldıktan sonra owner hesabını tek seferlik oluşturun. Değerleri `.env` içine kalıcı olarak yazmak yerine yalnız komut sürecine verin; parola hiçbir çıktıda gösterilmez:
+Migration'lardan sonra ilk müşteri ve sonraki her müşteri aynı `db:create-customer` komutuyla oluşturulur. Yerel geliştirmede proje kökündeki `.env` içinde `DATABASE_ADMIN_URL` tanımlı olmalıdır. Komut etkileşimli terminalde hedef veritabanının yalnız host, port ve adını gösterir; müşteri, tesis ve owner bilgilerini, gizli geçici parolayı ve son onayı sırayla ister:
 
 ```bash
-OTELPANEL_BOOTSTRAP_TENANT_NAME="İşletme adı" \
-OTELPANEL_BOOTSTRAP_PROPERTY_NAME="Tesis adı" \
-OTELPANEL_BOOTSTRAP_OWNER_NAME="Sahip adı" \
-OTELPANEL_BOOTSTRAP_OWNER_USERNAME="owner@example.com" \
-pnpm db:bootstrap-owner
+pnpm db:create-customer
 ```
 
-`OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` komuttan önce deployment secret manager üzerinden environment'a aktarılmalıdır; parolayı doğrudan komut satırına yazmayın. Yerel ve kontrollü kurulumda parolayı shell geçmişine düşürmeden `read -s OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` ile okuyup ardından `export OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` kullanabilirsiniz. İşlemden sonra değişkeni `unset OTELPANEL_BOOTSTRAP_OWNER_PASSWORD` ile temizleyin.
+Parola terminalde görünmez veya shell geçmişine yazılmaz. Son onayda `e` verilmezse kayıt açılmaz. Her başarılı çağrı yeni müşteri için bir tesis ve bir owner hesabı açar; mevcut müşteriye ikinci tesis eklemez. Production'da yerel `.env` yerine geçici ve izinleri kısıtlı dosyayla çalıştırılan komut için [`deploy/README.md`](../deploy/README.md) uygulanır.
 
-`OTELPANEL_BOOTSTRAP_TIMEZONE`, `OTELPANEL_BOOTSTRAP_CURRENCY` ve `OTELPANEL_BOOTSTRAP_BUSINESS_DAY_CUTOFF` isteğe bağlıdır; varsayılanlar sırasıyla `Europe/Istanbul`, `TRY` ve `04:00`'dır. Komut yalnızca hiç tenant bulunmayan veritabanında çalışır; ikinci çalıştırma ve eşzamanlı yarış güvenli biçimde hata verir. Parola en az 12 karakter olmalı ve büyük harf, küçük harf ve rakam içermelidir.
-
-İlk kurulumdan sonra yeni bir müşteri yalnız operatör tarafından aşağıdaki tekrar çalıştırılabilir komutla açılır. Her müşteri tenant'ı tam olarak bir tesisle birlikte oluşturulur; bu komut mevcut müşteriye ikinci tesis eklemez ve oda tipi/oda oluşturmaz. Aynı tenant slug'ı veya global kullanıcı adı/e-posta zaten varsa işlem hata verir ve transaction geri alınır:
-
-```bash
-OTELPANEL_PROVISION_TENANT_NAME="İşletme adı" \
-OTELPANEL_PROVISION_PROPERTY_NAME="Tesis adı" \
-OTELPANEL_PROVISION_OWNER_NAME="Sahip adı" \
-OTELPANEL_PROVISION_OWNER_USERNAME="owner@example.com" \
-pnpm db:provision-customer
-```
-
-`OTELPANEL_PROVISION_OWNER_PASSWORD` deployment secret manager üzerinden komut ortamına aktarılmalıdır; bunu komut satırına yazmayın. `OTELPANEL_PROVISION_TIMEZONE`, `OTELPANEL_PROVISION_CURRENCY` ve `OTELPANEL_PROVISION_BUSINESS_DAY_CUTOFF` isteğe bağlıdır ve bootstrap ile aynı varsayılanları kullanır. Başarılı çıktıda yalnız tenant, tesis ve sahip kimlikleri görünür; parola veya veritabanı bağlantı bilgisi yazdırılmaz.
+`OTELPANEL_TIMEZONE`, `OTELPANEL_CURRENCY` ve `OTELPANEL_BUSINESS_DAY_CUTOFF` isteğe bağlı ortam değişkenleridir; varsayılanlar sırasıyla `Europe/Istanbul`, `TRY` ve `04:00`'dır. Aynı müşteri adı veya global owner kullanıcı adı/e-postasıyla ikinci çalıştırma ve eşzamanlı yarış güvenli biçimde hata verir; farklı müşteri aynı komutla eklenir. Komut oda tipi/oda oluşturmaz. Geçici parola giriş API'siyle uyumlu olarak 8–128 karakter olmalıdır; harf/rakam bileşimi zorunlu değildir. Başarılı çıktıda yalnız müşteri, tesis ve owner kimlikleri görünür; parola veya veritabanı bağlantı bilgisi yazdırılmaz.
 
 `INTEGRATION_CREDENTIAL_ENCRYPTION_KEY`, tesis entegrasyon anahtarlarını
 şifrelemek için kullanılan sistem anahtarıdır. Geliştirme ve test ortamlarında
@@ -187,7 +171,7 @@ pnpm db:studio
 
 Şema değişikliklerinde önce Drizzle şeması güncellenir, sonra migration üretilir ve üretilen SQL incelenir. Mevcut veriyi etkileyen migration'lar uygulanmadan önce etkisi ayrıca değerlendirilir.
 
-Tek VPS production kurulumunda `otelpanel_app` rolü boş veritabanının ilk açılışında production secret'ı ile oluşturulur. Production migration ve ilk owner komutları geliştirme `.env` dosyasına bağlı `pnpm` script'leri yerine API imajının derlenmiş koduyla çalıştırılır. İlk kurulum sırası, günlük yerel yedek, aylık geri yükleme ve 10 dakikalık yerel sağlık kontrolü zamanlayıcılarının kurulumu ve sınırları [`deploy/README.md`](../deploy/README.md) içinde belgelenmiştir. Geliştirme için kullanılan `pnpm db:backup` ve `pnpm db:restore:verify` komutları değişmemiştir.
+Tek VPS production kurulumunda `otelpanel_app` rolü boş veritabanının ilk açılışında production secret'ı ile oluşturulur. Production migration ve her müşteri için aynı `create-customer` komutu, geliştirme `.env` dosyasına bağlı `pnpm` script'leri yerine API imajının derlenmiş koduyla çalıştırılır. İlk kurulum sırası, günlük yerel yedek, aylık geri yükleme ve 10 dakikalık yerel sağlık kontrolü zamanlayıcılarının kurulumu ve sınırları [`deploy/README.md`](../deploy/README.md) içinde belgelenmiştir. Geliştirme için kullanılan `pnpm db:backup` ve `pnpm db:restore:verify` komutları değişmemiştir.
 
 ## Güncelleme kuralı
 
