@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, CalendarDays, CalendarOff, DoorOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { BedDouble, CalendarDays, CalendarOff, DoorOpen, MoreHorizontal, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 
 import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
 
 import { PageContainer } from "../../components/layout/PageContainer.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
+import { ActionMenu } from "../../components/ui/ActionMenu.js";
 import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
@@ -225,15 +226,22 @@ export function RoomsPage() {
             </table>
             </div>
             <div className="divide-y divide-slate-100 lg:hidden">
-              {rooms.map((room) => <article key={room.id} className={cn("p-4", !room.isActive && "bg-slate-50/70")}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><p className="m-0 flex items-center gap-2 text-sm font-semibold text-slate-900"><BedDouble size={16} className="shrink-0 text-teal-700" /><span className="truncate">Oda {room.name}</span></p><p className="mb-0 mt-1 truncate text-xs text-slate-500">{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p></div>
-                  <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span>
+              {rooms.map((room) => <article key={room.id} className={cn("flex items-center justify-between gap-3 px-4 py-3", !room.isActive && "bg-slate-50/70")}>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 flex items-center gap-2 text-sm font-semibold text-slate-900"><BedDouble size={16} className="shrink-0 text-teal-700" /><span className="truncate">Oda {room.name}</span></p>
+                  <p className="mb-0 mt-1 truncate text-xs text-slate-500" title={room.roomTypeName}>{room.roomTypeName}{room.floor ? ` · ${room.floor}. kat` : ""}</p>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
-                  <Button size="sm" variant="ghost" onClick={() => openRoom(room)}><Pencil size={14} />Düzenle</Button>
-                  <Button size="sm" variant="ghost" disabled={!room.isActive} onClick={() => setOutOfServiceRoom(room)}><CalendarOff size={14} />Satış dışı</Button>
-                  <Button size="sm" variant="secondary" className="ml-auto w-24 shrink-0 whitespace-nowrap" disabled={statusMutation.isPending} onClick={() => changeRoomStatus(room)}>{room.isActive ? "Pasife al" : "Aktifleştir"}</Button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", room.isActive ? "bg-teal-50 text-teal-700" : "bg-slate-200 text-slate-600")}>{room.isActive ? "Aktif" : "Pasif"}</span>
+                  <ActionMenu
+                    trigger={<Button type="button" size="sm" variant="secondary" className="size-9 p-0" aria-label={`${room.name} oda işlemleri`} title="Oda işlemleri"><MoreHorizontal size={18} /></Button>}
+                    ariaLabel={`${room.name} oda işlemleri`}
+                    items={[
+                      { label: "Düzenle", icon: <Pencil size={15} />, onSelect: () => openRoom(room) },
+                      { label: "Satış dışı bırak", icon: <CalendarOff size={15} />, disabled: !room.isActive, onSelect: () => setOutOfServiceRoom(room) },
+                      { label: room.isActive ? "Pasife al" : "Aktifleştir", icon: <DoorOpen size={15} />, separatorBefore: true, disabled: statusMutation.isPending, onSelect: () => { void changeRoomStatus(room); } },
+                    ]}
+                  />
                 </div>
               </article>)}
             </div>

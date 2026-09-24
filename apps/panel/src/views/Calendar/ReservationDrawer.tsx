@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, differenceInCalendarDays, format } from "date-fns";
 import { tr } from "date-fns/locale";
@@ -10,6 +9,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { getBusinessDate } from "@otelpanel/contracts";
 
 import { Button } from "../../components/ui/Button.js";
+import { ActionMenu } from "../../components/ui/ActionMenu.js";
 import { CollapsibleSection } from "../../components/ui/CollapsibleSection.js";
 import { DatePicker } from "../../components/ui/DatePicker.js";
 import { Drawer } from "../../components/ui/Drawer.js";
@@ -70,8 +70,6 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
   const [stayExtensionDialogOpen, setStayExtensionDialogOpen] = useState(false);
   const [roomMoveDialogOpen, setRoomMoveDialogOpen] = useState(false);
   const [stayShorteningDialogOpen, setStayShorteningDialogOpen] = useState(false);
-  const [stayActionsMenuOpen, setStayActionsMenuOpen] = useState(false);
-  const [shareActionsMenuOpen, setShareActionsMenuOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSuggestion | null>(null);
   const [selectedAdditionalCustomers, setSelectedAdditionalCustomers] = useState<Record<string, CustomerSuggestion>>({});
   const [roomAvailabilityWarnings, setRoomAvailabilityWarnings] = useState<Record<number, string>>({});
@@ -438,17 +436,15 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
       <Drawer
         title={booking.primaryGuest ? `${booking.primaryGuest.firstName} ${booking.primaryGuest.lastName}` : booking.confirmationCode}
         description={`${booking.confirmationCode} · ${statusLabels[booking.status]} · ${getBookingSourceLabel(booking.source)}`}
-        headerActions={shareLinks ? <Popover.Root open={shareActionsMenuOpen} onOpenChange={setShareActionsMenuOpen}>
-          <Popover.Trigger asChild><Button size="sm" className="size-9 p-0" variant="ghost" aria-label="Rezervasyonun diğer işlemleri" title="Diğer işlemler"><MoreHorizontal size={18} /></Button></Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content align="end" sideOffset={6} collisionPadding={8} className="z-[80] w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl focus:outline-none" role="menu">
-              <button type="button" role="menuitem" onClick={() => { setShareActionsMenuOpen(false); window.open(`/reservations/${booking.id}/confirmation`, "_blank", "noopener,noreferrer"); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><ExternalLink size={16} className="text-slate-400" /><span>Rezervasyon belgesini aç</span></button>
-              <a href={shareLinks.whatsappUrl} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setShareActionsMenuOpen(false)} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><MessageCircle size={16} className="text-slate-400" /><span>WhatsApp ile paylaş</span></a>
-              <a href={shareLinks.emailUrl} role="menuitem" onClick={() => setShareActionsMenuOpen(false)} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><Mail size={16} className="text-slate-400" /><span>E-posta ile paylaş</span></a>
-              <Popover.Arrow className="fill-white" />
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root> : undefined}
+        headerActions={shareLinks ? <ActionMenu
+          trigger={<Button size="sm" className="size-9 p-0" variant="ghost" aria-label="Rezervasyonun diğer işlemleri" title="Diğer işlemler"><MoreHorizontal size={18} /></Button>}
+          ariaLabel="Rezervasyonun diğer işlemleri"
+          items={[
+            { label: "Rezervasyon belgesini aç", icon: <ExternalLink size={16} />, onSelect: () => { window.open(`/reservations/${booking.id}/confirmation`, "_blank", "noopener,noreferrer"); } },
+            { label: "WhatsApp ile paylaş", icon: <MessageCircle size={16} />, href: shareLinks.whatsappUrl, target: "_blank" },
+            { label: "E-posta ile paylaş", icon: <Mail size={16} />, href: shareLinks.emailUrl },
+          ]}
+        /> : undefined}
         open={open}
         onOpenChange={closeExistingSafely}
       >
@@ -495,16 +491,16 @@ export function ReservationDrawer({ booking, selection, rooms, open, onOpenChang
         </section>}
         <div className="mt-5 flex flex-wrap gap-1.5">
           {(booking.status === "confirmed" || booking.status === "checked_in") && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => setIsEditingStay(true)}><Pencil size={13} /> {booking.status === "checked_in" ? "Misafir ve notları düzenle" : "Rezervasyonu düzenle"}</Button>}
-          {booking.status === "checked_in" && <Popover.Root open={stayActionsMenuOpen} onOpenChange={setStayActionsMenuOpen}>
-            <Popover.Trigger asChild><Button size="sm" className="whitespace-nowrap" variant="secondary"><BedDouble size={13} /> Konaklama işlemleri <ChevronDown size={13} /></Button></Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content align="start" sideOffset={6} collisionPadding={8} className="z-[80] w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl focus:outline-none" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); stayExtensionMutation.reset(); setStayExtensionDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><CalendarPlus size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Konaklamayı uzat</strong><span className="mt-0.5 block text-xs text-slate-400">Çıkış tarihini ileri al</span></span></button>
-                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); stayShorteningMutation.reset(); setStayShorteningDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><CalendarMinus size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Konaklamayı kısalt</strong><span className="mt-0.5 block text-xs text-slate-400">Çıkış tarihini erkene al</span></span></button>
-                <button type="button" role="menuitem" onClick={() => { setStayActionsMenuOpen(false); roomMoveMutation.reset(); setRoomMoveDialogOpen(true); }} className="focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50"><ArrowRightLeft size={16} className="text-slate-400" /><span><strong className="block font-medium text-slate-800">Oda değiştir</strong><span className="mt-0.5 block text-xs text-slate-400">Konaklayanları başka odaya taşı</span></span></button>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>}
+          {booking.status === "checked_in" && <ActionMenu
+            trigger={<Button size="sm" className="whitespace-nowrap" variant="secondary"><BedDouble size={13} /> Konaklama işlemleri <ChevronDown size={13} /></Button>}
+            ariaLabel="Konaklama işlemleri"
+            align="start"
+            items={[
+              { label: "Konaklamayı uzat", description: "Çıkış tarihini ileri al", icon: <CalendarPlus size={16} />, onSelect: () => { stayExtensionMutation.reset(); setStayExtensionDialogOpen(true); } },
+              { label: "Konaklamayı kısalt", description: "Çıkış tarihini erkene al", icon: <CalendarMinus size={16} />, onSelect: () => { stayShorteningMutation.reset(); setStayShorteningDialogOpen(true); } },
+              { label: "Oda değiştir", description: "Konaklayanları başka odaya taşı", icon: <ArrowRightLeft size={16} />, onSelect: () => { roomMoveMutation.reset(); setRoomMoveDialogOpen(true); } },
+            ]}
+          />}
           {booking.status === "confirmed" && <Button size="sm" className="whitespace-nowrap" loading={actionMutation.isPending} disabled={checkInBlocked} title={hasFutureArrival ? "Planlanan giriş tarihinden önce check-in yapılamaz." : guestsWithoutIdentity.length > 0 ? "Tüm konaklayanların kimlik bilgilerini tamamlayın." : undefined} onClick={checkIn}>Check-in yap</Button>}
           {booking.status === "checked_in" && <Button size="sm" className="whitespace-nowrap" loading={folioQuery.isFetching || actionMutation.isPending} onClick={checkout}>Check-out yap</Button>}
           {booking.status === "confirmed" && !hasFutureArrival && <Button size="sm" className="whitespace-nowrap" variant="secondary" onClick={() => { actionMutation.reset(); setNoShowDialogOpen(true); }}>Gelmedi</Button>}

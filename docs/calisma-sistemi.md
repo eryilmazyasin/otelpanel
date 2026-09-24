@@ -439,12 +439,14 @@ Mevcut davranış:
 - Onaylanmış veya check-in yapılmış rezervasyonu bulunan oda pasife alınamaz. Önce rezervasyon başka bir odaya taşınmalı, iptal edilmeli veya konaklama tamamlanmalıdır.
 - Pasife alma isteği sonuçlanana kadar onay penceresi açık kalır; işlem reddedilirse neden aynı pencere içinde gösterilir ve pencere kapatıldıktan sonra aynı hata sayfa üzerinde tekrar gösterilmez.
 - Pasif oda yeni rezervasyonda seçilemez ve müsait oda listesine girmez.
+- Mobil Oda ve envanter listesinde oda bilgisi ve aktif/pasif durumu görünür kalır; düzenleme, satış dışı bırakma ve aktiflik değiştirme işlemleri her odanın üç nokta menüsünde toplanır. Pasif oda için satış dışı bırakma devre dışıdır.
 
 Manuel test:
 
 1. Aktif rezervasyonu bulunan bir odayı pasife almaya çalışın.
 2. Onaydan sonra pencerenin kapanmadığını ve hata açıklamasının aynı pencere içinde rezervasyonu taşıma, iptal etme veya konaklamayı tamamlama seçenekleriyle gösterildiğini kontrol edin. Pencereyi kapattığınızda aynı uyarının sayfa üstünde tekrarlanmadığını doğrulayın.
 3. Rezervasyonu taşıdıktan, iptal ettikten veya tamamladıktan sonra odayı yeniden pasife almayı deneyin.
+4. Mobil görünümde bir odanın üç nokta menüsünü açın; düzenleme, satış dışı bırakma ve pasife alma/aktifleştirme seçeneklerini kontrol edin. Odayı pasife aldıktan sonra satış dışı bırakmanın devre dışı kaldığını doğrulayın.
 
 Beklenen sonuç: İlk işlem `409 Conflict` ile güvenli biçimde engellenir ve kullanıcıya uygulanabilir çözüm gösterilir; aktif rezervasyon kalmadığında oda pasife alınabilir.
 
