@@ -24,6 +24,8 @@ export type SeasonalRate = {
   updatedAt: string;
 };
 
+export type RoomInventoryTab = "rooms" | "seasonalRates" | "outOfService";
+
 export type RoomTypeFormValues = z.infer<typeof roomTypeFormSchema>;
 export type RoomFormValues = z.infer<typeof roomFormSchema>;
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { BedDouble, CalendarOff, DoorOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { BedDouble, CalendarDays, CalendarOff, DoorOpen, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 
 import { getBusinessDate, type RoomOutOfService } from "@otelpanel/contracts";
@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/Button.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
+import { TabBar } from "../../components/ui/TabBar.js";
 import { useConfirmDialog } from "../../components/ui/useConfirmDialog.js";
 import { apiRequest } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -21,7 +22,7 @@ import { RoomFormDrawer } from "./RoomFormDrawer.js";
 import { RoomOutOfServiceDialog } from "./RoomOutOfServiceDialog.js";
 import { RoomTypeFormDrawer } from "./RoomTypeFormDrawer.js";
 import { SeasonalRateFormDrawer } from "./SeasonalRateFormDrawer.js";
-import type { RoomType, SeasonalRate } from "./Rooms.types.js";
+import type { RoomInventoryTab, RoomType, SeasonalRate } from "./Rooms.types.js";
 
 const formatDate = (date: string) => format(new Date(`${date}T12:00:00`), "d MMM yyyy", { locale: tr });
 
@@ -37,6 +38,7 @@ export function RoomsPage() {
   const [roomTypeDrawerOpen, setRoomTypeDrawerOpen] = useState(false);
   const [seasonalRateDrawerOpen, setSeasonalRateDrawerOpen] = useState(false);
   const [outOfServiceRoom, setOutOfServiceRoom] = useState<Room | null>(null);
+  const [activeTab, setActiveTab] = useState<RoomInventoryTab>("rooms");
 
   const roomTypesQuery = useQuery({
     queryKey: ["room-types", propertyId],
@@ -88,10 +90,16 @@ export function RoomsPage() {
   const rooms = roomsQuery.data ?? [];
   const outOfServiceEntries = outOfServiceQuery.data ?? [];
   const seasonalRates = seasonalRatesQuery.data ?? [];
+  const inventoryLoading = roomTypesQuery.isLoading || roomsQuery.isLoading;
   const isInventoryEmpty = roomTypesQuery.isSuccess && roomsQuery.isSuccess && roomTypes.length === 0 && rooms.length === 0;
   const activeRoomCount = rooms.filter((room) => room.isActive).length;
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const activeOutOfServiceCount = outOfServiceEntries.filter((entry) => !entry.cancelledAt && entry.endsOn > businessDate).length;
+  const inventoryTabs = [
+    { value: "rooms" as const, label: "Odalar ve oda tipleri", icon: DoorOpen, panelId: "inventory-rooms" },
+    { value: "seasonalRates" as const, label: "Sezon fiyatları", icon: CalendarDays, panelId: "inventory-seasonalRates" },
+    { value: "outOfService" as const, label: "Satış dışı dönemler", icon: CalendarOff, panelId: "inventory-outOfService" },
+  ];
 
   const openNewRoom = () => {
     setSelectedRoom(null);
@@ -146,7 +154,7 @@ export function RoomsPage() {
 
   return (
     <PageContainer className="flex flex-col gap-6 pb-24 lg:pb-0">
-      <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} actions={roomTypes.length > 0 ? <Button onClick={openNewRoom}><Plus size={16} /> Yeni oda</Button> : undefined} />
+      <PageHeader title="Oda ve envanter" description="Oda tiplerini, fiziksel odaları ve satış durumlarını yönetin." icon={<DoorOpen size={21} />} />
 
       {(statusMutation.error || cancelOutOfServiceMutation.error || deleteSeasonalRateMutation.error || roomTypesQuery.error || roomsQuery.error || outOfServiceQuery.error || seasonalRatesQuery.error) && <ErrorState
         message={(statusMutation.error ?? cancelOutOfServiceMutation.error ?? deleteSeasonalRateMutation.error ?? roomTypesQuery.error ?? roomsQuery.error ?? outOfServiceQuery.error ?? seasonalRatesQuery.error)?.message}
@@ -157,7 +165,7 @@ export function RoomsPage() {
         }}
       />}
 
-      {isInventoryEmpty ? <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/50 sm:p-8">
+      {inventoryLoading ? <LoadingState label="Odalar yükleniyor…" className="min-h-64" /> : isInventoryEmpty ? <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/50 sm:p-8">
         <div className="flex max-w-2xl flex-col gap-5">
           <div>
             <span className="inline-flex rounded-lg bg-teal-50 p-2 text-teal-700"><BedDouble size={21} /></span>
@@ -178,38 +186,17 @@ export function RoomsPage() {
           </ol>
           <div><Button onClick={openNewRoomType}><Plus size={16} /> İlk oda tipini ekle</Button></div>
         </div>
-      </section> : <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)]">
-        <section className="h-fit rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <div>
-              <h2 className="m-0 text-base font-semibold text-slate-900">Oda tipleri</h2>
-              <p className="mb-0 mt-1 text-xs text-slate-500">{roomTypes.length} kategori</p>
-            </div>
-            <Button size="sm" variant="secondary" onClick={openNewRoomType}><Plus size={14} /> Ekle</Button>
-          </div>
-          {roomTypesQuery.isLoading && <LoadingState embedded className="min-h-32" label="Oda tipleri yükleniyor…" />}
-          <div className="divide-y divide-slate-100">
-            {roomTypes.map((roomType) => (
-              <button key={roomType.id} onClick={() => openRoomType(roomType)} className="focus-ring flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-slate-50">
-                <div>
-                  <p className="m-0 text-sm font-medium text-slate-900">{roomType.name}</p>
-                  <p className="mb-0 mt-1 flex items-center gap-1 text-xs text-slate-500"><Users size={13} /> {roomType.capacityAdults} yetişkin{roomType.capacityChildren > 0 ? ` + ${roomType.capacityChildren} çocuk` : ""}</p>
-                  <p className="mb-0 mt-1 text-xs font-medium text-slate-600">{new Intl.NumberFormat("tr-TR", { style: "currency", currency: property?.currency ?? "TRY" }).format(Number(roomType.defaultNightlyRateMinor) / 100)} / gece</p>
-                </div>
-                <Pencil size={15} className="text-slate-400" />
-              </button>
-            ))}
-            {!roomTypesQuery.isLoading && roomTypes.length === 0 && <p className="m-0 p-5 text-sm text-slate-500">Önce ilk oda tipinizi oluşturun.</p>}
-          </div>
-        </section>
+      </section> : <>
+      <TabBar tabs={inventoryTabs} value={activeTab} onValueChange={setActiveTab} ariaLabel="Envanter bölümü" />
 
-        <section className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      {activeTab === "rooms" && <div id="inventory-rooms" role="tabpanel" aria-label="Odalar ve oda tipleri" className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="m-0 text-base font-semibold text-slate-900">Odalar</h2>
               <p className="mb-0 mt-1 text-xs text-slate-500">{activeRoomCount} aktif · {rooms.length - activeRoomCount} pasif</p>
             </div>
-            <DoorOpen size={19} className="text-slate-400" />
+            <Button size="sm" onClick={openNewRoom} disabled={roomTypes.length === 0}><Plus size={14} /> Yeni oda</Button>
           </div>
           {roomsQuery.isLoading && <LoadingState embedded label="Odalar yükleniyor…" />}
           {rooms.length > 0 && <>
@@ -253,12 +240,36 @@ export function RoomsPage() {
           </>}
           {!roomsQuery.isLoading && rooms.length === 0 && <EmptyState embedded title="Henüz oda eklenmemiş" description={roomTypes.length > 0 ? "Oda tipiniz hazır. Şimdi ilk fiziksel odayı ekleyin." : "Önce oda tipinizi oluşturun, ardından fiziksel odalarınızı ekleyin."} icon={<DoorOpen size={28} />} actions={roomTypes.length > 0 ? <Button size="sm" variant="secondary" onClick={openNewRoom}><Plus size={14} />Oda ekle</Button> : undefined} />}
         </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white 2xl:sticky 2xl:top-16">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+            <div>
+              <h2 className="m-0 text-base font-semibold text-slate-900">Oda tipleri</h2>
+              <p className="mb-0 mt-1 text-xs text-slate-500">{roomTypes.length} kategori</p>
+            </div>
+            <Button size="sm" onClick={openNewRoomType}><Plus size={14} /> Yeni oda tipi</Button>
+          </div>
+          {roomTypesQuery.isLoading && <LoadingState embedded className="min-h-32" label="Oda tipleri yükleniyor…" />}
+          <div className="divide-y divide-slate-100">
+            {roomTypes.map((roomType) => (
+              <button key={roomType.id} onClick={() => openRoomType(roomType)} className="focus-ring flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-slate-50">
+                <div>
+                  <p className="m-0 text-sm font-medium text-slate-900">{roomType.name}</p>
+                  <p className="mb-0 mt-1 flex items-center gap-1 text-xs text-slate-500"><Users size={13} /> {roomType.capacityAdults} yetişkin{roomType.capacityChildren > 0 ? ` + ${roomType.capacityChildren} çocuk` : ""}</p>
+                  <p className="mb-0 mt-1 text-xs font-medium text-slate-600">{new Intl.NumberFormat("tr-TR", { style: "currency", currency: property?.currency ?? "TRY" }).format(Number(roomType.defaultNightlyRateMinor) / 100)} / gece</p>
+                </div>
+                <Pencil size={15} className="text-slate-400" />
+              </button>
+            ))}
+            {!roomTypesQuery.isLoading && roomTypes.length === 0 && <p className="m-0 p-5 text-sm text-slate-500">Önce ilk oda tipinizi oluşturun.</p>}
+          </div>
+        </section>
       </div>}
 
-      {(rooms.length > 0 || seasonalRates.length > 0) && <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      {activeTab === "seasonalRates" && <section id="inventory-seasonalRates" role="tabpanel" aria-label="Sezon fiyatları" className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Sezon fiyatları</h2><p className="mb-0 mt-1 text-xs text-slate-500">Tarih aralığına göre oda tipi gecelik fiyatları</p></div>
-          <Button size="sm" variant="secondary" onClick={() => { setSelectedSeasonalRate(null); setSeasonalRateDrawerOpen(true); }} disabled={roomTypes.length === 0}><Plus size={14} /> Ekle</Button>
+          <Button size="sm" onClick={() => { setSelectedSeasonalRate(null); setSeasonalRateDrawerOpen(true); }} disabled={roomTypes.length === 0}><Plus size={14} /> Yeni sezon fiyatı</Button>
         </div>
         {seasonalRatesQuery.isLoading && <LoadingState embedded label="Sezon fiyatları yükleniyor…" />}
         {seasonalRates.length > 0 && <div className="divide-y divide-slate-100">
@@ -270,7 +281,7 @@ export function RoomsPage() {
         {!seasonalRatesQuery.isLoading && seasonalRates.length === 0 && <EmptyState embedded className="p-8" title="Sezon fiyatı bulunmuyor" description="Oda tipi ve tarih aralığı belirleyerek ilk sezon fiyatınızı ekleyin." icon={<CalendarOff size={26} />} />}
       </section>}
 
-      {(rooms.length > 0 || outOfServiceEntries.length > 0) && <section className="rounded-xl border border-slate-200 bg-white">
+      {activeTab === "outOfService" && <section id="inventory-outOfService" role="tabpanel" aria-label="Satış dışı dönemler" className="rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div><h2 className="m-0 text-base font-semibold text-slate-900">Satış dışı dönemler</h2><p className="mb-0 mt-1 text-xs text-slate-500">Bakım veya operasyon nedeniyle rezervasyona kapatılan oda tarihleri</p></div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{activeOutOfServiceCount} aktif</span>
@@ -305,6 +316,7 @@ export function RoomsPage() {
         </>}
         {!outOfServiceQuery.isLoading && outOfServiceEntries.length === 0 && <EmptyState embedded className="p-8" title="Satış dışı oda bulunmuyor" description="Bakım veya operasyon için kapatılan dönemler burada görünecek." icon={<CalendarOff size={26} />} />}
       </section>}
+      </>}
 
       <RoomFormDrawer room={selectedRoom} roomTypes={roomTypes} open={roomDrawerOpen} onOpenChange={setRoomDrawerOpen} />
       <RoomTypeFormDrawer roomType={selectedRoomType} open={roomTypeDrawerOpen} onOpenChange={setRoomTypeDrawerOpen} />

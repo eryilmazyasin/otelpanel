@@ -15,7 +15,7 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
-import { Select } from "../../components/ui/Select.js";
+import { TabBar } from "../../components/ui/TabBar.js";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../../lib/api.js";
 import { getBookingSourceLabel } from "../../lib/bookingSource.js";
@@ -32,10 +32,10 @@ import { getSourcePerformanceMonthRange, getSourcePerformanceRate } from "./sour
 
 const rateFormatter = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 const reportTabs = [
-  { value: "occupancy" as const, label: "Beklenen doluluk", icon: ChartColumn },
-  { value: "source-performance" as const, label: "Rezervasyon kaynakları", icon: Route },
-  { value: "open-balances" as const, label: "Açık bakiyeler", icon: WalletCards },
-  { value: "tga-monthly" as const, label: "TGA aylık taslak", icon: BedDouble },
+  { value: "occupancy" as const, label: "Beklenen doluluk", icon: ChartColumn, panelId: "occupancy" },
+  { value: "source-performance" as const, label: "Rezervasyon kaynakları", icon: Route, panelId: "source-performance" },
+  { value: "open-balances" as const, label: "Açık bakiyeler", icon: WalletCards, panelId: "open-balances" },
+  { value: "tga-monthly" as const, label: "TGA aylık taslak", icon: BedDouble, panelId: "tga-monthly" },
 ];
 
 export function ReportsPage() {
@@ -44,7 +44,6 @@ export function ReportsPage() {
   const queryClient = useQueryClient();
   const confirm = useConfirmDialog();
   const visibleReportTabs = reportTabs.filter((tab) => tab.value !== "tga-monthly" || role === "owner" || role === "manager");
-  const reportSelectOptions = visibleReportTabs.map((tab) => ({ value: tab.value, label: tab.label }));
   const businessDate = property ? getBusinessDate(new Date(), property.timezone, property.businessDayCutoff) : "";
   const defaultSourceRange = getSourcePerformanceMonthRange(businessDate || format(new Date(), "yyyy-MM-dd"));
   const [balanceFilter, setBalanceFilter] = useState<OpenBalanceFilter>("all");
@@ -160,12 +159,7 @@ export function ReportsPage() {
     <PageContainer className="pb-24 print:pb-0 lg:pb-0">
       <PageHeader className="mb-5" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<div className="flex flex-wrap gap-2 print-hidden"><Button variant="secondary" onClick={() => window.print()}><Printer size={15} />Yazdır</Button><Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button></div>} />
 
-      <div className="print-hidden mb-5 rounded-xl bg-slate-200/60 p-1">
-        <div className="sm:hidden"><Select value={activeReport} options={reportSelectOptions} onValueChange={(report) => changeActiveReport(report as ReportTab)} ariaLabel="Rapor türü" className="border-0 bg-white shadow-sm" /></div>
-        <div className="hidden grid-cols-4 gap-1 sm:grid" role="tablist" aria-label="Rapor türü">
-          {visibleReportTabs.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={activeReport === tab.value} aria-controls={tab.value} onClick={() => changeActiveReport(tab.value)} className={cn("focus-ring flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition", activeReport === tab.value ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:bg-white/50 hover:text-slate-900")}><tab.icon size={16} className="shrink-0" /><span className="truncate">{tab.label}</span></button>)}
-        </div>
-      </div>
+      <TabBar tabs={visibleReportTabs} value={activeReport} onValueChange={changeActiveReport} ariaLabel="Rapor türü" className="print-hidden mb-5" />
 
       {activeReport === "occupancy" && forecastQuery.isLoading && <LoadingState label="Doluluk görünümü hazırlanıyor…" />}
       {activeReport === "occupancy" && forecastQuery.error && <ErrorState message={<>Doluluk görünümü yüklenemedi: {forecastQuery.error.message}</>} onAction={() => forecastQuery.refetch()} />}
