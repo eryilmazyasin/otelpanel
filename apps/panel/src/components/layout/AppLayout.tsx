@@ -89,22 +89,27 @@ export function AppLayout() {
           {!isSidebarCollapsed && <span className="font-semibold tracking-tight">OtelPanel</span>}
         </div>
         <nav className={cn("min-h-0 flex-1 overflow-y-auto py-3", isSidebarCollapsed ? "px-2" : "px-3")} aria-label="Ana menü">
-          {visibleNavigationGroups.map((group) => (
-            <details key={`${group.id}-${isSidebarCollapsed}`} open className="group mb-3">
-              {!isSidebarCollapsed && <summary className="focus-ring mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-100/60 hover:text-teal-50 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><ChevronDown size={13} className="transition group-open:rotate-180" /></summary>}
-              <div className="space-y-1">
-                {group.items.map((item) => (
-                  <NavLink key={item.to} to={item.to} title={isSidebarCollapsed ? item.label : undefined} aria-label={isSidebarCollapsed ? item.label : undefined} className={({ isActive }) => cn(
-                    "focus-ring relative flex h-10 items-center rounded-lg text-sm transition",
-                    isSidebarCollapsed ? "justify-center px-2" : "gap-3 px-3",
-                    isActive ? "bg-teal-50 text-teal-950 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-full before:bg-teal-600" : "text-teal-50/75 hover:bg-white/10 hover:text-white",
-                  )}>
-                    <item.icon size={17} className="shrink-0" /> {!isSidebarCollapsed && item.label}
-                  </NavLink>
-                ))}
-              </div>
-            </details>
-          ))}
+          {visibleNavigationGroups.map((group) => {
+            const links = <div className="space-y-1">
+              {group.items.map((item) => (
+                <NavLink key={item.to} to={item.to} title={isSidebarCollapsed ? item.label : undefined} aria-label={isSidebarCollapsed ? item.label : undefined} className={({ isActive }) => cn(
+                  "focus-ring relative flex h-10 items-center rounded-lg text-sm transition",
+                  isSidebarCollapsed ? "justify-center px-2" : "gap-3 px-3",
+                  isActive ? "bg-teal-50 text-teal-950 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-full before:bg-teal-600" : "text-teal-50/75 hover:bg-white/10 hover:text-white",
+                )}>
+                  <item.icon size={17} className="shrink-0" />
+                  {!isSidebarCollapsed && <span className="min-w-0 truncate">{item.label}</span>}
+                </NavLink>
+              ))}
+            </div>;
+
+            return isSidebarCollapsed
+              ? <div key={group.id} role="group" aria-label={group.label} className="mb-2">{links}</div>
+              : <details key={group.id} open className="group mb-3">
+                  <summary className="focus-ring mb-1 flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-100/60 hover:text-teal-50 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><ChevronDown size={13} className="transition group-open:rotate-180" /></summary>
+                  {links}
+                </details>;
+          })}
         </nav>
         <div className="shrink-0 space-y-1 p-3">
           <button type="button" onClick={() => setSidebarCollapsed((current) => !current)} title={isSidebarCollapsed ? "Menüyü genişlet" : "Menüyü daralt"} aria-label={isSidebarCollapsed ? "Menüyü genişlet" : "Menüyü daralt"} className={cn("focus-ring flex h-9 w-full items-center rounded-lg text-sm text-teal-50/75 hover:bg-white/10 hover:text-white", isSidebarCollapsed ? "justify-center" : "gap-3 px-3")}>
