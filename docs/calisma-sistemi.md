@@ -842,8 +842,9 @@ Beklenen sonuç: Yetkili kullanıcı seçilen rezervasyonun eksiksiz ve finansal
 
 Mevcut davranış:
 
-- İşletme günü kapanış saati tesise özel bir ayardır ve `Tesisler > Operasyon ayarları` alanında gösterilir.
-- Bu ayarı yalnızca işletme sahibi değiştirebilir; diğer roller Tesisler sayfasına ve ayar API'sine erişemez.
+- İşletme günü kapanış saati tesise özel bir ayardır ve `Tesis ayarları > Operasyon ayarları` alanında gösterilir.
+- Bu ayarı yalnızca işletme sahibi değiştirebilir; diğer roller Tesis ayarları sayfasına ve ayar API'sine erişemez.
+- Customer paneli yalnız mevcut tesisin bilgilerini gösterir; ikinci tesis ekleme veya paket kotası kontrolü sunmaz.
 - Saat `00:00`–`23:59` aralığında saat ve dakika olarak seçilir.
 - Değişiklik uygulama içi onaydan sonra kaydedilir ve sonraki operasyonların işletme günü hesabına hemen uygulanır.
 - Ayar güncellendiğinde oturumdaki tesis bilgisi ve Kasa verileri yenilenir; kullanıcı yeniden giriş yapmak zorunda kalmaz.
@@ -853,7 +854,7 @@ Mevcut davranış:
 
 Manuel test:
 
-1. İşletme sahibi rolüyle Tesisler sayfasını açıp mevcut kapanış saatinin tesis kartı ve operasyon ayarında aynı olduğunu kontrol edin.
+1. İşletme sahibi rolüyle Tesis ayarları sayfasını açıp mevcut kapanış saatinin tesis kartı ve operasyon ayarında aynı olduğunu; ikinci tesis ekleme kontrolünün bulunmadığını doğrulayın.
 2. Saati değiştirmeden `Kaydet` düğmesinin pasif olduğunu doğrulayın.
 3. Geçerli başka bir saat seçip kaydetmeyi başlatın; onay ekranında değişikliğin sonraki operasyonlara uygulanacağı açıklamasını kontrol edin.
 4. Önce vazgeçip saatin değişmediğini, ardından yeniden deneyip onaylayarak yeni saatin hem tesis kartında hem ayar alanında gösterildiğini kontrol edin.
@@ -861,7 +862,7 @@ Manuel test:
 6. Yeni bir tahsilat ekleyip yeni kapanış saatine göre doğru işletme gününde listelendiğini kontrol edin.
 7. Değişiklikten önceki bir tahsilat veya iadenin geçmiş Kasa raporundaki işletme gününün değişmediğini doğrulayın.
 8. Değişiklikten önceki, hiç kasa hareketi bulunmayan bir işletme gününü açıp başlıktaki saat aralığının o tarihte geçerli olan eski ayarı gösterdiğini kontrol edin.
-9. Yönetici, resepsiyon veya kat hizmetleri rolüyle Tesisler sayfasına ve doğrudan ayar adresine erişmeyi deneyin.
+9. Yönetici, resepsiyon veya kat hizmetleri rolüyle Tesis ayarları sayfasına ve doğrudan ayar adresine erişmeyi deneyin.
 
 Beklenen sonuç: Yalnızca işletme sahibi geçerli bir kapanış saatini onaylayarak değiştirebilir; yeni saat sonraki operasyonlara ve güncel Kasa görünümüne yansır, geçmiş para hareketlerinin işletme günü korunur ve yetkisiz roller ayarı değiştiremez.
 
@@ -1177,7 +1178,7 @@ Mevcut davranış:
 - TGA ayarları tesis başına ayrı ve tekil bir kayıtta tutulur; il/ilçe kodları başındaki sıfırlar korunarak string saklanır.
 - Resmî oda ve yatak sayıları envanterden türetilmez; tesis sahibinin sağladığı kapasite değerleridir.
 - Ayarlar yalnızca işletme sahibi tarafından okunup güncellenebilir. TGA etkinleştirilirken il, ilçe, resmî oda ve yatak sayıları zorunludur; devre dışı durumda boş ayar kaydı mümkündür.
-- `Tesisler` ekranındaki `TGA rapor ayarları` bölümü etkinlik anahtarını, resmî kapasite alanlarını ve kaydetme/başarı/hata durumlarını gösterir; il ve ilçe kodu alanları baştaki sıfırları korur.
+- `Tesis ayarları` ekranındaki `TGA rapor ayarları` bölümü etkinlik anahtarını, resmî kapasite alanlarını ve kaydetme/başarı/hata durumlarını gösterir; il ve ilçe kodu alanları baştaki sıfırları korur.
 
 Manuel test:
 

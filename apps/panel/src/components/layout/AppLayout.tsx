@@ -46,7 +46,7 @@ const navigationGroups: NavigationGroup[] = [
     id: "management",
     label: "Yönetim",
     items: [
-      { to: "/settings/properties", label: "Tesisler", icon: Building2, roles: ["owner"] },
+      { to: "/settings/properties", label: "Tesis ayarları", icon: Building2, roles: ["owner"] },
       { to: "/settings/team", label: "Ekip", icon: UserCog, roles: ["owner"] },
       { to: "/settings/activity", label: "İşlem geçmişi", icon: History, roles: ["owner"] },
     ],
