@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, CalendarDays, ChartColumn, ChevronRight, DoorOpen, Info, Printer, Route, RotateCcw, UserX, WalletCards, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BedDouble, Ban, CalendarDays, ChartColumn, ChevronRight, DoorOpen, Info, Route, RotateCcw, UserX, WalletCards, X } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { getBusinessDate, type OccupancyForecast, type OpenBalancesReport, type SourcePerformanceReport, type TgaIntegrationStatus, type TgaMonthlyDraftSnapshot, type TgaMonthlyPreviewResponse, type TgaSubmission } from "@otelpanel/contracts";
@@ -15,6 +15,7 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { FilterToolbar } from "../../components/ui/FilterToolbar.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
+import { PrintAction } from "../../components/ui/PrintAction.js";
 import { TabBar } from "../../components/ui/TabBar.js";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../../lib/api.js";
@@ -157,7 +158,7 @@ export function ReportsPage() {
 
   return (
     <PageContainer className="pb-24 print:pb-0 lg:pb-0">
-      <PageHeader className="mb-5" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<div className="flex flex-wrap gap-2 print-hidden"><Button variant="secondary" onClick={() => window.print()}><Printer size={15} />Yazdır</Button><Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button></div>} />
+      <PageHeader className="mb-5" title="Raporlar" description="Doluluk, rezervasyon kaynakları ve açık bakiyeleri tek yerde inceleyin." icon={<ChartColumn size={21} />} actions={<div className="flex flex-wrap gap-2 print-hidden"><PrintAction /><Button variant="secondary" loading={isRefreshing} onClick={refreshActiveReport}><RotateCcw size={15} />Yenile</Button></div>} />
 
       <TabBar tabs={visibleReportTabs} value={activeReport} onValueChange={changeActiveReport} ariaLabel="Rapor türü" className="print-hidden mb-5" />
 

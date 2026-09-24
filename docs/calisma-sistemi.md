@@ -187,7 +187,7 @@ Beklenen sonuç: Eski oturum tarihi veya geçmiş rezervasyonlar bugünü çizel
 Mevcut davranış:
 
 - Aktif odası olmayan tesiste çizelgenin tarih başlıkları ve üç tıklanamayan önizleme satırı görünür; satırlar gerçek oda veya rezervasyon değildir.
-- Oda tipi ve oda ekleme açıklaması gösterilir, yeni rezervasyon düğmesi devre dışı kalır.
+- Oda tipi ve oda ekleme açıklaması gösterilir; aktif oda doğrulanana kadar Takvim ve Rezervasyonlar ekranlarındaki `Yeni rezervasyon` düğmeleri devre dışı kalır.
 - İşletme sahibi ve yönetici `Oda ekle` ile mevcut Oda ve envanter ekranına gider. Diğer rollere yetkili kullanıcıya başvurma açıklaması gösterilir.
 - Oda ve envanter ekranında henüz oda tipi ve oda yoksa ilk kurulum kartı oda tipi → fiziksel oda sırasını ve `İlk oda tipini ekle` işlemini gösterir. İlk oda tipi oluşturulduğunda `Odalar ve oda tipleri`, `Sezon fiyatları` ve `Satış dışı dönemler` sekmeleri açılır. Geniş ekranda odalar solda, oda tipleri sağda listelenir; uzun oda listesi diğer sekmelere erişimi engellemez.
 
@@ -195,12 +195,13 @@ Manuel test:
 
 1. Aktif odası bulunmayan yeni tesiste Takvim > Çizelge ekranını açın; tarih başlıklarını, pasif önizleme satırlarını ve yönlendirme metnini kontrol edin.
 2. Önizleme satırlarına tıklayarak rezervasyon açılmadığını ve `Yeni rezervasyon` düğmesinin devre dışı olduğunu doğrulayın.
-3. İşletme sahibi veya yönetici olarak `Oda ekle`ye basın; Oda ve envanter ekranına gidip oda tipi, ardından oda ekleyin.
-4. Oda ve envanterde ilk kurulum kartından oda tipi oluşturun; oda ekleme işleminin erişilebilir olduğunu ve üç envanter sekmesinin açıldığını doğrulayın.
-5. Geniş ekranda Odalar ve oda tipleri sekmesinde odaların solda, oda tiplerinin sağda listelendiğini ve `Yeni oda`, `Yeni oda tipi`, `Yeni sezon fiyatı` ekleme düğmelerinin aynı birincil stilde olduğunu kontrol edin.
-6. Birden fazla oda ekleyin; uzun oda listesini aşağı kaydırmadan `Sezon fiyatları` ve `Satış dışı dönemler` sekmelerine geçilebildiğini kontrol edin.
-7. Takvime dönün; önizleme satırlarının yerine gerçek oda satırının geldiğini kontrol edin.
-8. Resepsiyon rolüyle odasız tesiste açıklamanın gösterildiğini, yetkisiz oda ekleme bağlantısı bulunmadığını kontrol edin.
+3. Rezervasyonlar ekranına geçin; oda yokken veya oda listesi yüklenirken `Yeni rezervasyon` düğmesinin devre dışı olduğunu kontrol edin.
+4. İşletme sahibi veya yönetici olarak Takvimde `Oda ekle`ye basın; Oda ve envanter ekranına gidip oda tipi, ardından oda ekleyin.
+5. Oda ve envanterde ilk kurulum kartından oda tipi oluşturun; oda ekleme işleminin erişilebilir olduğunu ve üç envanter sekmesinin açıldığını doğrulayın.
+6. Geniş ekranda Odalar ve oda tipleri sekmesinde odaların solda, oda tiplerinin sağda listelendiğini ve `Yeni oda`, `Yeni oda tipi`, `Yeni sezon fiyatı` ekleme düğmelerinin aynı birincil stilde olduğunu kontrol edin.
+7. Birden fazla oda ekleyin; uzun oda listesini aşağı kaydırmadan `Sezon fiyatları` ve `Satış dışı dönemler` sekmelerine geçilebildiğini kontrol edin.
+8. Takvim ve Rezervasyonlar ekranlarına dönün; Takvimde önizleme yerine gerçek oda satırlarının geldiğini ve iki ekranda da `Yeni rezervasyon` düğmesinin etkinleştiğini kontrol edin.
+9. Resepsiyon rolüyle odasız tesiste açıklamanın gösterildiğini, yetkisiz oda ekleme bağlantısı bulunmadığını kontrol edin.
 
 Beklenen sonuç: Boş tesis takviminde çizelgenin yapısı anlaşılır kalır ve yetkili kullanıcı ilk odayı nereden ekleyeceğini görür; örnek satırlar hiçbir işleme izin vermez.
 
@@ -1273,6 +1274,7 @@ Mevcut davranış:
 - Rezervasyon listesinin masaüstü görünümü yatay kaymaz. Misafir, konaklama, oda, durum ve ödeme her masaüstü genişliğinde korunur; kaynak ile rezervasyon kodu tek düşük öncelikli sütunda birleştirilir ve yalnız geniş ekranlarda gösterilir. Özel not misafir bilgisinin altında yer alır, konaklama alanı gece sayısını, durum rozeti ikonla birlikte metni gösterir. Ödeme alanı folyo bakiyesine göre tamamlandı, tahsil edilecek, fazla ödeme/iade veya bilgi yok durumunu tutarıyla açıklar.
 - Rezervasyon satırları bütünüyle tıklanarak detay çekmecesini açar; satır içinde ayrıca check-in düğmesi veya üç nokta menüsü bulunmaz. Operasyonel check-in ve check-out işlemleri doğrulama kurallarıyla birlikte detay çekmecesinde kalır.
 - `Yazdır` menüsü işletme tarihine göre bugünkü girişleri, gelecek yedi günlük girişleri ve içinde bulunulan ayın girişlerini hazır seçeneklerle açar. `Mevcut filtreler` seçeneği ekrandaki arama, durum, kaynak, konaklama, planlanan giriş/çıkış ve sıralama ölçütlerini korur. Yazdırma görünümü sayfalama sınırına takılmadan eşleşen bütün rezervasyonları getirir.
+- Rezervasyonlar ve Operasyon ekranlarındaki `Yazdır` menüleri aynı açılır menü görünümünü ve başlık-açıklama satırı düzenini kullanır; doğrudan yazdırma ve çıktı açma denetimleri de aynı yazdırma stiliyle gösterilir.
 - Filtreli arama sonuç vermediğinde filtreleri temizleme aksiyonu sunulur; tesiste hiç rezervasyon yoksa yeni kayıtların burada görüneceği açıklanır.
 - Operasyon ekranındaki geliş ve çıkış listesi bağlantıları tek `Yazdır` menüsünde gruplanır. Operasyon kartlarında ayırıcı çizgiler yerine zemin, boşluk ve gölge katmanları kullanılır.
 - CTA butonlarının etiketi işlem sırasında daha uzun bir yüklenme metniyle değiştirilmez. Buton kendi genişliğini korur, mevcut içerik alanında spinner gösterir ve erişilebilir yüklenme durumu bildirir.
@@ -1292,7 +1294,7 @@ Manuel test:
 11. Herhangi bir rezervasyon satırına tıklayarak detay çekmecesini açın; satır içinde ayrıca check-in düğmesi, üç nokta menüsü veya seçim kutusu bulunmadığını doğrulayın.
 12. `Yazdır` menüsünden bugün, gelecek yedi gün ve bu ay seçeneklerini açıp planlanan giriş aralıklarını karşılaştırın. Ardından arama ve filtre uygulayarak `Mevcut filtreler` çıktısında bütün eşleşen kayıtların sayfalama olmadan yer aldığını doğrulayın.
 13. Sonuç üretmeyen bir filtre uygulayıp `Filtreleri temizle` aksiyonunu kullanın; filtresiz ve kayıtsız tesiste farklı boş durum açıklamasının gösterildiğini doğrulayın.
-14. Operasyon ekranındaki `Yazdır` menüsünden geliş ve çıkış listelerini ayrı ayrı açın; kartlardaki işlem düğmelerinin ve hazırlık uyarılarının çalışmaya devam ettiğini kontrol edin.
+14. Operasyon ekranındaki `Yazdır` menüsünün Rezervasyonlar menüsüyle aynı öğe düzenini kullandığını kontrol edip geliş ve çıkış listelerini ayrı ayrı açın; kartlardaki işlem düğmelerinin ve hazırlık uyarılarının çalışmaya devam ettiğini doğrulayın.
 15. Kaydetme, yenileme, giriş, check-in/out ve onay CTA’larını çalıştırın; yüklenme sırasında buton genişliğinin, yanındaki öğelerin ve sayfa yerleşiminin değişmediğini doğrulayın.
 
 Beklenen sonuç: Kullanıcı rolüne uygun navigasyonu daha az görsel yükle tarar, aktif konumunu kolayca anlar ve aynı renk ailesini uygulamanın farklı ekranlarında aynı operasyonel anlamla yorumlar.

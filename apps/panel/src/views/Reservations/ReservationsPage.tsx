@@ -110,6 +110,7 @@ export function ReservationsPage() {
     queryFn: () => apiRequest<Room[]>(`/rooms?propertyId=${propertyId}`),
     enabled: Boolean(propertyId),
   });
+  const canCreateReservation = Boolean(roomsQuery.data?.length);
   const bookingQuery = useQuery({
     queryKey: ["booking", bookingId],
     queryFn: () => apiRequest<Booking>(`/bookings/${bookingId}`),
@@ -212,7 +213,7 @@ export function ReservationsPage() {
         actions={<>
           <Link to="/calendar" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><CalendarDays size={15} /> Takvime git</Link>
           <PrintMenu items={printItems} />
-          <Button onClick={() => { if (bookingId) updateUrlState({ bookingId: null }, true); setDetailOpenError(null); setCreateOpen(true); }}><Plus size={15} /> Yeni rezervasyon</Button>
+          <Button disabled={!canCreateReservation} onClick={() => { if (!canCreateReservation) return; if (bookingId) updateUrlState({ bookingId: null }, true); setDetailOpenError(null); setCreateOpen(true); }}><Plus size={15} /> Yeni rezervasyon</Button>
         </>}
       />
 

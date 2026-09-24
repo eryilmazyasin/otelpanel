@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { getBusinessDate, type DailyCashSummary } from "@otelpanel/contracts";
 
-import { Button } from "../../components/ui/Button.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
+import { PrintAction } from "../../components/ui/PrintAction.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate } from "./cashierDate.js";
@@ -32,7 +32,7 @@ export function CashierPrintPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 print:bg-white print:p-0">
       <div className="print-hidden mx-auto mb-4 flex max-w-[1120px] items-center justify-between gap-3">
         <Link to={`/cashier?date=${businessDate}`} className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-white"><ArrowLeft size={16} />Kasaya dön</Link>
-        <Button variant="secondary" disabled={!summary} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
+        <PrintAction disabled={!summary} />
       </div>
 
       {summaryQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[1120px]" label="Kasa hareketleri hazırlanıyor…" />}

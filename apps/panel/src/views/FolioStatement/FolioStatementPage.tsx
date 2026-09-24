@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Printer, ReceiptText } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import type { FolioStatement } from "@otelpanel/contracts";
 
-import { Button } from "../../components/ui/Button.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
+import { PrintAction } from "../../components/ui/PrintAction.js";
 import { apiRequest } from "../../lib/api.js";
 import { formatStatementDate, formatStatementDateTime, formatStatementMoney, getStatementBalanceLabel, getStatementEntryLabel, getStatementEntrySign, folioStatementStatusLabels } from "./folioStatementPresentation.js";
 
@@ -24,7 +24,7 @@ export function FolioStatementPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 print:bg-white print:p-0">
       <div className="print-hidden mx-auto mb-4 flex max-w-[900px] items-center justify-between gap-3">
         <Link to="/calendar" className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-white"><ArrowLeft size={16} />Rezervasyonlara dön</Link>
-        <Button variant="secondary" disabled={!statement} onClick={() => window.print()}><Printer size={15} />Yazdır</Button>
+        <PrintAction disabled={!statement} />
       </div>
 
       {statementQuery.isLoading && <LoadingState className="mx-auto min-h-64 max-w-[900px]" label="Hesap dökümü hazırlanıyor…" />}

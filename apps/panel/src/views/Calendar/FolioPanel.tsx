@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, CreditCard, Plus, Printer, ReceiptText, Undo2 } from "lucide-react";
+import { Banknote, CreditCard, Plus, ReceiptText, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button.js";
+import { PrintAction } from "../../components/ui/PrintAction.js";
 import { CollapsibleSection } from "../../components/ui/CollapsibleSection.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
@@ -114,7 +114,7 @@ export function FolioPanel({ folioId, bookingId, bookingStatus }: FolioPanelProp
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 text-sm font-semibold text-slate-900">Folyo</h3>
         <div className="flex items-center gap-2">
-          <Link to={`/folios/${folioId}/statement`} target="_blank" rel="noreferrer" className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 lg:h-8 lg:px-2.5"><Printer size={14} />Hesap dökümü</Link>
+          <PrintAction href={`/folios/${folioId}/statement`} compact label="Hesap dökümü" />
           <span className="text-lg font-semibold text-slate-900">{formatMoney(folio.balanceMinor, folio.currency)}</span>
         </div>
       </div>

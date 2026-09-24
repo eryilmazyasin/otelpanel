@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, Info, Landmark, Printer, ReceiptText, RotateCcw, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Banknote, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, Info, Landmark, ReceiptText, RotateCcw, WalletCards } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -12,6 +12,7 @@ import { DatePicker } from "../../components/ui/DatePicker.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingState } from "../../components/ui/LoadingState.js";
+import { PrintAction } from "../../components/ui/PrintAction.js";
 import { apiRequest } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { resolveCashierBusinessDate, shiftCashierBusinessDate } from "./cashierDate.js";
@@ -141,7 +142,7 @@ export function CashierPage() {
               <h2 className="m-0 text-base font-semibold text-slate-900">Günlük kasa hareketleri</h2>
               <p className="mb-0 mt-1 text-xs text-slate-500">Yukarıdaki toplamları oluşturan tahsilat ve ödeme iadeleri.</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{summary.movements.length} işlem</span><Link to={`/cashier/print?date=${businessDate}`} target="_blank" rel="noreferrer" className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><Printer size={15} />Yazdır</Link></div>
+            <div className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{summary.movements.length} işlem</span><PrintAction href={`/cashier/print?date=${businessDate}`} /></div>
           </div>
           {summary.movements.length > 0 ? <div className="divide-y divide-slate-100">
             {summary.movements.map((movement) => {

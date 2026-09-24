@@ -90,7 +90,7 @@ export function OperationsPage() {
 
   return (
     <PageContainer className="pb-24 lg:pb-0">
-      <PageHeader className="mb-5" title="Operasyon" description="Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin." icon={<CalendarCheck2 size={21} />} actions={<PrintMenu items={[{ label: "Geliş listesini yazdır", href: "/operations/print/arrivals", icon: <LogIn size={15} /> }, { label: "Çıkış listesini yazdır", href: "/operations/print/departures", icon: <LogOut size={15} /> }]} />} />
+      <PageHeader className="mb-5" title="Operasyon" description="Bugün tamamlanması gereken ve gecikmiş giriş-çıkış işlemlerini takip edin." icon={<CalendarCheck2 size={21} />} actions={<PrintMenu items={[{ label: "Geliş listesini yazdır", description: "Bugünkü planlanan gelişler", href: "/operations/print/arrivals", icon: <LogIn size={15} /> }, { label: "Çıkış listesini yazdır", description: "Bugünkü planlanan çıkışlar", href: "/operations/print/departures", icon: <LogOut size={15} /> }]} />} />
 
       {turnovers.length > 0 && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50 px-4 py-3">
         <div className="flex items-center gap-2 text-sm text-orange-900"><RefreshCw size={16} /><span><strong>{turnovers.length} oda</strong> bugün çıkış sonrası yeniden giriş alacak</span></div>
