@@ -1,25 +1,11 @@
 import { DemoForm } from "./components/DemoForm";
-
-const panelUrl = process.env.NEXT_PUBLIC_PANEL_URL;
-
-function Brand() {
-  return <a className="brand" href="#ust" aria-label="OtelPanel ana sayfa"><span className="brand-mark" aria-hidden="true"><img src="/brand/otelpanel-mark.svg" width="38" height="38" alt="" /></span><span>OtelPanel</span></a>;
-}
-
-function Header() {
-  return <header className="site-header">
-    <Brand />
-    <nav className="desktop-nav" aria-label="Ana menü"><a href="#ozellikler">Özellikler</a><a href="#nasil-calisir">Nasıl çalışır?</a><a href="#kimler-icin">Kimler için?</a></nav>
-    <div className="header-actions">
-      {panelUrl && <a className="login-link" href={panelUrl}>Panele giriş <span aria-hidden="true">↗</span></a>}
-      <a className="button button-small button-dark" href="#iletisim">Demo hakkında konuşalım <span aria-hidden="true">↗</span></a>
-    </div>
-    <details className="mobile-menu"><summary aria-label="Menüyü aç"><span /><span /><span /></summary><nav aria-label="Mobil menü"><a href="#ozellikler">Özellikler</a><a href="#nasil-calisir">Nasıl çalışır?</a><a href="#kimler-icin">Kimler için?</a><a href="#iletisim">Demo hakkında konuşalım</a>{panelUrl && <a href={panelUrl}>Panele giriş</a>}</nav></details>
-  </header>;
-}
+import { ApproachStory } from "./components/ApproachStory";
+import { HeroStage } from "./components/HeroStage";
+import { ScrollMotion } from "./components/ScrollMotion";
+import { SiteFooter, SiteHeader } from "./components/SiteChrome";
 
 function ProductPreview() {
-  return <div className="hero-visual">
+  return <HeroStage>
     <div className="visual-glow" aria-hidden="true" />
     <div className="product-preview" aria-label="OtelPanel takvim ekranının temsili önizlemesi">
       <div className="preview-sidebar" aria-hidden="true"><span className="preview-logo">▤</span><span className="preview-nav active">▦</span><span className="preview-nav">▤</span><span className="preview-nav">◇</span><span className="preview-nav">◫</span></div>
@@ -30,11 +16,11 @@ function ProductPreview() {
       </div></div>
     </div>
     <p className="preview-caption">Ürün arayüzünden temsili görünüm</p>
-  </div>;
+  </HeroStage>;
 }
 
 function Hero() {
-  return <><section className="hero section-wrap" aria-labelledby="hero-title"><div className="hero-copy"><p className="eyebrow"><span className="eyebrow-line" /> Bağımsız oteller için sade PMS</p><h1 id="hero-title">Otelin ritmi değişir.<br /><em>Kontrol sizde kalır.</em></h1><p className="hero-description">Rezervasyonlardan günlük operasyonlara, folio’dan oda durumuna kadar ihtiyaç duyduğunuz işler tek bir yerde. Ekibinizin öğrenmesi ve kullanması kolay bir çalışma alanı.</p><div className="hero-actions"><a className="button button-dark" href="#iletisim">Demo hakkında konuşalım <span aria-hidden="true">↗</span></a><a className="text-link" href="#ozellikler">Neler yapabilirsiniz? <span aria-hidden="true">↓</span></a></div><p className="hero-note"><span className="note-dot" /> Özellikle 50–70 odalı tesislerin günlük akışına odaklanır.</p></div><ProductPreview /></section><section className="signal-strip" aria-label="OtelPanel çalışma alanları"><div className="section-wrap signal-inner"><span>DAHA AZ EKRAN, DAHA NET OPERASYON</span><p>Rezervasyon <i /> Ön büro <i /> Folio <i /> Housekeeping <i /> Raporlar</p></div></section></>;
+  return <><section className="hero section-wrap" aria-labelledby="hero-title"><div className="hero-copy"><p className="eyebrow"><span className="eyebrow-line" /> Bağımsız oteller için sade PMS</p><h1 id="hero-title">Otelin ritmi değişir.<br /><em>Kontrol sizde kalır.</em></h1><p className="hero-description">Rezervasyonlardan günlük operasyonlara, folio’dan oda durumuna kadar ihtiyaç duyduğunuz işler tek bir yerde. Ekibinizin öğrenmesi ve kullanması kolay bir çalışma alanı.</p><div className="hero-actions"><a className="button button-dark" href="#iletisim">Demo hakkında konuşalım <span aria-hidden="true">↗</span></a><a className="text-link" href="#ozellikler">Neler yapabilirsiniz? <span aria-hidden="true">↓</span></a></div><p className="hero-note"><span className="note-dot" /> Otelinizin ihtiyaçlarını demo görüşmesinde birlikte değerlendirelim.</p></div><ProductPreview /></section><section className="signal-strip" aria-label="OtelPanel çalışma alanları"><div className="section-wrap signal-inner"><span>DAHA AZ EKRAN, DAHA NET OPERASYON</span><p>Rezervasyon <i /> Ön büro <i /> Folio <i /> Housekeeping <i /> Raporlar</p></div></section></>;
 }
 
 const features = [
@@ -45,25 +31,46 @@ const features = [
 ];
 
 function Features() {
-  return <section className="features section-wrap" id="ozellikler" aria-labelledby="features-title"><div className="section-intro"><p className="eyebrow"><span className="eyebrow-line" /> Günlük işin merkezinde</p><h2 id="features-title">İhtiyacınız olan işler.<br /><em>Gereksiz kalabalık olmadan.</em></h2><p>Her ekran, resepsiyonun ve yönetimin gerçekten kullandığı bir iş için var.</p></div><div className="feature-grid">{features.map((feature, index) => <article className={`feature-card${index === 0 ? " feature-card-highlight" : ""}`} key={feature.number}><span className="feature-number">{feature.number}</span><div className="feature-icon" aria-hidden="true">{feature.icon}</div><h3>{feature.title}</h3><p>{feature.description}</p>{index === 0 && <div className="feature-decoration" aria-hidden="true"><span /><span /><span /><span /></div>}</article>)}</div></section>;
+  return <section className="features section-wrap" id="ozellikler" aria-labelledby="features-title"><div className="section-intro" data-reveal="up"><p className="eyebrow"><span className="eyebrow-line" /> Günlük işin merkezinde</p><h2 id="features-title">İhtiyacınız olan işler.<br /><em>Gereksiz kalabalık olmadan.</em></h2><p>Her ekran, resepsiyonun ve yönetimin gerçekten kullandığı bir iş için var.</p></div><div className="feature-grid">{features.map((feature, index) => <article className={`feature-card${index === 0 ? " feature-card-highlight" : ""}`} key={feature.number} data-reveal="up"><span className="feature-number">{feature.number}</span><div className="feature-icon" aria-hidden="true">{feature.icon}</div><h3>{feature.title}</h3><p>{feature.description}</p>{index === 0 && <div className="feature-decoration" aria-hidden="true"><span /><span /><span /><span /></div>}</article>)}</div></section>;
 }
 
-function Approach() {
-  return <section className="approach" id="nasil-calisir" aria-labelledby="approach-title"><div className="section-wrap approach-inner"><div className="approach-copy"><p className="eyebrow eyebrow-light"><span className="eyebrow-line" /> Günlük akış</p><h2 id="approach-title">Sabah açın.<br />Günü yönetin.<br /><em>İşin izini koruyun.</em></h2><p>OtelPanel, günlük operasyonu birbirinden kopuk tablolar yerine aynı tesisin verileri etrafında toplar.</p><a className="button button-light" href="#iletisim">Birlikte inceleyelim <span aria-hidden="true">↗</span></a></div><ol className="approach-steps"><li><span>01</span><div><h3>Takvimden başlayın</h3><p>Odaları, rezervasyonları ve bugün yapılacak işleri görün.</p></div></li><li><span>02</span><div><h3>Operasyonu tamamlayın</h3><p>Misafir giriş-çıkışlarını ve oda hazırlığını takip edin.</p></div></li><li><span>03</span><div><h3>Hesabı ve sonucu görün</h3><p>Folio, kasa ve temel raporlarla günü değerlendirin.</p></div></li></ol></div></section>;
+function TgaReporting() {
+  return <section className="tga section-wrap" id="tga" aria-labelledby="tga-title">
+    <div className="tga-copy" data-reveal="left">
+      <span className="tga-status"><i /> TGA tesis entegrasyonu</span>
+      <p className="eyebrow"><span className="eyebrow-line" /> Aylık bildirim</p>
+      <h2 id="tga-title">TGA bildirimi,<br /><em>otelinizin akışında.</em></h2>
+      <p>Türkiye Turizm Tanıtım ve Geliştirme Ajansı (TGA), konaklama tesislerinin aylık bilgilerini Tesis Entegrasyon Servisi üzerinden alır. OtelPanel’de konaklama kayıtlarınızdan aylık bildiriminizi hazırlayıp kontrol edebilir ve TGA’ya aynı panelden iletebilirsiniz. Böylece ayrı bir takip listesi oluşturma yükünüz azalır.</p>
+    </div>
+    <div className="tga-flow" data-reveal="right" aria-label="TGA aylık bildirim akışı">
+      <div className="tga-flow-head"><span>AYLIK BİLDİRİM</span><span>4 KOLAY ADIM</span></div>
+      <ol>
+        <li><span>01</span><div><strong>Konaklamaları kaydedin</strong><small>Günlük kayıtlarınız düzenli kalsın.</small></div></li>
+        <li><span>02</span><div><strong>Aylık bildirimi hazırlayın</strong><small>Gerekli bilgiler bir araya gelsin.</small></div></li>
+        <li><span>03</span><div><strong>Bilgileri gözden geçirin</strong><small>İletmeden önce son kontrolü yapın.</small></div></li>
+        <li><span>04</span><div><strong>TGA’ya iletin</strong><small>Bildirim işini panelinizden tamamlayın.</small></div></li>
+      </ol>
+    </div>
+  </section>;
 }
 
 function Fit() {
-  return <section className="fit section-wrap" id="kimler-icin" aria-labelledby="fit-title"><div className="fit-label"><p className="eyebrow"><span className="eyebrow-line" /> Kimler için?</p><h2 id="fit-title">Otelinize göre,<br /><em>olduğu kadar.</em></h2></div><div className="fit-copy"><p>Bağımsız ve orta ölçekli oteller için; işletme sahibi, yönetici, resepsiyon ve housekeeping ekibinin aynı operasyonu net görmesini sağlar.</p><div className="fit-points"><span>Tek tesis odağı</span><span>Rol bazlı erişim</span><span>Günlük operasyon</span></div><p className="fit-disclaimer">Channel manager veya online rezervasyon motoru değildir. Sunduğumuz şeyi açık söylemeyi tercih ediyoruz.</p></div></section>;
+  return <section className="fit" id="kimler-icin" aria-labelledby="fit-title"><div className="fit-inner section-wrap"><div className="fit-label"><p className="eyebrow"><span className="eyebrow-line" /> Kimler için?</p><h2 id="fit-title">Bağımsız oteller için,<br /><em>kolay kullanılan PMS.</em></h2></div><div className="fit-copy"><p>OtelPanel, günlük işlerini tek yerde görmek isteyen ekipler için tasarlandı. Rezervasyon, oda durumu, folio ve housekeeping aynı çalışma alanında; işletme sahibi, yönetici ve ekip ihtiyaç duyduğu bilgiyi kolayca bulur.</p><div className="fit-points"><span>Günlük işe hızlı bakış</span><span>Ekipçe ortak görünüm</span><span>Daha az ekran, daha net iş</span></div><p className="fit-note">Otelinizin işleyişine ne kadar uyduğunu demo görüşmesinde birlikte değerlendirelim.</p></div></div></section>;
+}
+
+function Confidence() {
+  return <section className="confidence section-wrap" aria-labelledby="confidence-title"><div className="confidence-heading"><p className="eyebrow"><span className="eyebrow-line" /> Bir yazılımdan fazlası</p><h2 id="confidence-title">Başlarken de,<br /><em>kullanırken de yanınızda.</em></h2><p>Günlük operasyonu sadeleştiren bir PMS’in arkasında anlaşılır bir kurulum ve ulaşılabilir bir ekip olmalı.</p></div><div className="confidence-grid">
+    <article><span>01 / BAŞLANGIÇ</span><h3>Kurulum ve eğitim</h3><p>İlk tesis ayarları ile ekip için başlangıç eğitimini birlikte planlarız. Bu başlangıç için ayrı bir kurulum ücreti öngörmüyoruz.</p></article>
+    <article><span>02 / İLETİŞİM</span><h3>Doğrudan destek</h3><p>Sorularınız için bize çevrim içi kanaldan ulaşabilirsiniz. Destek saatlerini ve iletişim yolunu görüşmede açıkça belirleriz.</p></article>
+    <article><span>03 / VERİ</span><h3>Kontrollü erişim</h3><p>Tesis kayıtları birbirinden ayrılır; ekip üyeleri görevlerine uygun rollerle çalışır. Canlıya geçişte yedekleme ve geri yükleme planı da kurulumun parçasıdır.</p></article>
+    <article><span>04 / YAKLAŞIM</span><h3>Gerektiğinde çıktı</h3><p>Günlük kayıtları dijital ortamda takip edin; ihtiyaç olduğunda ilgili belgeyi yazdırın. Gereksiz kâğıt dolaşımını azaltmaya odaklanıyoruz.</p></article>
+  </div></section>;
 }
 
 function Contact() {
-  return <section className="contact section-wrap" id="iletisim" aria-labelledby="contact-title"><div className="contact-panel"><div><p className="eyebrow eyebrow-light"><span className="eyebrow-line" /> Birlikte bakalım</p><h2 id="contact-title">Otelinizin işleyişine<br /><em>uyar mı?</em></h2><p>Kısa bir görüşmede günlük akışınızı konuşalım; OtelPanel’in size uygun olup olmadığını birlikte değerlendirelim.</p></div><DemoForm /></div></section>;
-}
-
-function Footer() {
-  return <footer className="site-footer section-wrap"><Brand /><p>Otel operasyonuna daha sakin bir bakış.</p>{panelUrl && <a href={panelUrl}>Panele giriş ↗</a>}<small>© {new Date().getFullYear()} OtelPanel. Tüm hakları saklıdır.</small></footer>;
+  return <section className="contact section-wrap" id="iletisim" aria-labelledby="contact-title"><div className="contact-panel"><div data-reveal="left"><p className="eyebrow eyebrow-light"><span className="eyebrow-line" /> Birlikte bakalım</p><h2 id="contact-title">Otelinizin işleyişine<br /><em>uyar mı?</em></h2><p>Kısa bir görüşmede günlük akışınızı konuşalım; OtelPanel’in size uygun olup olmadığını birlikte değerlendirelim.</p><address className="contact-details"><span>İletişim bilgileri · yayın öncesi taslak</span><strong>iletisim@otelpanel.example</strong><strong>+90 500 000 00 00</strong><small>Bu adres ve telefon henüz kullanılmıyor; demo talebi için formu kullanın.</small></address></div><div data-reveal="right"><DemoForm /></div></div></section>;
 }
 
 export default function Page() {
-  return <div className="site-shell"><Header /><main id="ust"><Hero /><Features /><Approach /><Fit /><Contact /></main><Footer /></div>;
+  return <div className="site-shell"><ScrollMotion /><SiteHeader /><main id="ust"><Hero /><Features /><ApproachStory /><TgaReporting /><Fit /><Confidence /><Contact /></main><SiteFooter /></div>;
 }

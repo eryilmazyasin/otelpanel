@@ -955,6 +955,22 @@ Manuel test:
 
 Beklenen sonuç: Kullanıcılar e-posta zorunluluğu olmadan benzersiz kullanıcı adlarıyla giriş yapar ve kendi parolalarını güvenli biçimde değiştirebilir; geçici parolalar ilk girişte zorunlu olarak değiştirilir ve parola değişikliği hesabın tüm eski oturumlarını hemen kapatır.
 
+### CS-YET-004A — Bulunamayan panel adresleri
+
+Mevcut davranış:
+
+- Geçerli bir panel adresi oturum yokken giriş ekranını açar; başarılı giriş sonrasında bağlantı korunur.
+- Bilinmeyen adresler oturum durumundan bağımsız olarak 404 ekranını açar. Oturum açmış kullanıcı Takvim'e, diğer ziyaretçi giriş ekranına dönebilir.
+- Geçici parola değiştirme zorunluluğu olan oturumlarda sayfa erişim kısıtı 404 ekranından önce uygulanır.
+
+Manuel test:
+
+1. Oturum açmadan `/calendar` adresini açın; giriş ekranını gördüğünüzü doğrulayın.
+2. Oturum açmadan bilinmeyen bir adresi açın; 404 ekranından girişe dönün.
+3. Oturum açıp bilinmeyen bir adresi açın; 404 ekranından Takvim'e dönün.
+
+Beklenen sonuç: Geçerli derin bağlantılar giriş akışını korur; bilinmeyen adresler kullanıcıyı sessizce başka bir ekrana yönlendirmez.
+
 ### CS-YET-005 — Personel parolasını değiştirme
 
 Mevcut davranış:

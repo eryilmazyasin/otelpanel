@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AuthBootstrap } from "./components/AuthBootstrap.js";
 import { AppLayout } from "./components/layout/AppLayout.js";
@@ -9,7 +9,8 @@ import { LoadingState } from "./components/ui/LoadingState.js";
 import { useAuthStore } from "./store/auth.js";
 import { LoginPage } from "./views/Login/LoginPage.js";
 import { ForcedPasswordChangeDialog } from "./views/Account/ForcedPasswordChangeDialog.js";
-import { shouldShowForcedPasswordChangeDialog } from "./App.routes.js";
+import { NotFoundPage } from "./views/NotFound/NotFoundPage.js";
+import { isKnownPanelPath, shouldShowForcedPasswordChangeDialog } from "./App.routes.js";
 
 const AccountPage = lazy(() => import("./views/Account/AccountPage.js").then((module) => ({ default: module.AccountPage })));
 const AuditPage = lazy(() => import("./views/Audit/AuditPage.js").then((module) => ({ default: module.AuditPage })));
@@ -39,11 +40,12 @@ const queryClient = new QueryClient({
 function AppRoutes() {
   const session = useAuthStore((state) => state.session);
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping);
+  const location = useLocation();
 
   if (isBootstrapping) {
     return <LoadingState embedded className="min-h-screen" label="OtelPanel hazırlanıyor…" />;
   }
-  if (!session) return <Routes><Route path="*" element={<LoginPage />} /></Routes>;
+  if (!session) return isKnownPanelPath(location.pathname) ? <LoginPage /> : <NotFoundPage />;
 
   return (
     <Suspense fallback={<LoadingState embedded className="min-h-[50vh]" label="Ekran yükleniyor…" />}>
@@ -54,6 +56,8 @@ function AppRoutes() {
           </Route>
         )}
         {!shouldShowForcedPasswordChangeDialog(session) && <>
+        <Route path="/" element={<Navigate to="/calendar" replace />} />
+        <Route path="/login" element={<Navigate to="/calendar" replace />} />
         <Route path="/folios/:folioId/statement" element={session.role !== "housekeeping" ? <FolioStatementPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/cashier/print" element={session.role !== "housekeeping" ? <CashierPrintPage /> : <Navigate to="/housekeeping" replace />} />
         <Route path="/operations/print/:kind" element={session.role !== "housekeeping" ? <OperationsPrintPage /> : <Navigate to="/housekeeping" replace />} />
@@ -72,7 +76,7 @@ function AppRoutes() {
           <Route path="/settings/properties" element={session.role === "owner" ? <PropertiesPage /> : <Navigate to="/calendar" replace />} />
           <Route path="/settings/team" element={session.role === "owner" ? <TeamPage /> : <Navigate to="/calendar" replace />} />
           <Route path="/settings/activity" element={session.role === "owner" ? <AuditPage /> : <Navigate to="/calendar" replace />} />
-          <Route path="*" element={<Navigate to="/calendar" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
         </>}
       </Routes>

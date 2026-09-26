@@ -7,13 +7,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
 
 export const metadata: Metadata = {
   title: "OtelPanel — Otel operasyonunda daha az karmaşa",
-  description: "OtelPanel; bağımsız ve orta ölçekli oteller için rezervasyon, ön büro, folio ve housekeeping işlerini tek yerde toplayan sade bir PMS.",
+  description: "OtelPanel; otellerin rezervasyon, ön büro, folio ve housekeeping işlerini tek yerde toplayan sade bir PMS.",
   ...(siteUrl ? {
     metadataBase: new URL(siteUrl),
     alternates: { canonical: "/" },
     openGraph: {
       title: "OtelPanel — Otel operasyonunda daha az karmaşa",
-      description: "Bağımsız ve orta ölçekli oteller için sade PMS.",
+      description: "Otel operasyonunun günlük işlerini tek yerde toplayan sade PMS.",
       url: siteUrl,
       siteName: "OtelPanel",
       locale: "tr_TR",
