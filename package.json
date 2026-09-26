@@ -9,6 +9,7 @@
   "scripts": {
     "predev": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",
     "dev": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel dev",
+    "landing:dev": "pnpm --filter @otelpanel/landing dev",
     "build": "pnpm -r --filter=!otelpanel build",
     "start": "pnpm --parallel --filter @otelpanel/api --filter @otelpanel/panel start:local",
     "pretest": "pnpm --filter @otelpanel/contracts build && pnpm --filter @otelpanel/db build",

@@ -1,6 +1,9 @@
 node_modules
 .pnpm-store
 dist
+apps/landing/.next
+apps/landing/out
+apps/landing/tsconfig.tsbuildinfo
 coverage
 .vite
 .env

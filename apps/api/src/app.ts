@@ -2,7 +2,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import { serializerCompiler, validatorCompiler, jsonSchemaTransform } from "fastify-type-provider-zod";
 import { sql } from "drizzle-orm";
 
@@ -16,6 +16,7 @@ import authRoutes from "./routes/auth.js";
 import bookingRoutes from "./routes/bookings.js";
 import cashierRoutes from "./routes/cashier.js";
 import customerRoutes from "./routes/customers.js";
+import demoRequestRoutes from "./routes/demo-requests.js";
 import folioRoutes from "./routes/folios.js";
 import propertyRoutes from "./routes/properties.js";
 import reportRoutes from "./routes/reports.js";
@@ -72,9 +73,15 @@ export const buildApp = async () => {
   });
 
   await app.register(cors, {
-    origin: config.PANEL_ORIGIN,
-    credentials: true,
-    methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    // Only the public lead endpoint is callable from the marketing site.
+    delegator: async (request: FastifyRequest) => {
+      const isDemoRequest = request.url.split("?")[0] === "/v1/demo-requests";
+      return {
+        origin: isDemoRequest ? [config.PANEL_ORIGIN, config.LANDING_ORIGIN] : config.PANEL_ORIGIN,
+        credentials: !isDemoRequest,
+        methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+      };
+    },
   });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   if (config.NODE_ENV !== "production") {
@@ -97,6 +104,7 @@ export const buildApp = async () => {
   });
 
   await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(demoRequestRoutes, { prefix: "/v1" });
   await app.register(auditRoutes, { prefix: "/v1" });
   await app.register(roomRoutes, { prefix: "/v1" });
   await app.register(bookingRoutes, { prefix: "/v1" });

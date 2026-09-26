@@ -472,6 +472,19 @@ export const refreshSessions = pgTable("refresh_sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Public demo inquiries are not tenant data; only the admin DB connection may access them.
+export const demoRequests = pgTable("demo_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  contactName: varchar("contact_name", { length: 120 }).notNull(),
+  hotelName: varchar("hotel_name", { length: 200 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  phone: varchar("phone", { length: 30 }),
+  roomCount: integer("room_count"),
+  message: varchar("message", { length: 1000 }),
+  consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("demo_requests_created_idx").on(table.createdAt)]);
+
 export const auditLogs = pgTable("audit_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),

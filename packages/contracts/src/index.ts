@@ -5,6 +5,7 @@ export * from "./business-date.js";
 export * from "./cashier.js";
 export * from "./common.js";
 export * from "./customers.js";
+export * from "./demo-requests.js";
 export * from "./folios.js";
 export * from "./properties.js";
 export * from "./reports.js";

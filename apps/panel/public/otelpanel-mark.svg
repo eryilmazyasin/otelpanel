@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">OtelPanel logo mark</title>
+  <rect width="64" height="64" rx="17" fill="#173F3B"/>
+  <path d="M16 47V26c0-7.2 5.8-13 13-13h6c7.2 0 13 5.8 13 13v21H16Z" fill="none" stroke="#F6F5EF" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 45V23h10a7 7 0 0 1 0 14H26" fill="none" stroke="#9FDEC9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M16 47h32" stroke="#F6F5EF" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="40" cy="27" r="2" fill="#DDB68B"/>
+</svg>

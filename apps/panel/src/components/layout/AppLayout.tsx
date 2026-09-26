@@ -1,4 +1,4 @@
-import { BedDouble, Building2, CalendarCheck2, CalendarDays, ChartColumn, ChevronDown, ClipboardList, DoorOpen, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, UserCog, UsersRound, WalletCards, X } from "lucide-react";
+import { Building2, CalendarCheck2, CalendarDays, ChartColumn, ChevronDown, ClipboardList, DoorOpen, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, UserCog, UsersRound, WalletCards, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
@@ -85,7 +85,7 @@ export function AppLayout() {
     <div className={cn("min-h-screen bg-[#f7f7f5] print:block print:bg-white lg:grid", isSidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[240px_1fr]")}>
       <aside className="print-hidden hidden bg-[#173f3b] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:self-start lg:flex-col lg:overflow-hidden">
         <div className={cn("flex h-16 shrink-0 items-center gap-3 px-4", isSidebarCollapsed && "justify-center px-2")}>
-          <div className="grid size-8 place-items-center rounded-lg bg-white text-teal-800"><BedDouble size={18} /></div>
+          <img src="/otelpanel-mark.svg" alt="" className="size-8 shrink-0" />
           {!isSidebarCollapsed && <span className="font-semibold tracking-tight">OtelPanel</span>}
         </div>
         <nav className={cn("min-h-0 flex-1 overflow-y-auto py-3", isSidebarCollapsed ? "px-2" : "px-3")} aria-label="Ana menü">
@@ -123,7 +123,7 @@ export function AppLayout() {
 
       <div className="min-w-0">
         <header className="print-hidden flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-7">
-          <div className="flex items-center gap-3 lg:hidden"><BedDouble className="text-teal-700" size={22} /><strong>OtelPanel</strong></div>
+          <div className="flex items-center gap-3 lg:hidden"><img src="/otelpanel-mark.svg" alt="" className="size-7" /><strong>OtelPanel</strong></div>
           <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 lg:flex">
             <Building2 size={16} className="text-teal-700" />
             <span className="text-sm font-medium text-slate-800">{session.property.name}</span>

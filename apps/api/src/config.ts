@@ -15,6 +15,7 @@ const environmentSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default("15m"),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   PANEL_ORIGIN: z.url().default("http://localhost:5173"),
+  LANDING_ORIGIN: z.url().default("http://localhost:5174"),
   TGA_TEST_API_URL: z.url().default("https://test-tesis-entegrasyon.tga.gov.tr/tesis-aylik-rapor/"),
   TGA_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 });

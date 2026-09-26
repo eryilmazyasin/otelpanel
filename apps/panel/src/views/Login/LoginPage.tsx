@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BedDouble, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -29,7 +29,7 @@ export function LoginPage() {
   return (
     <main className="grid min-h-screen bg-[#f4f5f2] lg:grid-cols-[1fr_480px]">
       <section className="hidden bg-[#173f3b] p-16 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="flex items-center gap-3 text-lg font-semibold"><span className="grid size-9 place-items-center rounded-lg bg-white text-teal-800"><BedDouble size={20} /></span>OtelPanel</div>
+        <div className="flex items-center gap-3 text-lg font-semibold"><img src="/otelpanel-mark.svg" alt="" className="size-9" />OtelPanel</div>
         <div className="max-w-xl">
           <p className="mb-4 text-sm font-medium uppercase tracking-[0.2em] text-teal-200">Resepsiyon için tasarlandı</p>
           <h1 className="m-0 text-5xl font-semibold leading-[1.08] tracking-tight">Operasyonu sakin, hızlı ve hatasız yönetin.</h1>
@@ -43,7 +43,7 @@ export function LoginPage() {
       </section>
       <section className="flex items-center justify-center p-6 md:p-12">
         <form onSubmit={onSubmit} className="w-full max-w-sm">
-          <div className="mb-9 lg:hidden"><span className="inline-flex items-center gap-2 font-semibold text-teal-900"><BedDouble size={22} /> OtelPanel</span></div>
+          <div className="mb-9 lg:hidden"><span className="inline-flex items-center gap-2 font-semibold text-teal-900"><img src="/otelpanel-mark.svg" alt="" className="size-7" /> OtelPanel</span></div>
           <h2 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Tekrar hoş geldiniz</h2>
           <p className="mb-8 mt-2 text-sm text-slate-500">Tesis operasyonuna devam etmek için giriş yapın.</p>
           <label className="mb-5 block text-sm font-medium text-slate-700">Kullanıcı adı

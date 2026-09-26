@@ -27,6 +27,7 @@ export type AppConfig = {
   ACCESS_TOKEN_TTL: string;
   REFRESH_TOKEN_TTL_DAYS: number;
   PANEL_ORIGIN: string;
+  LANDING_ORIGIN: string;
   TGA_TEST_API_URL: string;
   TGA_REQUEST_TIMEOUT_MS: number;
 };

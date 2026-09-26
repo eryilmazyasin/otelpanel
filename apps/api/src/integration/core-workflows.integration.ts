@@ -5,7 +5,8 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { FastifyInstance } from "fastify";
 
 import { getBusinessDate, type BookingSource } from "@otelpanel/contracts";
-import { createDatabase, properties, propertyMemberships, roomHousekeeping, rooms, roomTypes, tenantMemberships, tenants, users } from "@otelpanel/db";
+import { createDatabase, demoRequests, properties, propertyMemberships, roomHousekeeping, rooms, roomTypes, tenantMemberships, tenants, users } from "@otelpanel/db";
+import { eq } from "drizzle-orm";
 
 import { buildApp } from "../app.js";
 
@@ -159,6 +160,29 @@ afterAll(async () => {
     await maintenanceDatabase.client.end();
   }
 }, 120_000);
+
+describe("public demo request integration", () => {
+  it("stores a valid inquiry without creating a tenant or sending email", async () => {
+    const email = `demo-${randomUUID()}@example.test`;
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/demo-requests",
+      payload: {
+        contactName: "Test Contact",
+        hotelName: "Test Hotel",
+        email,
+        roomCount: 60,
+        contactConsent: true,
+        website: "",
+      },
+    });
+    expect(response.statusCode).toBe(202);
+    expect(response.json().data).toEqual({ accepted: true });
+    const rows = await app.authDb.select().from(demoRequests).where(eq(demoRequests.email, email));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ contactName: "Test Contact", hotelName: "Test Hotel", roomCount: 60 });
+  });
+});
 
 describe("booking inventory integration", () => {
   // Integration dates must follow the same hotel business day as the API, including the post-midnight cutoff window.

@@ -169,6 +169,14 @@ pnpm typecheck
 
 `pnpm start`, kökteki `.env` ile derlenmiş API'yi ve panelin `dist` çıktısını Vite preview üzerinden başlatır. Varsayılan adresler API için `http://localhost:3000`, panel için `http://localhost:5173`'tür; iki port da boş olmalıdır. Panelin `VITE_API_URL` değeri build sırasında gömülür, runtime'da değiştirilmez. Bu komut local build smoke/performance kontrolü içindir; Vite preview, production Nginx ve gerçek VPS kaynaklarını temsil etmez. Production çalıştırma yolu [`deploy/README.md`](../deploy/README.md) içindeki Docker Compose akışıdır.
 
+### Public landing page
+
+`apps/landing` müşteri panelinden ayrı bir Next.js App Router tanıtım uygulamasıdır. Geliştirme için `pnpm landing:dev` (`http://localhost:5174`) kullanılır. `pnpm --filter @otelpanel/landing build` statik sayfaları `apps/landing/out` dizinine çıkarır; kökteki `pnpm build` de landing'i derler. `pnpm start` yalnız API ve paneli başlatır; landing'i veya `out` dizinini sunmaz. VPS/deploy akışına landing henüz eklenmemiştir.
+
+Build'den önce `apps/landing/.env.example` şablonundaki `NEXT_PUBLIC_SITE_URL` (canonical, sitemap ve robots), `NEXT_PUBLIC_PANEL_URL` (panel giriş bağlantısı) ve `NEXT_PUBLIC_API_URL` (`/v1` sonlu API adresi) değerlerini `apps/landing/.env.local` içinde tanımlayın. Bunlar build sırasında public çıktıya gömülür; secret değildir. `NEXT_PUBLIC_SITE_URL` yoksa arama motorlarına `noindex` bildirilir; `NEXT_PUBLIC_API_URL` yoksa production formu devre dışıdır. Yerel geliştirmede panel ve API bağlantıları sırasıyla `http://localhost:5173` ve `http://localhost:3000/v1` varsayılanlarını kullanır. API tarafında `LANDING_ORIGIN` değerini landing'in gerçek origin'i olarak ayarlayın (yerel varsayılan `http://localhost:5174`).
+
+Demo formu `POST /v1/demo-requests` ile başvuruları PostgreSQL'deki `demo_requests` tablosuna kaydeder; e-posta gönderimi veya otomatik müşteri açılması yoktur. Migration uygulanmadan form çalışmaz. Kayıtlar yalnız admin database rolüyle okunabilir; gerektiğinde admin bağlantısıyla `SELECT created_at, contact_name, hotel_name, email, phone, room_count, message FROM demo_requests ORDER BY created_at DESC LIMIT 50;` sorgusu kullanılır. Bu kişisel bilgileri herkese açık loglara veya raporlara taşımayın. Landing içeriği yalnız mevcut PMS kapsamını anlatır; TGA/KBS gönderimi, channel manager veya online rezervasyon motoru vaat etmez.
+
 Panel bundle'ını analiz etmek için `pnpm --filter @otelpanel/panel analyze` çalıştırın. Bu komut `apps/panel/bundle-report.html` interaktif treemap raporunu ve `apps/panel/bundle-report.json` ham verisini üretir. Raporlar Git tarafından yok sayılır ve panelin production `dist` klasörüne eklenmez. Normal `pnpm build` bu raporları üretmez.
 Panel build ve analiz komutları `NODE_ENV=production` değerini açıkça ayarlar; böylece kök `.env` dosyasındaki API geliştirme ayarı (`NODE_ENV=development`) React'ın development sürümünü production bundle'a sokmaz.
 
