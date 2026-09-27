@@ -1,7 +1,7 @@
 export default function NotFound() {
   return <main className="not-found-shell">
     <div className="not-found-inner section-wrap">
-      <a className="brand" href="/" aria-label="OtelPanel ana sayfa"><span className="brand-mark" aria-hidden="true"><img src="/brand/otelpanel-mark.svg" width="38" height="38" alt="" /></span><span>OtelPanel</span></a>
+      <a className="brand" href="/" aria-label="OtelPanel ana sayfa"><span className="brand-mark" aria-hidden="true"><img src="/brand/otelpanel-mark-v2.png" width="38" height="38" alt="" /></span><span>OtelPanel</span></a>
       <div className="not-found-content">
         <p className="eyebrow"><span className="eyebrow-line" /> Hata 404</p>
         <h1>Aradığınız sayfa<br /><em>burada değil.</em></h1>

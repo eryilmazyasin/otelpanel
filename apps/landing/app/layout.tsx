@@ -20,7 +20,7 @@ export const metadata: Metadata = {
       type: "website",
     },
   } : { robots: { index: false, follow: false } }),
-  icons: { icon: "/brand/otelpanel-mark.svg" },
+  icons: { icon: "/brand/otelpanel-mark-v2.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#f5f4ef" };

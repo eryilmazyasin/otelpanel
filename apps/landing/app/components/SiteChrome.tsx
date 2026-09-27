@@ -1,7 +1,7 @@
 const panelUrl = process.env.NEXT_PUBLIC_PANEL_URL;
 
 export function Brand() {
-  return <a className="brand" href="/" aria-label="OtelPanel ana sayfa"><span className="brand-mark" aria-hidden="true"><img src="/brand/otelpanel-mark.svg" width="38" height="38" alt="" /></span><span>OtelPanel</span></a>;
+  return <a className="brand" href="/" aria-label="OtelPanel ana sayfa"><span className="brand-mark" aria-hidden="true"><img src="/brand/otelpanel-mark-v2.png" width="38" height="38" alt="" /></span><span>OtelPanel</span></a>;
 }
 
 export function SiteHeader() {
