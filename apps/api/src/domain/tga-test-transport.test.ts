@@ -18,4 +18,18 @@ describe("sendTgaTestReport", () => {
     expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ headers: expect.objectContaining({ "X-API-Key": "secret" }) });
     expect(JSON.stringify(result)).not.toContain("secret");
   });
+
+  it.each([401, 403, 422])("preserves an official %i error with a null request ID", async (status) => {
+    const errors = status === 422 ? [{ alan: "ilce_kodu", tip: "il_ilce_uyumsuz", mesaj: "Geçersiz ilçe kodu" }] : [];
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: "error", message: "TGA isteği reddetti", data: { request_id: null, errors }, api_version: "v6.0.0" }), { status }));
+    const result = await sendTgaTestReport(payload, { apiKey: "secret", apiUrl: "https://example.test", timeoutMs: 1000 }, fetchImpl);
+    expect(result).toMatchObject({ kind: "rejected", httpStatus: status, requestId: null, apiVersion: "v6.0.0", message: "TGA isteği reddetti", errors });
+    expect(JSON.stringify(result)).not.toContain("secret");
+  });
+
+  it("does not accept a successful HTTP response with an error body", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: "error", message: "İşlenemedi", data: { request_id: null, errors: [] }, api_version: "v6.0.0" }), { status: 200 }));
+    const result = await sendTgaTestReport(payload, { apiKey: "secret", apiUrl: "https://example.test", timeoutMs: 1000 }, fetchImpl);
+    expect(result.kind).toBe("outcome_unknown");
+  });
 });

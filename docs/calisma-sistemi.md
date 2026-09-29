@@ -1192,6 +1192,7 @@ Beklenen sonuç: Ağ çağrısı yapmadan üretilen TGA v6 aylık payload’ı y
 Mevcut davranış:
 
 - TGA ayarları tesis başına ayrı ve tekil bir kayıtta tutulur; il/ilçe kodları başındaki sıfırlar korunarak string saklanır.
+- Rapor payload'ındaki `id`, PMS'in tesis için ürettiği kalıcı UUID'dir; TGA tarafından verilen ayrı bir kimlik değildir. Yeni tesiste OtelPanel property UUID'si formda önerilir, daha önce kaydedilmiş farklı bir UUID korunur.
 - Resmî oda ve yatak sayıları envanterden türetilmez; tesis sahibinin sağladığı kapasite değerleridir.
 - Ayarlar yalnızca işletme sahibi tarafından okunup güncellenebilir. TGA etkinleştirilirken il, ilçe, resmî oda ve yatak sayıları zorunludur; devre dışı durumda boş ayar kaydı mümkündür.
 - `Tesis ayarları` ekranındaki `TGA rapor ayarları` bölümü etkinlik anahtarını, resmî kapasite alanlarını ve kaydetme/başarı/hata durumlarını gösterir; il ve ilçe kodu alanları baştaki sıfırları korur.
@@ -1203,6 +1204,7 @@ Manuel test:
 3. Mevcut ayarı TGA’yı devre dışı ve dört alanı açıkça boş (`null`) göndererek kaydedin; alanların temizlendiğini ve boş ayarın kabul edildiğini doğrulayın.
 4. Yönetici rolüyle aynı GET/PATCH işlemlerini deneyin; erişimin reddedildiğini kontrol edin.
 5. İşletme sahibi olarak formu açın; etkinlik anahtarını, kodları ve kapasite alanlarını doldurup kaydedin. Başarı mesajını, eksik etkin alanlarda satır içi doğrulamayı ve kaydetme sırasında yüklenme durumunu kontrol edin.
+6. Yeni tesisin TGA ayarlarında PMS tesis UUID'sinin property UUID'siyle dolu önerildiğini; kayıtlı farklı bir UUID bulunan tesiste bu değerin değişmeden gösterildiğini kontrol edin.
 
 Beklenen sonuç: TGA tesis ayarları tenant ve tesis sınırları içinde, sahip yetkisiyle ve resmî kapasite değerlerini koruyarak yönetilir.
 
@@ -1245,13 +1247,15 @@ Beklenen sonuç: TGA’ya gönderim yapılmadan, tenant ve tesis sınırları i�
 
 ### CS-TGA-006 — TGA test ortamı gönderim denemesi
 
-- TGA ayarlarında TGA’nın verdiği tesis UUID’si ayrı olarak tutulur; payload `id` alanında yerel property UUID’si kullanılmaz.
+- TGA ayarlarında PMS'in tesis için seçtiği kalıcı UUID ayrı olarak saklanır; yeni tesiste yerel property UUID'si önerilir. Önceden kaydedilmiş farklı UUID ve eski snapshot'lar sessizce değiştirilmez.
 - Owner ve manager kaydedilmiş bir snapshot için yalnız test ortamına gönderim başlatabilir. Test API anahtarı tesis ayarlarından tanımlanmamışsa dış çağrı yapılmaz ve açık bir yapılandırma hatası döner. Anahtar veritabanında tesis/tenant bağlamına bağlı şifreli saklanır; API veya panel üzerinden tekrar okunmaz.
 - Gönderim denemesi `sending`, `accepted`, `rejected` veya `outcome_unknown` olarak immutable geçmişte tutulur; anahtar, ham yanıt veya kişisel veri panelde gösterilmez.
 - Aynı snapshot için kabul edilmiş veya devam eden deneme tekrar başlatılamaz; belirsiz sonuçlar otomatik tekrar denenmez.
 - Gönderim geçmişi yalnız aktif tenant ve tesise ait mevcut bir snapshot için okunabilir; bilinmeyen veya kapsam dışındaki snapshot kimliği boş liste yerine `404` döner.
 
 Manuel test: Tesis ayarlarında test API anahtarı tanımlı değilken gönderim isteğinin dış çağrı yapmadan reddedildiğini, owner tarafından anahtar kaydedildiğinde test endpointine `X-API-Key` ile istek atılıp request ID ve hata özetinin kaydedildiğini doğrulayın. Anahtarın panel/API yanıtında görünmediğini, yalnız sürüm ve tanımlı durumu gösterildiğini doğrulayın. Bilinmeyen bir snapshot kimliğiyle gönderim geçmişini isteyip `404` döndüğünü kontrol edin. Canlı ortam seçeneği veya canlı anahtar davranışı bulunmamalıdır.
+
+TGA'nın `request_id: null` döndüren 401/403/422 hata yanıtları `rejected` olarak, HTTP status, `api_version`, mesaj ve varsa alan hatalarıyla kaydedilmelidir; bilinmeyen ağ veya yanıt sonucu ise `outcome_unknown` kalmalıdır.
 
 ### CS-REZ-014 — Tek rezervasyon belgesi ve paylaşım yönlendirmeleri
 
